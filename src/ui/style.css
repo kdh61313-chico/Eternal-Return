@@ -1,7 +1,7 @@
 @font-face{font-family:Pretendard;font-weight:100 600;src:url(/fonts/Pretendard-Medium.subset.woff2) format("woff2");font-display:swap}
 @font-face{font-family:Pretendard;font-weight:700 900;src:url(/fonts/Pretendard-ExtraBold.subset.woff2) format("woff2");font-display:swap}
 @font-face{font-family:BHS;src:url(/fonts/BlackHanSans.subset.woff2) format("woff2");font-display:swap}
-:root{--disp:BHS,Pretendard,sans-serif;--ink:#0a0f15;--glass:rgba(11,17,24,.86);--glass2:rgba(24,34,45,.92);--line:rgba(190,215,235,.16);--brass:#f0b548;--cream:#eef3f6;--dim:#93a5b2;--red:#ff5c4d;--green:#58d68d;--blue:#4db8f0;--vio:#b99cff;--u:1;color-scheme:dark}
+:root{--disp:BHS,Pretendard,sans-serif;--ink:#0a0f15;--glass:rgba(11,17,24,.86);--glass2:rgba(24,34,45,.92);--line:rgba(190,215,235,.16);--brass:#d9a654;--cream:#eef3f6;--dim:#93a5b2;--red:#ff5c4d;--green:#58d68d;--blue:#4db8f0;--vio:#b99cff;--u:1;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--cream);font:500 14px/1.45 Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none;overscroll-behavior:none;word-break:keep-all}
 canvas#gl,canvas#over{position:fixed;inset:0;width:100%;height:100%}#over{pointer-events:none}#ui{position:fixed;inset:0;pointer-events:none}#ui>*{pointer-events:auto}svg{display:block}
@@ -81,3 +81,18 @@ button.mt{width:58px;height:56px;padding:4px 0 2px;grid-template-rows:1fr auto}b
 .lobby{gap:8px;padding-block:10px!important}.lhead h1{font-size:26px}.lhead p{font-size:12px}.code{font-size:24px!important}.lset .modes{width:330px}.seat,.seat img{height:36px}.seat img{width:36px}.end h1{font-size:34px}.card{padding:14px}}
 .rot{display:none}@media(orientation:portrait) and (max-width:700px){.rot{display:grid;place-items:center;position:fixed;inset:0;background:var(--ink);z-index:99;font-size:19px;text-align:center;font-weight:700}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+/* ── 0.3 마감: 황동 눈금과 시곗바늘 ── */
+:root{--tick:repeating-linear-gradient(90deg,#d9a654 0 1px,transparent 1px 8px);--panel:linear-gradient(180deg,#101822f0,#0a0f16f0)}
+.hbar{background:linear-gradient(180deg,#080c12f2,#080c12a8);box-shadow:none;border-bottom:1px solid #d9a65438}
+.hbar::after{content:"";position:absolute;left:0;right:0;top:60px;height:5px;background:var(--tick);opacity:.32;pointer-events:none}
+.home{background:linear-gradient(90deg,#070b11b8,transparent 42%),linear-gradient(0deg,#060a10cc,transparent 40%)}
+.menu,.plate{background:var(--panel);border:1px solid #d9a65430;border-radius:2px;box-shadow:0 18px 50px #0008;position:relative}.plate{border-left:3px solid var(--brass)}
+.menu::before,.eq::before,.dock::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:var(--tick);opacity:.55;pointer-events:none}
+.eq{position:relative;border:1px solid #d9a65428;border-radius:2px}.modes button,.tile,.s,.it,.goes button,button,.card,.pop,.tips{border-radius:2px}
+button.main{background:linear-gradient(180deg,#ecc070,#c98f3c);border:0;box-shadow:inset 0 1px 0 #ffe6b0,inset 0 -3px 0 #8a5a1e}button.main:hover{background:linear-gradient(180deg,#f8d28a,#d89c46)}
+.dock{border-color:#d9a65440;background:linear-gradient(180deg,#131c26f0,#080c12f8)}.mini{box-shadow:0 0 0 1px #d9a65466,0 0 0 4px #080c12cc}
+.tbar{filter:drop-shadow(0 1px 0 #d9a65480)}
+.mob .dock::before,.mob .eq::before{display:none}
+@media(max-width:1500px){.hud:not(.mob) .pop{bottom:136px}}
+@media(max-height:560px){.hbar::after{top:42px}}

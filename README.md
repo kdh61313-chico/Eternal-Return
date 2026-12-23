@@ -1,4 +1,4 @@
-# 스틸아워 (베타 1.2)
+# 스틸아워 (0.3, 정식판 1단계)
 
 시간이 멈춘 도시에서 마지막 한 팀만 빠져나가는 쿼터뷰 제작 생존 배틀로얄. 이야기, 캐릭터, 규칙, 맵, 아이콘, 소리는 이 게임을 위해 새로 만들었다. 캐릭터의 몸과 동작, 건물 모델은 아래의 무료 에셋을 고쳐 썼다.
 
@@ -33,7 +33,8 @@
 
 ## 에셋 출처
 
-- 3D 모델과 동작: [KayKit](https://www.kaylousberg.com) (Kay Lousberg, CC0). 색과 장식을 바꾸고 `tools/pack-models.mjs`로 묶었다.
+- 도해온 모델과 동작: 직접 제작. `tools/models/haeon.py`로 만든다.
+- 그 밖의 3D 모델과 동작: [KayKit](https://www.kaylousberg.com) (Kay Lousberg, CC0). 색과 장식을 바꾸고 `tools/pack-models.mjs`로 묶었다.
 - 글꼴: [Pretendard](https://github.com/orioncactus/pretendard) (SIL OFL 1.1, `public/fonts/LICENSE.txt`)
 - 제목 글꼴: [Black Han Sans](https://github.com/zesstype/Black-Han-Sans) (SIL OFL 1.1, `public/fonts/BlackHanSans-OFL.txt`)
 - 스킬 그림(`src/ui/icons.ts`)과 아이템 그림(`src/render/itemart.ts`)은 이 게임을 위해 직접 만들었다.
