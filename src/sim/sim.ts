@@ -1,6 +1,7 @@
 import * as D from './data.ts';
 import type { Key, Loadout, Mode, Stats } from './data.ts';
 import { CENTER, CHARS, DISTRICTS, DT, ITEMS, LEG_GLASS, LEG_HEART, LINES, MAX_LEVEL } from './data.ts';
+import { landAt, TRAM_LINE } from './layout.ts';
 import { dist, districtAt, districtCenter, Rng, World, type Vec } from './world.ts';
 import { think, newBrain, type Brain } from './bot.ts';
 
@@ -271,8 +272,8 @@ export class Sim {
     }
     for (const a of this.actors) if (a.reward && a.reward.until < this.t) this.claim(a, 0);
   }
-  private tramStep() { this.trams.a = this.t * 0.35; const r = 96 + Math.sin(this.trams.a) * 40, deg = 60 - 7; this.trams.x = Math.sin(deg * Math.PI / 180) * r; this.trams.z = -Math.cos(deg * Math.PI / 180) * r; for (const u of [...this.actors, ...this.beasts]) if (u.alive && this.inTram(u, u.radius)) { const s = Math.sin(deg * Math.PI / 180), c = -Math.cos(deg * Math.PI / 180), side = (u.x - this.trams.x) * -c + (u.z - this.trams.z) * s >= 0 ? 1 : -1; this.world.move(u, -c * side * 0.5, s * side * 0.5); } }
-  inTram(p: Vec, pad: number) { const deg = 53 * Math.PI / 180, s = Math.sin(deg), c = -Math.cos(deg), dx = p.x - this.trams.x, dz = p.z - this.trams.z; return Math.abs(dx * s + dz * c) < 3.6 + pad && Math.abs(dx * -c + dz * s) < 1.2 + pad; }
+  private tramStep() { this.trams.a = this.t * 0.35; const L = TRAM_LINE, r = 31 + Math.sin(this.trams.a) * 19; this.trams.x = L.from.x + L.dx * r; this.trams.z = L.from.z + L.dz * r; for (const u of [...this.actors, ...this.beasts]) if (u.alive && this.inTram(u, u.radius)) { const side = (u.x - this.trams.x) * -L.dz + (u.z - this.trams.z) * L.dx >= 0 ? 1 : -1; this.world.move(u, -L.dz * side * 0.5, L.dx * side * 0.5); } }
+  inTram(p: Vec, pad: number) { const L = TRAM_LINE, dx = p.x - this.trams.x, dz = p.z - this.trams.z; return Math.abs(dx * L.dx + dz * L.dz) < 3.6 + pad && Math.abs(dx * -L.dz + dz * L.dx) < 1.2 + pad; }
   steam() { return this.t % 20 < 5; }
   viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; return VISION + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
   bushAt(p: Vec) { for (let i = 0; i < this.world.bushes.length; i++) { const b = this.world.bushes[i]; if (Math.hypot(b.x - p.x, b.z - p.z) < b.r) return i; } return -1; }
@@ -302,7 +303,7 @@ export class Sim {
     if (c.what === 'craft') this.finishCraft(a, c.id, c.arg);
     if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.autoTake(a, z.items!); this.ev('open', z, { uid: a.uid }); } return; } const b = this.boxes[c.id]; if (!b.opened) { b.opened = true; b.at = this.t + 100; this.xp(a, 24); a.sec += 2; } this.autoTake(a, b.items); this.ev('open', a, { uid: a.uid, id: c.id }); }
     if (c.what === 'chest') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z) return; this.zones = this.zones.filter(q => q !== z); a.sec += 30; const need = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); this.give(a, need[0] ?? this.rng.int(20), true); this.stat.chests++; this.ev('open', a, { uid: a.uid }); }
-    if (c.what === 'tram') { const p = this.world.stations.find(s => s.kind === 'tram' && s.d === c.arg)!; if (this.frozen[c.arg]) return; const o = this.world.nearestOpen({ x: p.x * 0.97, z: p.z * 0.97 }); this.ev('blink', a); a.x = o.x; a.z = o.z; a.hist = []; this.ev('blink', a); }
+    if (c.what === 'tram') { const p = this.world.stations.find(s => s.kind === 'tram' && s.d === c.arg)!; if (this.frozen[c.arg]) return; const o = this.world.nearestOpen({ x: p.x, z: p.z + 2.4 }); this.ev('blink', a); a.x = o.x; a.z = o.z; a.hist = []; this.ev('blink', a); }
     if (c.what === 'revive') { const u = this.actors.find(x => x.uid === c.arg), cost = this.reviveCost(a.team); if (u && !u.alive && a.sec >= cost && this.t < D.REVIVE_END) { a.sec -= cost; this.teams[a.team].revives++; this.stat.revives++; this.revive(u, a); } }
     if (c.what === 'station') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t) return; if (s.kind === 'bell') { this.stationCd[c.id] = this.t + 60; this.ev('bigbell', s, { all: 1 }); for (const u of this.actors) if (u.alive && (u === a || (u.team !== a.team && dist(u, s) < 38))) this.add(u, 'reveal', 1, 3); } if (s.kind === 'decoy') { this.stationCd[c.id] = this.t + 50; const b = this.spawnBeast(5, a); b.team = a.team; b.owner = a.uid; b.endAt = this.t + 10; b.dir = a.dir; b.maxHp = a.maxHp; b.hp = a.hp; } }
   }
@@ -329,7 +330,7 @@ export class Sim {
   }
   private slide(a: Actor, go: Vec | null, sp: number) {
     const d = districtAt(a.x, a.z); let vx = go ? go.x * sp : 0, vz = go ? go.z * sp : 0;
-    if (d === 8 && go) { const r = Math.hypot(a.x, a.z) || 1, along = (go.x * -a.z + go.z * a.x) / r; const m = 1 + (along > 0 ? 0.25 : 0.2) * along; vx *= m; vz *= m; }
+    if (d === 8 && go && landAt(a.x, a.z) < 11) { vx *= 1.18; vz *= 1.18; }
     if (d === 4) { a.vel.x += (vx - a.vel.x) * 0.2; a.vel.z += (vz - a.vel.z) * 0.2; vx = a.vel.x; vz = a.vel.z; } else { a.vel.x = vx; a.vel.z = vz; }
     if (go) a.dir = Math.atan2(go.x, go.z); if (Math.abs(vx) + Math.abs(vz) < 0.05) return;
     const ox = a.x, oz = a.z; this.world.move(a, vx * DT, vz * DT); if (a.path.length && Math.hypot(a.x - ox, a.z - oz) < sp * DT * 0.15 && d !== 4) { const e = a.path[a.path.length - 1]; if (this.t > a.pathAt) { a.pathAt = this.t + 0.5; a.path = this.world.path(a, e); } }

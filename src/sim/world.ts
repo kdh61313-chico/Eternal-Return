@@ -1,4 +1,4 @@
-import { CENTER, DISTRICTS, R_CENTER, R_MAP, TOWERS, TRAMS } from './data.ts';
+import { CENTER, R_MAP, TOWERS, TRAMS } from './data.ts'; import { landAt, offRoad, roads, SITES, zoneAt } from './layout.ts';
 
 export class Rng { s: number; constructor(seed: number) { this.s = seed >>> 0 || 1; }
   next() { let t = (this.s += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -16,15 +16,7 @@ export interface Station extends Vec { d: number; kind: 'tower' | 'tram' | 'bell
 
 /** 각도 0 = 12시 방향(화면 위쪽, -z), 시계 방향 */
 export const polar = (deg: number, r: number): Vec => ({ x: Math.sin(deg * Math.PI / 180) * r, z: -Math.cos(deg * Math.PI / 180) * r });
-export function districtAt(x: number, z: number): number {
-  if (Math.hypot(x, z) < R_CENTER) return CENTER;
-  const a = (Math.atan2(x, -z) * 180 / Math.PI + 360) % 360;
-  return Math.floor(((a + 15) % 360) / 30);
-}
-export const districtCenter = (d: number): Vec => d === CENTER ? { x: 0, z: 0 } : polar(d * 30, 94);
-
-/** 도로 한가운데까지의 거리. 도로는 구역마다 바퀴살 하나와 고리 셋 */
-export const offRoad = (x: number, z: number) => { const R = Math.hypot(x, z), a = Math.atan2(x, -z) * 180 / Math.PI + 375, da = (a % 30) - 15; return Math.min(R > 41 && R < 146 ? Math.abs(R * Math.sin(da * Math.PI / 180)) : 99, ...[64, 97, 128].map(q => Math.abs(R - q))); };
+export const districtAt = zoneAt, districtCenter = (d: number): Vec => ({ ...SITES[d] }); export { landAt, offRoad };
 
 const CELL = 1.5, N = Math.ceil(R_MAP * 2 / CELL) + 4, OFF = N * CELL / 2;
 export class World {
@@ -42,37 +34,28 @@ export class World {
     const add = (b: Omit<Block, 'id'>) => { this.blocks.push({ ...b, id: this.blocks.length }); reserve.push({ x: b.x, z: b.z, r: Math.hypot(b.w, b.h) / 2 }); };
     // 중요 시설 자리 먼저 확보
     for (let d = 0; d < 13; d++) { const c = districtCenter(d); const o = d === CENTER ? { x: 0, z: 13 } : c; this.objectives.push({ ...o, d }); reserve.push({ ...o, r: 8 }); }
-    const st = (d: number, kind: Station['kind'], deg: number, rad: number) => { const p = d === CENTER ? polar(deg, rad) : polar(d * 30 + deg, rad); this.stations.push({ ...p, d, kind }); reserve.push({ ...p, r: 4.2 }); };
-    for (const d of TOWERS) d === CENTER ? st(d, 'tower', 90, 17) : st(d, 'tower', 0, 71);
-    for (const d of TRAMS) st(d, 'tram', 6, 122);
-    st(0, 'bell', -5, 76); st(10, 'scope', -5, 76); st(11, 'decoy', 5, 118);
+    // 시설은 구역 한복판의 광장 둘레, 도로에서 비켜난 곳에 둔다
+    const st = (d: number, kind: Station['kind'], deg: number) => { for (const rad of [13, 15.5, 18, 21]) for (let i = 0; i < 24; i++) { const o = polar(deg + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 15, rad), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z }; if (offRoad(p.x, p.z) > 6.6 && landAt(p.x, p.z) > 5 && districtAt(p.x, p.z) === d && free(p.x, p.z, 4.2)) { this.stations.push({ ...p, d, kind }); reserve.push({ ...p, r: 4.2 }); return; } } };
     // 대시계: 중앙의 큰 구조물
     add({ x: 0, z: -4, w: 9, h: 9, rot: Math.PI / 4, tall: 11, kind: 'house', d: CENTER });
-    for (let i = 0; i < 8; i++) { const p = polar(i * 45 + 22.5, 26); add({ ...p, w: 3, h: 3, rot: -(i * 45 + 22.5) * Math.PI / 180, tall: 4, kind: 'prop', d: CENTER }); }
-    // 구역 경계: 건물 줄과 세 개의 통로
-    for (let d = 0; d < 12; d++) {
-      const deg = d * 30 + 15, rot = -deg * Math.PI / 180;
-      for (const [a, b] of [[43, 58], [70, 90], [103, 122], [134, 149]]) for (let q = a; q < b - 2; q += 7) {
-        const len = Math.min(6.4, b - q), p = polar(deg, q + len / 2); add({ ...p, w: 3.2, h: len, rot, tall: r.range(3, 5.2), kind: 'house', d });
-      }
+    for (const d of TOWERS) st(d, 'tower', d === CENTER ? 100 : 0); for (const d of TRAMS) st(d, 'tram', 150); st(0, 'bell', 270); st(10, 'scope', 270); st(11, 'decoy', 90);
+    for (let i = 0; i < 12; i++) { const p = polar(i * 30 + 15, 25.5); if (offRoad(p.x, p.z) > 5.6) add({ ...p, w: 3, h: 3, rot: -(i * 30 + 15) * Math.PI / 180, tall: 4, kind: 'prop', d: CENTER }); }
+    // 광장을 두르는 낮은 울타리
+    for (let i = 0; i < 36; i++) { const deg = i * 10 + 5, p = polar(deg, 34.5); if (offRoad(p.x, p.z) > 7.5 && landAt(p.x, p.z) > 3 && i % 3) add({ ...p, w: 5.4, h: 1.2, rot: -deg * Math.PI / 180, tall: 2.8, kind: 'wall', d: CENTER }); }
+    // 구역마다 다른 건물 크기와 밀도 [거리 쪽 확률, 안쪽 채수]
+    const FEEL: [number, number][] = [[0.6, 7], [0.3, 11], [0.5, 8], [0.88, 19], [0.6, 8], [0.62, 9], [0.55, 8], [0.7, 11], [0.55, 9], [0.32, 6], [0.4, 6], [0.66, 9], [0, 0]];
+    const okHouse = (x: number, z: number, w: number, h: number, rot: number, pad: number) => { const c = Math.cos(rot), s = Math.sin(rot); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const u = a * (w / 2), v = b * (h / 2), px = x + u * c + v * s, pz = z - u * s + v * c; if (landAt(px, pz) < 3.4 || offRoad(px, pz) < 5.5) return false; } return free(x, z, Math.hypot(w, h) / 2 * 0.86 + pad); };
+    // 길을 따라 늘어선 건물: 도로를 바라보게 세워 거리를 만든다
+    for (const rd of roads) for (const side of [-1, 1]) { let acc = r.range(0, 5); for (let i = 0; i < rd.pts.length - 1; i++) { const a = rd.pts[i], b = rd.pts[i + 1], L = dist(a, b), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L; for (; acc < L; acc += 1.6) { const cx = a.x + ux * acc, cz = a.z + uz * acc, d = districtAt(cx, cz); if (d === CENTER) continue; if (r.next() > FEEL[d][0]) { acc += 3.4; continue; } const w = r.range(5, 7.4), h = r.range(4.6, 6.4), off = 5.8 + h / 2, x = cx - uz * off * side, z = cz + ux * off * side, rot = -Math.atan2(uz, ux) + (side > 0 ? Math.PI : 0); if (okHouse(x, z, w, h, rot, 0.5)) { add({ x, z, w, h, rot, tall: r.range(3.2, 5.4), kind: d === 1 && r.next() < 0.3 ? 'prop' : 'house', d }); acc += w * 0.8; } } acc -= L; } }
+    // 구역 안쪽 건물과 큰 소품
+    for (let d = 0; d < 12; d++) for (let n = 0, tries = 0; n < FEEL[d][1] && tries < 1500; tries++) {
+      const o = polar(r.range(0, 360), r.range(12, 52)), x = SITES[d].x + o.x, z = SITES[d].z + o.z; if (districtAt(x, z) !== d) continue;
+      const alley = d === 3, glass = d === 1 && n % 2 === 0, prop = !glass && r.next() < 0.34, w = glass ? 7 : alley ? r.range(3, 4.4) : r.range(3.4, 6), h = glass ? 0.9 : alley ? r.range(5, 8.5) : r.range(3.4, 6), rot = Math.round(r.next() * 4) * Math.PI / 2 + SITES[d].x * 0.01;
+      if (!okHouse(x, z, w, h, rot, alley ? 1.5 : 2.1)) continue; add({ x, z, w, h, rot, tall: glass ? 2.6 : r.range(2.8, 4.8), kind: glass ? 'glass' : prop ? 'prop' : 'house', d }); n++;
     }
-    // 중앙 둘레 낮은 벽: 구역마다 넓은 입구
-    for (let i = 0; i < 12; i++) { const deg = i * 30 + 15, p = polar(deg, 37.5); add({ ...p, w: 9.5, h: 1.6, rot: -deg * Math.PI / 180, tall: 2.8, kind: 'wall', d: i }); }
-    // 구역 안 건물
-    for (let d = 0; d < 12; d++) {
-      const want = d === 3 ? 26 : d === 9 ? 11 : d === 4 ? 13 : 16;
-      for (let n = 0, tries = 0; n < want && tries < 2500; tries++) {
-        const rad = r.range(48, 141), half = 15 - Math.asin(5 / rad) * 57.3, deg = d * 30 + r.range(-half, half), p = polar(deg, rad);
-        const alley = d === 3, w = alley ? r.range(2.6, 4) : r.range(3, 6.2), h = alley ? r.range(5, 9) : r.range(3, 6.5);
-        const kind = d === 1 && n % 2 === 0 ? 'glass' : r.next() < 0.24 ? 'prop' : 'house'; if (kind !== 'prop' && offRoad(p.x, p.z) < Math.max(w, kind === 'glass' ? 7 : h) / 2 + 3.7) continue;
-        if (!free(p.x, p.z, Math.hypot(w, h) / 2 + (alley ? 1.7 : 2.4))) continue;
-        const glass = kind === 'glass';
-        add({ ...p, w: glass ? 7 : w, h: glass ? 0.9 : h, rot: -deg * Math.PI / 180 + (r.next() < 0.5 ? 0 : Math.PI / 2), tall: glass ? 2.6 : r.range(2.6, 4.8), kind, d }); n++;
-      }
-    }
-    const scatter = (d: number, rad: number, pad: number, road = 0): Vec | null => { for (let t = 0; t < 300; t++) {
-      const p = d === CENTER ? polar(r.range(0, 360), r.range(11, 32)) : (() => { const q = r.range(46, 143), half = 15 - Math.asin(4 / q) * 57.3; return polar(d * 30 + r.range(-half, half), q); })();
-      if (free(p.x, p.z, rad) && (!road || offRoad(p.x, p.z) > road)) { reserve.push({ ...p, r: pad }); return p; } } return null; };
+    const scatter = (d: number, rad: number, pad: number, road = 0): Vec | null => { for (let t = 0; t < 500; t++) {
+      const o = d === CENTER ? polar(r.range(0, 360), r.range(11, 32)) : polar(r.range(0, 360), Math.sqrt(r.next()) * 52), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z };
+      if (districtAt(p.x, p.z) === d && landAt(p.x, p.z) > rad + 1.6 && offRoad(p.x, p.z) > Math.max(road, 0) && free(p.x, p.z, rad)) { reserve.push({ ...p, r: pad }); return p; } } return null; };
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === CENTER ? 8 : 13); i++) { const p = scatter(d, 1.4, 2.2); if (p) this.boxes.push({ ...p, d }); }
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === CENTER ? 2 : 4); i++) { const p = scatter(d, 2.2, 4); if (p) this.camps.push({ ...p, d, kind: i === 3 ? 2 : i % 2 }); }
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === 9 ? 10 : d === 3 ? 7 : 5); i++) { const p = scatter(d, 1.6, 2.6, 5.4); if (p) this.bushes.push({ ...p, r: r.range(1.9, 2.8), d }); }
@@ -82,7 +65,7 @@ export class World {
   inBlock(b: Block, x: number, z: number, pad: number) { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * s) < b.w / 2 + pad && Math.abs(dx * s + dz * c) < b.h / 2 + pad; }
   raster() {
     this.walk.fill(0); this.see.fill(0);
-    for (let i = 0; i < N * N; i++) if (Math.hypot(this.cx(i), this.cz(i)) > R_MAP - 1) { this.walk[i] = 1; this.see[i] = 1; }
+    for (let i = 0; i < N * N; i++) if (landAt(this.cx(i), this.cz(i)) < 0.9) this.walk[i] = 1;
     for (const b of this.blocks) { if (this.glassGone.has(b.id)) continue;
       const rad = Math.hypot(b.w, b.h) / 2 + 2;
       for (let z = b.z - rad; z <= b.z + rad; z += CELL) for (let x = b.x - rad; x <= b.x + rad; x += CELL) { const i = this.idx(x, z); if (i < 0) continue; const px = this.cx(i), pz = this.cz(i);
@@ -93,7 +76,7 @@ export class World {
   private fixReach() {
     const seen = new Uint8Array(N * N), q = [this.idx(0, 13)]; seen[q[0]] = 1;
     while (q.length) { const c = q.pop()!; for (const o of [1, -1, N, -N]) { const n = c + o; if (n >= 0 && n < N * N && !seen[n] && !this.walk[n]) { seen[n] = 1; q.push(n); } } }
-    const ok = (p: Vec) => seen[this.idx(p.x, p.z)] === 1;
+    const ok = (p: Vec) => seen[this.idx(p.x, p.z)] === 1 && !this.walk[this.idx(p.x, p.z)];
     this.boxes = this.boxes.filter(ok); this.camps = this.camps.filter(ok);
     this.reach = seen;
   }

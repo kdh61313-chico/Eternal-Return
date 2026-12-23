@@ -1,0 +1,4 @@
+// 화면에 쓰는 글자만 남겨 제목 글꼴을 줄인다. 사용: node subset-fonts.mjs <원본.ttf> <저장소>
+import { readFileSync, writeFileSync, readdirSync } from 'node:fs'; import { join } from 'node:path'; import { createRequire } from 'node:module'; const subset = createRequire(join(process.cwd(), 'x.js'))('subset-font').default ?? createRequire(join(process.cwd(), 'x.js'))('subset-font');
+const [ttf, repo] = process.argv.slice(2), walk = d => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]); const set = new Set(' 0123456789:/%.,+-?!()'); for (const f of walk(join(repo, 'src'))) if (/\.(ts|css)$/.test(f)) for (const c of readFileSync(f, 'utf8')) if (c >= '가' && c <= '힣' || /[A-Za-z]/.test(c)) set.add(c);
+const out = await subset(readFileSync(ttf), [...set].join(''), { targetFormat: 'woff2' }); writeFileSync(join(repo, 'public/fonts/BlackHanSans.subset.woff2'), out); console.log(set.size, out.length);

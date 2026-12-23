@@ -1,6 +1,7 @@
 // 게임 데이터. 수치 조정은 대부분 이 파일에서 한다.
 export const TICK = 20, DT = 1 / TICK;
-export const R_MAP = 150, R_CENTER = 36, MAX_LEVEL = 18;
+import { ADJ } from './layout.ts';
+export const R_MAP = 156, MAX_LEVEL = 18;
 
 export type Mode = 'solo' | 'duo' | 'squad';
 export const TEAM_SIZE: Record<Mode, number> = { solo: 1, duo: 2, squad: 3 };
@@ -25,11 +26,11 @@ export const DISTRICTS: District[] = [
   d('야시장','천 가죽 향료 종이',0x6e4256,0xff8a5c,'시계탑 구매 가격이 20% 쌉니다'),
   d('증기 목욕탕','석탄 얼음 약초 구리선',0x5d7f80,0xe8f4f0,'주기적으로 증기가 시야를 가립니다'),
   d('염색 공방','천 실 염료 석탄',0x594b7c,0xe05ca8,'염료 발자국이 10초간 남습니다'),
-  d('지하 수로','고철 얼음 가죽 자석',0x37606b,0x52d0c0,'물길(시계 방향)을 따라가면 빠릅니다'),
+  d('지하 수로','고철 얼음 가죽 자석',0x37606b,0x52d0c0,'운하 가까이에서는 걸음이 빨라집니다'),
   d('옥상 정원','약초 깃털 목재 실',0x617a45,0xf2d65c,'높은 곳이라 더 멀리 보입니다'),
   d('천문대','유리조각 렌즈 종이 자석',0x3f4c7a,0x9cb4ff,'망원경으로 다른 구역을 엿봅니다'),
   d('폐극장','천 실 깃털 렌즈',0x743e44,0xf0a0a0,'무대 장치로 분신을 세웁니다'),
-  d('대시계','유리조각 기름 수은 태엽',0x55616a,0xffd27a,'모든 구역과 이어집니다'),
+  d('대시계','유리조각 기름 수은 태엽',0x55616a,0xffd27a,'일곱 길이 만나는 도시 한복판입니다'),
 ];
 export const CENTER = 12;
 export const TOWERS = [2, 5, 8, 11, 12];
@@ -162,7 +163,7 @@ export function planRoute(lines: number[], start = -1): number[] {
     if (!left.size) { if (path.length < bestCost) { bestCost = path.length; best = path.slice(); } return; }
     if (path.length + 1 >= bestCost || path.length >= 7) return;
     const c = path[path.length - 1];
-    const next = c === CENTER ? [...Array(12).keys()] : [(c + 1) % 12, (c + 11) % 12, CENTER];
+    const next = ADJ[c];
     for (const n of next) { if (path.includes(n)) continue; go([...path, n], new Set([...left].filter(m => !DISTRICTS[n].mats.includes(m)))); }
   };
   for (let s = 0; s < 13; s++) if (start < 0 || s === start) go([s], new Set([...need].filter(m => !DISTRICTS[s].mats.includes(m))));
