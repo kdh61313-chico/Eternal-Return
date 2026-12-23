@@ -1,7 +1,7 @@
 // 게임 데이터. 수치 조정은 대부분 이 파일에서 한다.
 export const TICK = 20, DT = 1 / TICK;
 import { ADJ } from './layout.ts';
-export const R_MAP = 156, MAX_LEVEL = 18;
+export const R_MAP = 156, MAX_LEVEL = 20;
 
 export type Mode = 'solo' | 'duo' | 'squad';
 export const TEAM_SIZE: Record<Mode, number> = { solo: 1, duo: 2, squad: 3 };
@@ -98,22 +98,22 @@ export type Key = 'Q' | 'W' | 'E' | 'R' | 'D' | 'F';
 export interface SkillDef { name: string; desc: string; cd: number[]; range: number; shape: 'line' | 'circle' | 'cone' | 'self'; w?: number }
 export interface CharDef { id: number; name: string; title: string; role: string; line: string; hp: number; hpL: number; atk: number; atkL: number; def: number; defL: number; as: number; ms: number; range: number; weapons: number[]; color: number; passive: { name: string; desc: string }; skills: Record<'Q' | 'W' | 'E' | 'R', SkillDef>; build: number[][] }
 export const CHARS: CharDef[] = [
-  { id: 0, name: '도해온', title: '종지기', role: '근접 탱커', line: '마지막 종은 내가 친다.', hp: 790, hpL: 84, atk: 39, atkL: 3.3, def: 33, defL: 2.3, as: 0.78, ms: 6.3, range: 2.7, weapons: [0, 1], color: 0xd99a3c,
+  { id: 0, name: '도해온', title: '종지기', role: '근접 탱커', line: '마지막 종은 내가 친다.', hp: 800, hpL: 90, atk: 43, atkL: 3.8, def: 33, defL: 2.3, as: 0.78, ms: 6.3, range: 2.7, weapons: [0, 1], color: 0xd99a3c,
     passive: { name: '여운', desc: '스킬을 맞힐 때마다 울림이 쌓이고, 3개가 되면 보호막을 얻습니다.' },
     skills: { Q: { name: '타종', desc: '앞을 내리쳐 피해와 둔화를 줍니다.', cd: [7, 6.5, 6, 5.5, 5], range: 5.4, shape: 'line', w: 1.7 },
       W: { name: '공명', desc: '2초간 받는 피해를 줄이고, 끝날 때 주변에 피해를 줍니다.', cd: [14, 13, 12, 11, 10], range: 5, shape: 'self' },
       E: { name: '종줄', desc: '벽이나 적에게 줄을 걸어 몸을 끌어당깁니다. 적에게 닿으면 잠깐 기절시킵니다.', cd: [15, 14, 13, 12, 11], range: 11, shape: 'line', w: 0.9 },
       R: { name: '자정의 종', desc: '거대한 종을 떨어뜨려 범위 안의 적을 기절시킵니다.', cd: [70, 60, 50], range: 10, shape: 'circle', w: 4.2 } },
     build: [[6, 9, 12], [7, 10, 12], [8, 11, 14]] },
-  { id: 1, name: '리브', title: '등대지기', role: '원거리 딜러', line: '빛이 닿으면, 거긴 이미 내 사거리야.', hp: 740, hpL: 84, atk: 52, atkL: 5, def: 27, defL: 2.1, as: 0.86, ms: 6.3, range: 9.5, weapons: [2, 3], color: 0x58b8c8,
+  { id: 1, name: '리브', title: '등대지기', role: '원거리 딜러', line: '빛이 닿으면, 거긴 이미 내 사거리야.', hp: 765, hpL: 87, atk: 53, atkL: 5, def: 27, defL: 2.1, as: 0.86, ms: 6.3, range: 9.5, weapons: [2, 3], color: 0x58b8c8,
     passive: { name: '초점', desc: '멀리 있는 적일수록 기본 공격 피해가 최대 25% 커집니다.' },
     skills: { Q: { name: '광선', desc: '직선으로 관통하는 빛을 쏩니다.', cd: [7, 6.5, 6, 5.5, 5], range: 13, shape: 'line', w: 1.1 },
       W: { name: '반사경', desc: '거울을 세웁니다. 광선이 닿으면 가까운 적에게 꺾여 추가 피해를 줍니다.', cd: [14, 13, 12, 11, 10], range: 9, shape: 'circle', w: 1.2 },
       E: { name: '소등', desc: '조준한 방향으로 물러나고 2초간 빨라집니다.', cd: [16, 15, 14, 13, 12], range: 5.5, shape: 'line', w: 0.8 },
       R: { name: '등대', desc: '넓은 부채꼴을 훑는 빛으로 피해를 주고 적을 드러냅니다.', cd: [80, 70, 60], range: 17, shape: 'cone', w: 0.6 } },
     build: [[7, 10, 13], [8, 11, 14], [7, 10, 14]] },
-  { id: 2, name: '모란', title: '재봉사', role: '암살·제어', line: '끊어진 건 다시 꿰면 돼. 너는 빼고.', hp: 750, hpL: 84, atk: 50, atkL: 4.8, def: 30, defL: 2.1, as: 0.9, ms: 6.5, range: 2.4, weapons: [4, 5], color: 0xc84a78,
-    passive: { name: '실밥', desc: '스킬에 맞은 적에게 실이 남습니다. 실이 있는 적을 기본 공격하면 추가 피해를 줍니다.' },
+  { id: 2, name: '모란', title: '재봉사', role: '암살·제어', line: '끊어진 건 다시 꿰면 돼. 너는 빼고.', hp: 780, hpL: 88, atk: 49, atkL: 4.8, def: 30, defL: 2.1, as: 0.9, ms: 6.5, range: 2.4, weapons: [4, 5], color: 0xc84a78,
+    passive: { name: '실밥', desc: '스킬에 맞은 적에게 실이 남습니다. 실이 있는 적을 기본 공격하면 추가 피해를 주고 체력을 조금 회복합니다.' },
     skills: { Q: { name: '시침질', desc: '바늘을 던져 피해를 주고 실을 남깁니다.', cd: [6, 5.5, 5, 4.5, 4], range: 9.5, shape: 'line', w: 0.9 },
       W: { name: '매듭', desc: '실이 이어진 두 적을 서로 끌어당깁니다. 한 명뿐이면 속박합니다.', cd: [15, 14, 13, 12, 11], range: 10, shape: 'self' },
       E: { name: '바늘귀', desc: '실이 있는 적의 뒤로 이동하며 피해를 줍니다. 실이 없으면 짧게 구릅니다.', cd: [13, 12, 11, 10, 9], range: 9.5, shape: 'line', w: 1.4 },
@@ -141,6 +141,12 @@ export const CORES = [
   { name: '장인', desc: '희귀 장비를 처음 만들 때마다 15초 획득' },
   { name: '사냥꾼', desc: '짐승에게 주는 피해 15% 증가' },
   { name: '잠수부', desc: '정지 게이지가 25% 느리게 참' },
+  { name: '질긴 신경', desc: '기절과 속박 시간 25% 감소' },
+  { name: '허기', desc: '적에게 준 피해의 6% 회복' },
+  { name: '끈질긴 추', desc: '같은 적을 네 번째 때릴 때마다 추가 피해' },
+  { name: '동료애', desc: '구조가 40% 빠르고, 적을 처치하면 보호막' },
+  { name: '밤길', desc: '싸우지 않을 때 이동 속도 8%, 시야 +1' },
+  { name: '늦게 피는 꽃', desc: '12레벨부터 공격력과 최대 체력 8% 증가' },
 ];
 export const SUBS = [
   { name: '빠른 손', desc: '상자를 40% 빨리 엽니다' }, { name: '밝은 눈', desc: '시야 +1.5' }, { name: '정기권', desc: '전차 준비 시간 1.5초' },
@@ -149,9 +155,31 @@ export const SUBS = [
 export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[] }
 export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기'];
 
-// 정지 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전
-export const FREEZE_AT = [240, 390, 540, 690, 840, 960];
-export const SHRINK_AT = 1080, SHRINK_END = 1170, REVIVE_END = 690, SOLO_REVIVE_END = 240;
+// 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다
+export interface Clock { k: number; freeze: number[]; shrink: number; end: number; revive: number; solo: number; cand: number; lock: number; objs: [ObjKind, number][] }
+export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply';
+export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['supply', 375], ['rift', 480], ['rift', 480], ['giant', 610], ['supply', 720], ['giant', 855], ['rift', 855], ['supply', 975], ['giant', 1095], ['supply', 1215], ['warden', 1335], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
+export const PVP = 1.3, DOWN_TIME = 20, RESCUE_TIME = 5;
+
+/** 숙련도: 무기 하나와 생활 넷, 각각 1~10단계 */
+export type Mas = 'weapon' | 'gather' | 'craft' | 'hunt' | 'move';
+export const MASTERY: Record<Mas, { name: string; desc: string; per: number }> = {
+  weapon: { name: '무기', desc: '적과 싸우면 오릅니다. 단계마다 주는 피해 +1%, 5단계 무기 스킬 대기시간 -20%, 10단계 무기 스킬 피해 +30%', per: 900 },
+  gather: { name: '채집', desc: '상자를 열면 오릅니다. 단계마다 여는 속도 +4%', per: 3.2 },
+  craft: { name: '제작', desc: '무엇이든 만들면 오릅니다. 단계마다 제작 속도 +5%, 회복량 +2%', per: 1.6 },
+  hunt: { name: '사냥', desc: '짐승을 잡으면 오릅니다. 단계마다 짐승 피해 +3%', per: 2.6 },
+  move: { name: '이동', desc: '걸으면 오릅니다. 단계마다 싸우지 않을 때 이동 속도 +0.6%', per: 420 },
+};
+export const masLevel = (k: Mas, v: number) => { let l = 1, c = MASTERY[k].per; while (l < 10 && v >= c) { v -= c; l++; c *= 1.12; } return { l, p: l >= 10 ? 1 : v / c }; };
+
+/** 8레벨에 하나를 고르는 스킬 갈림길 */
+export interface Fork { k: 'Q' | 'W' | 'E'; name: string; desc: string; dmg?: number; cd?: number; echo?: number; slow?: number; heal?: number; shield?: number; haste?: number; refund?: number }
+export const FORK_LEVEL = 8;
+export const FORKS: Fork[][] = [
+  [{ k: 'Q', name: '겹친 종소리', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 울립니다.', echo: 0.45 }, { k: 'Q', name: '긴 여음', desc: '맞은 적이 2.5초간 50% 느려집니다.', slow: 0.5 }, { k: 'W', name: '울림 갑옷', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'W', name: '빈 종', desc: '쓰는 순간 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }, { k: 'E', name: '짧은 줄', desc: '대기시간이 30% 줄어듭니다.', cd: 0.7 }, { k: 'E', name: '무거운 고리', desc: '피해가 60% 커집니다.', dmg: 1.6 }],
+  [{ k: 'Q', name: '잔상', desc: '맞은 적에게 0.6초 뒤 피해의 40%가 한 번 더 들어갑니다.', echo: 0.4 }, { k: 'Q', name: '시린 빛', desc: '맞은 적이 2.5초간 40% 느려집니다.', slow: 0.4 }, { k: 'W', name: '빠른 조립', desc: '대기시간이 35% 줄어듭니다.', cd: 0.65 }, { k: 'W', name: '달군 거울', desc: '피해가 90% 커집니다.', dmg: 1.9 }, { k: 'E', name: '잔광', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '긴 밤', desc: '쓴 뒤 3초간 이동 속도가 30% 더 빨라집니다.', haste: 0.5 }],
+  [{ k: 'Q', name: '두 번째 바늘', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 들어갑니다.', echo: 0.45 }, { k: 'Q', name: '빠른 손놀림', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '가시 매듭', desc: '피해가 60% 커집니다.', dmg: 1.6 }, { k: 'W', name: '붉은 실', desc: '맞은 적마다 최대 체력의 7%를 회복합니다.', heal: 0.07 }, { k: 'E', name: '안감', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.13 }, { k: 'E', name: '이어 꿰기', desc: '적을 맞히면 남은 대기시간이 45% 줄어듭니다.', refund: 0.45 }],
+];
 
 /** 장비 목표에 필요한 재료 전체 (전설 제외) */
 export const lineMats = (l: number) => LINES[l].items.slice(0, 3).flatMap(i => ITEMS[i].mats);

@@ -1,20 +1,20 @@
 import { Sim, type Actor, type Cmd, type Ev } from '../sim/sim.ts';
-import { DT, TEAM_SIZE, CHARS, DISTRICTS, LINES, type Loadout, type Mode } from '../sim/data.ts';
+import { DT, TEAM_SIZE, CHARS, DISTRICTS, LINES, type Loadout, type Mode, CORES } from '../sim/data.ts';
 import { Differ, makeView, type View } from '../sim/view.ts';
 import { fill, defaultLoadout } from '../sim/setup.ts';
 import { newBrain } from '../sim/bot.ts';
 import { Rng } from '../sim/world.ts';
 import type { Conn, Transport } from './transport.ts';
 
-export const VERSION = 'v0.3', MAX_HUMANS = 6;
+export const VERSION = 'v0.4', MAX_HUMANS = 6;
 export interface Slot { pid: string; name: string; team: number; lo: Loadout; ready: boolean; autoUp: boolean; on: boolean }
-export interface Lobby { code: string; mode: Mode; difficulty: number; slots: Slot[]; host: string; started: boolean }
+export interface Lobby { code: string; mode: Mode; difficulty: number; fast: boolean; slots: Slot[]; host: string; started: boolean }
 export interface Player { on: { view?: (v: View) => void; lobby?: (l: Lobby) => void; start?: () => void; error?: (m: string) => void; closed?: (m: string) => void }; send(c: Cmd): void; set(o: Partial<Pick<Slot, 'team' | 'lo' | 'ready' | 'autoUp'>>): void; leave(): void }
 
 /** 받은 장비 설정이 올바른지 확인한다 (다른 기기에서 온 값은 믿지 않는다) */
 export function cleanLoadout(x: any): Loadout {
   const c = CHARS[x?.char] ?? CHARS[0], d = defaultLoadout(c.id), n = (v: any, m: number, f: number) => Number.isInteger(v) && v >= 0 && v < m ? v : f; const weapon = c.weapons.includes(x?.weapon) ? x.weapon : d.weapon;
-  return { char: c.id, weapon, core: n(x?.core, 6, d.core), sub: n(x?.sub, 6, d.sub), gadget: n(x?.gadget, 4, d.gadget), start: n(x?.start, DISTRICTS.length, d.start), lines: [weapon, 1, 2, 3].map((v, i) => i === 0 ? weapon : LINES[x?.lines?.[i]]?.slot === i ? x.lines[i] : d.lines[i]), tunes: [0, 1, 2, 3].map(i => x?.tunes?.[i] === 1 ? 1 : 0) };
+  return { char: c.id, weapon, core: n(x?.core, CORES.length, d.core), sub: n(x?.sub, 6, d.sub), gadget: n(x?.gadget, 4, d.gadget), start: n(x?.start, DISTRICTS.length, d.start), lines: [weapon, 1, 2, 3].map((v, i) => i === 0 ? weapon : LINES[x?.lines?.[i]]?.slot === i ? x.lines[i] : d.lines[i]), tunes: [0, 1, 2, 3].map(i => x?.tunes?.[i] === 1 ? 1 : 0) };
 }
 /** 화면이 가려져도 느려지지 않는 타이머 */
 function ticker(fn: () => void): () => void { try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], { type: 'text/javascript' }))); w.onmessage = fn; return () => w.terminate(); } catch { const i = setInterval(fn, 25); return () => clearInterval(i); } }
@@ -23,8 +23,8 @@ interface Guest { conn: Conn; pid: string; diff: Differ; ev: Ev[]; rate: number 
 /** 방장. 혼자 하는 게임도 같은 길을 쓴다 */
 export class Host implements Player {
   on: Player['on'] = {}; lobby: Lobby; sim: Sim | null = null; guests = new Map<string, Guest>(); private stop: (() => void) | null = null; private acc = 0; private last = 0; private evs: Ev[] = []; private actors = new Map<string, Actor>(); private gone = new Map<string, number>(); paused = false;
-  constructor(public me: { pid: string; name: string; lo: Loadout; autoUp: boolean }, mode: Mode, difficulty: number, code = '', private net: Transport | null = null) {
-    this.lobby = { code, mode, difficulty, started: false, host: me.pid, slots: [{ pid: me.pid, name: me.name, team: 0, lo: me.lo, ready: true, autoUp: me.autoUp, on: true }] };
+  constructor(public me: { pid: string; name: string; lo: Loadout; autoUp: boolean }, mode: Mode, difficulty: number, code = '', private net: Transport | null = null, fast = false) {
+    this.lobby = { code, mode, difficulty, fast, started: false, host: me.pid, slots: [{ pid: me.pid, name: me.name, team: 0, lo: me.lo, ready: true, autoUp: me.autoUp, on: true }] };
     if (net) net.onConn = c => this.join(c);
   }
   private join(conn: Conn) {
@@ -43,10 +43,10 @@ export class Host implements Player {
   private freeTeam() { const n = TEAM_SIZE[this.lobby.mode]; for (let t = 0; t < 24 / n; t++) if (this.lobby.slots.filter(s => s.team === t).length < n) return t; return 0; }
   private apply(pid: string, o: any) { const s = this.lobby.slots.find(x => x.pid === pid); if (!s || this.lobby.started) return; if (o.lo) s.lo = cleanLoadout(o.lo); if (typeof o.ready === 'boolean') s.ready = o.ready; if (typeof o.autoUp === 'boolean') s.autoUp = o.autoUp; const n = TEAM_SIZE[this.lobby.mode]; if (Number.isInteger(o.team) && o.team >= 0 && o.team < 24 / n && this.lobby.slots.filter(x => x !== s && x.team === o.team).length < n) s.team = o.team; this.sync(); }
   private sync() { this.on.lobby?.(this.lobby); for (const g of this.guests.values()) g.conn.send({ t: 'lobby', l: this.lobby }); }
-  setRoom(mode: Mode, difficulty: number) { if (this.lobby.started) return; this.lobby.mode = mode; this.lobby.difficulty = difficulty; const old = this.lobby.slots; this.lobby.slots = []; for (const s of old) { s.team = this.freeTeam(); this.lobby.slots.push(s); } this.sync(); }
+  setRoom(mode: Mode, difficulty: number, fast = this.lobby.fast) { if (this.lobby.started) return; this.lobby.fast = fast; this.lobby.mode = mode; this.lobby.difficulty = difficulty; const old = this.lobby.slots; this.lobby.slots = []; for (const s of old) { s.team = this.freeTeam(); this.lobby.slots.push(s); } this.sync(); }
   set(o: Partial<Slot>) { this.apply(this.me.pid, o); }
   start(seed = (Math.random() * 1e9) | 0) {
-    const L = this.lobby; L.started = true; const players = fill(L.mode, L.slots.map(s => ({ name: s.name, team: s.team, human: true, lo: s.lo, autoUp: s.autoUp, token: s.pid })), new Rng(seed)); this.sim = new Sim({ mode: L.mode, seed, players, difficulty: L.difficulty });
+    const L = this.lobby; L.started = true; const players = fill(L.mode, L.slots.map(s => ({ name: s.name, team: s.team, human: true, lo: s.lo, autoUp: s.autoUp, token: s.pid })), new Rng(seed)); this.sim = new Sim({ mode: L.mode, seed, players, difficulty: L.difficulty, fast: L.fast });
     players.forEach((p, i) => { if (p.token) this.actors.set(p.token, this.sim!.actors[i]); }); for (const g of this.guests.values()) g.conn.send({ t: 'start' }); this.sync(); this.on.start?.(); this.last = performance.now(); this.stop = ticker(() => this.loop());
   }
   private loop() {

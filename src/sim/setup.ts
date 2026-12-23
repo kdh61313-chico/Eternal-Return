@@ -1,9 +1,9 @@
-import { CHARS, planRoute, TEAM_SIZE, type Loadout, type Mode } from './data.ts';
+import { CHARS, CORES, planRoute, TEAM_SIZE, type Loadout, type Mode } from './data.ts';
 import type { PlayerSetup } from './sim.ts';
 import type { Rng } from './world.ts';
 const A = ['느린', '녹슨', '조용한', '이른', '푸른', '떠도는', '졸린', '날쌘', '젖은', '늦은', '접힌', '작은'], B = ['초침', '분침', '태엽', '가로등', '우체통', '까치', '성냥', '단추', '등불', '열쇠', '모자', '안개'];
 export const botName = (r: Rng) => `${r.pick(A)} ${r.pick(B)}`;
-export function botLoadout(r: Rng, start = -1, char = -1): Loadout { const c = CHARS[char >= 0 ? char : r.int(3)], w = r.pick(c.weapons), lines = [w, ...r.pick(c.build)]; const route = planRoute(lines, start >= 0 ? start : r.next() < 0.5 ? -1 : r.int(13)); return { char: c.id, weapon: w, core: r.int(6), sub: r.int(6), gadget: r.int(4), lines, start: start >= 0 ? start : route[0], tunes: [r.int(2), r.int(2), r.int(2), r.int(2)] }; }
+export function botLoadout(r: Rng, start = -1, char = -1): Loadout { const c = CHARS[char >= 0 ? char : r.int(3)], w = r.pick(c.weapons), lines = [w, ...r.pick(c.build)]; const route = planRoute(lines, start >= 0 ? start : r.next() < 0.5 ? -1 : r.int(13)); return { char: c.id, weapon: w, core: r.int(CORES.length), sub: r.int(6), gadget: r.int(4), lines, start: start >= 0 ? start : route[0], tunes: [r.int(2), r.int(2), r.int(2), r.int(2)] }; }
 export const defaultLoadout = (char: number): Loadout => { const c = CHARS[char], lines = [c.weapons[0], ...c.build[0]]; return { char, weapon: c.weapons[0], core: [1, 0, 2][char], sub: 0, gadget: [2, 1, 0][char], lines, start: planRoute(lines)[0], tunes: [0, 0, 0, 0] }; };
 /** 사람을 먼저 배치하고 남은 자리를 봇으로 채운다 */
 export function fill(mode: Mode, humans: PlayerSetup[], r: Rng, total = 24): PlayerSetup[] {

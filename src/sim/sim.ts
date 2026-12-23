@@ -9,29 +9,29 @@ export type StKind = 'slow' | 'stun' | 'root' | 'haste' | 'dr' | 'ah' | 'reveal'
 export interface Unit extends Vec { uid: number; kind: 'actor' | 'beast'; team: number; hp: number; maxHp: number; dir: number; alive: boolean; st: { k: StKind; v: number; until: number }[]; shield: number; shieldUntil: number; threads: Map<number, number>; ccAt: number; radius: number }
 export type Order = { t: 'none' } | { t: 'move' | 'amove'; x: number; z: number } | { t: 'dir'; x: number; z: number } | { t: 'atk'; uid: number } | { t: 'use'; kind: UseKind; id: number };
 export type UseKind = 'box' | 'station';
-export interface Channel { what: 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station'; end: number; total: number; id: number; arg: number }
-export interface Actor extends Unit { kind: 'actor'; name: string; lo: Loadout; bot: Brain | null; human: boolean; autoUp: boolean; stats: Stats; level: number; xp: number; pts: number; sk: Record<'Q' | 'W' | 'E' | 'R', number>; cd: Record<Key, number>; sec: number; bag: Map<number, number>; cons: number[]; equip: ({ id: number; tune: number } | null)[]; order: Order; path: Vec[]; pathAt: number; atkAt: number; atkTarget: number; combatAt: number; hurtAt: number; hurtBy: number; channel: Channel | null; gauge: number; kills: number; assists: number; dealt: number; streak: number; deadAt: number; reviveAt: number; revived: boolean; dash: Dash | null; vel: Vec; hist: Vec[]; echo: number; standAt: number; crafted: Set<number>; reward: { opts: string[]; kind: string; until: number } | null; lineBonus: number; trailAt: number; peek: { d: number; until: number } | null; threadHit: number; place: number }
+export interface Channel { what: 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station' | 'rescue'; end: number; total: number; id: number; arg: number }
+export interface Actor extends Unit { kind: 'actor'; name: string; lo: Loadout; bot: Brain | null; human: boolean; autoUp: boolean; stats: Stats; level: number; xp: number; pts: number; sk: Record<'Q' | 'W' | 'E' | 'R', number>; cd: Record<Key, number>; sec: number; bag: Map<number, number>; cons: number[]; equip: ({ id: number; tune: number } | null)[]; order: Order; path: Vec[]; pathAt: number; atkAt: number; atkTarget: number; combatAt: number; hurtAt: number; hurtBy: number; channel: Channel | null; gauge: number; kills: number; assists: number; dealt: number; streak: number; deadAt: number; reviveAt: number; revived: boolean; dash: Dash | null; vel: Vec; hist: Vec[]; echo: number; standAt: number; crafted: Set<number>; reward: { opts: string[]; kind: string; until: number } | null; lineBonus: number; trailAt: number; peek: { d: number; until: number } | null; threadHit: number; place: number; down: number; downs: number; downBy: number; helper: number; ccN: number; mas: Record<D.Mas, number>; fork: number; combo: { uid: number; n: number } }
 export interface Beast extends Unit { kind: 'beast'; type: number; home: Vec; camp: number; target: number; atkAt: number; reviveAt: number; atk: number; born: number; weak: number; weakAt: number; owner: number; endAt: number; xp: number; sec: number; hitBy: Map<number, number> }
 interface Dash { dx: number; dz: number; left: number; sp: number; touch?: (u: Unit) => boolean; hits: Set<number>; ghost?: boolean }
 export interface Proj extends Vec { id: number; dx: number; dz: number; sp: number; left: number; r: number; team: number; src: Actor; pierce: boolean; homing: number; look: string; hits: Set<number>; onHit: (u: Unit, p: Proj) => void; onPass?: (p: Proj) => void }
-export interface Zone extends Vec { id: number; look: 'mirror' | 'trap' | 'oil' | 'ward' | 'bag' | 'chest'; r: number; until: number; team: number; src: number; items?: number[]; used?: boolean }
-export interface Obj extends Vec { id: number; kind: 'rift' | 'giant' | 'warden'; d: number; at: number; state: 'soon' | 'beast' | 'ring' | 'done'; need: number; prog: number; team: number; uid: number; contested: boolean }
+export interface Zone extends Vec { id: number; look: 'mirror' | 'trap' | 'oil' | 'ward' | 'bag' | 'chest' | 'pad'; ready?: number; r: number; until: number; team: number; src: number; items?: number[]; used?: boolean }
+export interface Obj extends Vec { id: number; kind: D.ObjKind; d: number; at: number; state: 'soon' | 'beast' | 'ring' | 'done'; need: number; prog: number; team: number; uid: number; contested: boolean }
 export interface Ev { k: string; x: number; z: number; [k: string]: any }
 export interface PlayerSetup { name: string; team: number; lo: Loadout; human: boolean; autoUp?: boolean; token?: string }
-export interface Config { mode: Mode; seed: number; players: PlayerSetup[]; difficulty: number }
+export interface Config { mode: Mode; seed: number; players: PlayerSetup[]; difficulty: number; fast?: boolean }
 export type Cmd =
   | { c: 'move' | 'amove'; x: number; z: number } | { c: 'dir'; x: number; z: number } | { c: 'atk'; uid: number } | { c: 'stop' }
   | { c: 'cast'; k: Key; x: number; z: number } | { c: 'use'; kind: UseKind; id: number } | { c: 'take'; m: number }
   | { c: 'craft'; id: number; tune: number } | { c: 'craftNext' } | { c: 'make'; i: number } | { c: 'eat'; i: number } | { c: 'break'; slot: number }
   | { c: 'line'; slot: number; line: number } | { c: 'tune'; slot: number; v: number } | { c: 'up'; k: 'Q' | 'W' | 'E' | 'R' } | { c: 'buy'; m: number } | { c: 'info' } | { c: 'wind'; d: number } | { c: 'tram'; d: number } | { c: 'scope'; d: number }
-  | { c: 'revive'; uid: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean };
+  | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean };
 
 const BEAST = [ // 쥐, 사슴, 곰, 거수, 파수꾼, 분신
   { name: '태엽 쥐', hp: 260, atk: 20, ms: 5, range: 1.8, xp: 46, sec: 9, r: 0.6, back: 60 }, { name: '놋쇠 사슴', hp: 420, atk: 26, ms: 6, range: 2, xp: 66, sec: 13, r: 0.8, back: 70 },
   { name: '굴뚝 곰', hp: 900, atk: 48, ms: 5, range: 2.4, xp: 140, sec: 24, r: 1.2, back: 100 }, { name: '태엽 거수', hp: 6200, atk: 120, ms: 4.2, range: 5, xp: 420, sec: 40, r: 2.4, back: 0 },
   { name: '정각의 파수꾼', hp: 10500, atk: 150, ms: 4.6, range: 5, xp: 600, sec: 50, r: 2.2, back: 0 }, { name: '분신', hp: 1, atk: 0, ms: 5, range: 0, xp: 0, sec: 0, r: 0.6, back: 0 }];
 export const beastName = (t: number) => BEAST[t].name;
-export const xpNeed = (l: number) => 150 + l * 62;
+export const xpNeed = (l: number) => 140 + l * 50;
 export const VISION = 17;
 
 export class Sim {
@@ -39,28 +39,28 @@ export class Sim {
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
   phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
-  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0 };
+  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0 }; T: D.Clock; private ck: { a: Actor; k: Key } | null = null;
   private uid = 1; private jobs: { at: number; fn: () => void }[] = [];
   constructor(public cfg: Config) {
-    this.rng = new Rng(cfg.seed); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode];
+    this.rng = new Rng(cfg.seed); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast);
     const n = Math.max(...cfg.players.map(p => p.team)) + 1;
     for (let i = 0; i < n; i++) { this.teams.push({ id: i, alive: true, place: 0, deadAt: 0, revives: 0 }); this.vis.push(new Set()); }
     this.stationCd = this.world.stations.map(() => 0);
     for (const b of this.world.boxes) this.boxes.push({ items: this.roll(b.d), at: 0, opened: false });
     this.world.camps.forEach((c, i) => this.spawnBeast(c.kind, c, i));
     for (const p of cfg.players) this.addActor(p);
-    for (const [kind, at] of [['rift', 240], ['giant', 390], ['rift', 540], ['warden', 840]] as const) this.objs.push({ id: this.objs.length, kind, at, x: 0, z: 0, d: -1, state: 'soon', need: kind === 'rift' ? 20 : 5, prog: 0, team: -1, uid: 0, contested: false });
+    for (const [kind, at] of this.T.objs) this.objs.push({ id: this.objs.length, kind, at, x: 0, z: 0, d: -1, state: 'soon', need: kind === 'rift' ? 20 : kind === 'supply' ? 8 : 5, prog: 0, team: -1, uid: 0, contested: false });
   }
   private roll(d: number) { const pool = DISTRICTS[d].mats, out: number[] = []; while (out.length < 2) { const m = this.rng.pick(pool); if (out.includes(m) || (D.isRareMat(m) && this.rng.next() < 0.45)) continue; out.push(m); } return out; }
   private spawnBeast(type: number, p: Vec, camp = -1): Beast {
-    const b = BEAST[type], grow = 1 + this.t / 420, big = type === 3 || type === 4, hp = Math.round(b.hp * (big ? 0.6 + 0.2 * this.size : type === 5 ? 1 : grow));
+    const b = BEAST[type], grow = 1 + this.t / this.T.k / 640, big = type === 3 || type === 4, hp = Math.round(b.hp * (big ? 0.6 + 0.2 * this.size : type === 5 ? 1 : grow));
     const u: Beast = { uid: this.uid++, kind: 'beast', type, team: -1, x: p.x, z: p.z, hp, maxHp: hp, dir: 0, alive: true, st: [], shield: 0, shieldUntil: 0, threads: new Map(), ccAt: -9, radius: b.r, home: { x: p.x, z: p.z }, camp, target: 0, atkAt: 0, reviveAt: 0, atk: b.atk * (big ? 1 : grow), born: this.t, weak: 0, weakAt: 0, owner: 0, endAt: 0, xp: b.xp, sec: b.sec, hitBy: new Map() };
     this.beasts.push(u); return u;
   }
   private addActor(p: PlayerSetup) {
     const c = CHARS[p.lo.char], sp = this.world.boxes.filter(b => b.d === p.lo.start), base = sp.length ? this.rng.pick(sp) : districtCenter(p.lo.start), pos = this.world.nearestOpen({ x: base.x + this.rng.range(-3, 3), z: base.z + this.rng.range(-3, 3) });
     const mates = this.actors.filter(a => a.team === p.team); if (mates.length) { const m = mates[0]; if (m.lo.start === p.lo.start) Object.assign(pos, this.world.nearestOpen({ x: m.x + this.rng.range(-3, 3), z: m.z + this.rng.range(-3, 3) })); }
-    const a: Actor = { uid: this.uid++, kind: 'actor', team: p.team, name: p.name, lo: { ...p.lo, lines: p.lo.lines.slice(), tunes: p.lo.tunes.slice() }, bot: p.human ? null : newBrain(this.rng, this.difficulty), human: p.human, autoUp: p.autoUp ?? true, x: pos.x, z: pos.z, dir: 0, hp: c.hp, maxHp: c.hp, alive: true, st: [], shield: 0, shieldUntil: 0, threads: new Map(), ccAt: -9, radius: 0.6, stats: D.zeroStats(), level: 1, xp: 0, pts: 1, sk: { Q: 0, W: 0, E: 0, R: 0 }, cd: { Q: 0, W: 0, E: 0, R: 0, D: 0, F: 0 }, sec: 0, bag: new Map(), cons: [1, 0, 0, 0, 0], equip: [null, null, null, null], order: { t: 'none' }, path: [], pathAt: 0, atkAt: 0, atkTarget: 0, combatAt: -99, hurtAt: -99, hurtBy: 0, channel: null, gauge: 0, kills: 0, assists: 0, dealt: 0, streak: 0, deadAt: 0, reviveAt: 0, revived: false, dash: null, vel: { x: 0, z: 0 }, hist: [], echo: 0, standAt: -99, crafted: new Set(), reward: null, lineBonus: 0, trailAt: 0, peek: null, threadHit: 0, place: 0 };
+    const a: Actor = { uid: this.uid++, kind: 'actor', team: p.team, name: p.name, lo: { ...p.lo, lines: p.lo.lines.slice(), tunes: p.lo.tunes.slice() }, bot: p.human ? null : newBrain(this.rng, this.difficulty), human: p.human, autoUp: p.autoUp ?? true, x: pos.x, z: pos.z, dir: 0, hp: c.hp, maxHp: c.hp, alive: true, st: [], shield: 0, shieldUntil: 0, threads: new Map(), ccAt: -9, radius: 0.6, stats: D.zeroStats(), level: 1, xp: 0, pts: 1, sk: { Q: 0, W: 0, E: 0, R: 0 }, cd: { Q: 0, W: 0, E: 0, R: 0, D: 0, F: 0 }, sec: 0, bag: new Map(), cons: [1, 0, 0, 0, 0], equip: [null, null, null, null], order: { t: 'none' }, path: [], pathAt: 0, atkAt: 0, atkTarget: 0, combatAt: -99, hurtAt: -99, hurtBy: 0, channel: null, gauge: 0, kills: 0, assists: 0, dealt: 0, streak: 0, deadAt: 0, reviveAt: 0, revived: false, dash: null, vel: { x: 0, z: 0 }, hist: [], echo: 0, standAt: -99, crafted: new Set(), reward: null, lineBonus: 0, trailAt: 0, peek: null, threadHit: 0, place: 0, down: 0, downs: 0, downBy: 0, helper: 0, ccN: 0, mas: { weapon: 0, gather: 0, craft: 0, hunt: 0, move: 0 }, fork: -1, combo: { uid: 0, n: 0 } };
     this.actors.push(a); this.recalc(a, true);
   }
   // ───────── 능력치
@@ -68,32 +68,37 @@ export class Sim {
     const c = CHARS[a.lo.char], s = D.zeroStats(), L = a.level - 1; s.atk = c.atk + c.atkL * L; s.hp = c.hp + c.hpL * L; s.def = c.def + c.defL * L; s.as = 0; s.ms = c.ms;
     const add = (o: Partial<Stats>) => { for (const k in o) s[k as keyof Stats] += o[k as keyof Stats]!; };
     for (const e of a.equip) if (e) { const it = ITEMS[e.id]; add(it.stats); if (it.tier >= 2) add(D.TUNES[it.slot][e.tune].stats); }
-    s.hp += a.lineBonus; s.pen = Math.min(0.45, s.pen); s.ten = Math.min(0.5, s.ten);
+    if (a.lo.core === 7) s.ls += 0.06; if (a.lo.core === 11 && a.level >= 12) { s.atk *= 1.08; s.hp *= 1.08; } s.hp += a.lineBonus; s.pen = Math.min(0.45, s.pen); s.ten = Math.min(0.5, s.ten);
     const before = a.maxHp; a.stats = s; a.maxHp = Math.round(s.hp); a.hp = full ? a.maxHp : Math.min(a.maxHp, a.hp + Math.max(0, a.maxHp - before));
   }
   has(u: Unit, k: StKind) { return u.st.some(s => s.k === k && s.until > this.t); }
   val(u: Unit, k: StKind) { let v = 0; for (const s of u.st) if (s.k === k && s.until > this.t) v = Math.max(v, s.v); return v; }
-  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * (1 + this.val(a, 'haste')); if (this.t - a.combatAt > 6) v *= 1.12; return v; }
+  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * (1 + this.val(a, 'haste')); if (a.down) return 1.7; if (this.t - a.combatAt > 6) v *= 1.12 + this.ml(a, 'move') * 0.006 + (a.lo.core === 10 ? 0.08 : 0); return v; }
+  ml(a: Actor, k: D.Mas) { return D.masLevel(k, a.mas[k]).l - 1; }
+  train(a: Actor, k: D.Mas, v: number) { const b = this.ml(a, k); a.mas[k] += v / this.T.k; const n = this.ml(a, k); if (n > b) { this.xp(a, 26 * (n - b)); this.ev('mastery', a, { uid: a.uid, m: k, l: n + 1 }); } }
   range(a: Actor) { return CHARS[a.lo.char].range + (a.lo.weapon === 2 ? 1 : 0); }
   add(u: Unit, k: StKind, v: number, dur: number) {
-    if (k === 'stun' || k === 'root') { if (u.kind === 'actor') dur *= 1 - (u as Actor).stats.ten; if (u.kind === 'beast' && (u as Beast).type >= 3) dur *= 0.25; if (k === 'stun') { if (this.t - u.ccAt < 3) dur *= 0.5; u.ccAt = this.t; } if (u.kind === 'actor' && k === 'stun') (u as Actor).channel = null; }
+    if (k === 'stun' || k === 'root') { if (u.kind === 'actor') dur *= 1 - (u as Actor).stats.ten; if (u.kind === 'beast' && (u as Beast).type >= 3) dur *= 0.25; if (u.kind === 'actor' && (u as Actor).lo.core === 6) dur *= 0.75; if (k === 'stun') { if (u.kind === 'actor') { const a = u as Actor; a.ccN = this.t - u.ccAt < 4 ? a.ccN + 1 : 1; if (a.ccN >= 3) return; dur = Math.min(1.25, dur) * (a.ccN === 2 ? 0.5 : 1); } u.ccAt = this.t; } if (u.kind === 'actor' && k === 'stun') (u as Actor).channel = null; }
     u.st.push({ k, v, until: this.t + dur });
   }
   giveShield(u: Unit, v: number, dur: number) { u.shield = Math.max(u.shieldUntil > this.t ? u.shield : 0, v); u.shieldUntil = this.t + dur; this.ev('shield', u, { uid: u.uid }); }
   heal(a: Actor, v: number) { v *= 1 - this.val(a, 'ah'); a.hp = Math.min(a.maxHp, a.hp + v); }
   ev(k: string, p: Vec, o: object = {}) { this.events.push({ k, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o }); }
   noise(p: Vec, what: string, team: number, r = 45) { this.ev('noise', p, { what, team, r }); }
-  later(dt: number, fn: () => void) { this.jobs.push({ at: this.t + dt, fn }); }
+  /** 나중에 일어나는 일도 어느 스킬에서 나왔는지 기억한다 */
+  private keep<A extends unknown[], R>(fn: (...a: A) => R) { const c = this.ck; return (...a: A): R => { const o = this.ck; this.ck = c; try { return fn(...a); } finally { this.ck = o; } }; }
+  later(dt: number, fn: () => void) { this.jobs.push({ at: this.t + dt, fn: this.keep(fn) }); }
   unit(uid: number): Unit | undefined { return this.actors.find(a => a.uid === uid) || this.beasts.find(b => b.uid === uid); }
   *foes(team: number): Generator<Unit> { for (const a of this.actors) if (a.alive && a.team !== team) yield a; for (const b of this.beasts) if (b.alive && !(b.type === 5 && b.team === team)) yield b; }
   xp(a: Actor, v: number) { if (!a.alive) return; a.xp += v; while (a.level < MAX_LEVEL && a.xp >= xpNeed(a.level)) { a.xp -= xpNeed(a.level); a.level++; a.pts++; this.recalc(a); this.ev('level', a, { uid: a.uid }); } }
   // ───────── 피해
   hit(src: Actor | null, u: Unit, raw: number, skill: boolean, look = 'hit') {
-    if (!u.alive || this.over) return 0; let v = raw;
+    if (!u.alive || this.over) return 0; let v = raw; const fk = src && skill && this.ck?.a === src ? this.forkOf(src, this.ck.k) : null; if (fk?.dmg) v *= fk.dmg;
     if (src) {
       if (u.kind === 'actor' && this.t - src.combatAt > 6 && this.t - src.hurtAt > 6 && src.lo.core === 0) this.add(src, 'first', 1, 4);
       if (this.has(src, 'first') && src.lo.core === 0) v *= 1.08; if (skill) v *= 1 + src.stats.skill; if (this.has(src, 'boon')) v *= 1.12;
-      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; } else v *= 0.8;
+      if (skill && this.ck?.a === src && this.ck.k === 'D' && this.ml(src, 'weapon') >= 9) v *= 1.3;
+      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01);
     }
     if (u.kind === 'beast') { const b = u as Beast; if (b.type === 5) { b.alive = false; this.ev('poof', b); return 0; }
       if (src) { b.target = src.uid; b.hitBy.set(src.team, this.t); if (b.type === 3 && this.t > b.weakAt) { const a = Math.atan2(src.x - b.x, src.z - b.z), df = Math.abs(Math.atan2(Math.sin(a - b.dir), Math.cos(a - b.dir))); if (df > 2.1 && ++b.weak >= 5) { b.weak = 0; b.weakAt = this.t + 10; b.ccAt = -9; this.add(b, 'stun', 1, 8); this.ev('say', b, { s: '태엽이 멈췄다!' }); } } } }
@@ -102,42 +107,57 @@ export class Sim {
       if (a.channel && a.channel.what !== 'craft' && a.channel.what !== 'box') { a.channel = null; this.ev('cancel', a, { uid: a.uid }); } }
     let eff = v; if (u.shieldUntil > this.t && u.shield > 0) { const s = Math.min(u.shield, eff); u.shield -= s; eff -= s; }
     u.hp -= eff;
-    if (src) { if (u.kind === 'actor') src.dealt += v; if (src.stats.ls) this.heal(src, eff * src.stats.ls * (u.kind === 'actor' ? 1 : 0.6)); }
+    if (src) { if (u.kind === 'actor') { src.dealt += v; this.train(src, 'weapon', v); } else this.train(src, 'weapon', v * 0.12); if (fk && u.hp > 0) this.forkHit(src, u, raw, fk); if (src.stats.ls) this.heal(src, eff * src.stats.ls * (u.kind === 'actor' ? 1 : 0.6)); }
     this.ev('dmg', u, { uid: u.uid, v: Math.round(v), src: src?.uid ?? 0, look, sk: skill ? 1 : 0 });
     if (u.kind === 'actor') { const a = u as Actor; if (a.lo.core === 1 && a.hp < a.maxHp * 0.35 && a.hp > 0 && this.t > a.standAt + 60) { a.standAt = this.t; this.giveShield(a, 60 + a.maxHp * 0.14, 4); } }
-    if (u.hp <= 0) this.kill(u, src); return v;
+    if (u.hp <= 0) { if (u.kind === 'actor' && this.goDown(u as Actor, src)) return v; this.kill(u, src); } return v;
+  }
+  forkOf(a: Actor, k: Key): D.Fork | null { const f = a.fork >= 0 ? D.FORKS[a.lo.char][a.fork] : null; return f && f.k === k ? f : null; }
+  private forkHit(a: Actor, u: Unit, raw: number, f: D.Fork) {
+    if (f.slow) this.add(u, 'slow', f.slow, 2.5); if (f.heal) this.heal(a, a.maxHp * f.heal); if (f.refund && a.cd[f.k] > this.t) a.cd[f.k] -= (a.cd[f.k] - this.t) * f.refund;
+    if (f.echo) { const c = this.ck; this.ck = null; this.later(0.6, () => { if (u.alive) this.hit(a, u, raw * f.echo!, true, 'light'); }); this.ck = c; }
+  }
+  /** 팀전에서 서 있는 팀원이 있으면 바로 탈락하지 않고 쓰러진다 */
+  private goDown(a: Actor, src: Actor | null) {
+    if (this.size < 2 || a.down || a.gauge >= 100 || !this.actors.some(m => m !== a && m.team === a.team && m.alive && !m.down)) return false;
+    const by = src ?? this.actors.find(x => x.uid === a.hurtBy) ?? null; a.down = this.t + Math.max(5, D.DOWN_TIME - a.downs * 5); a.downs++; a.downBy = by?.uid ?? 0; a.hp = a.maxHp * 0.4; a.shield = 0; a.st = []; a.threads.clear(); a.channel = null; a.dash = null; a.order = { t: 'none' }; a.path = []; a.reward = null; this.stat.downs++;
+    this.ev('down', a, { uid: a.uid, name: a.name, by: by?.uid ?? 0, byName: by?.name ?? '짐승', all: 1, bt: by?.team ?? -1, vt: a.team }); return true;
   }
   private kill(u: Unit, src: Actor | null) {
     u.hp = 0; u.alive = false; u.st = []; u.threads.clear();
-    if (u.kind === 'beast') { const b = u as Beast; if (src) { const mates = this.actors.filter(a => a.team === src.team && a.alive && dist(a, b) < 25); for (const m of mates) { this.xp(m, b.xp * (mates.length > 1 ? 0.75 : 1)); m.sec += Math.round(b.sec * (mates.length > 1 ? 0.7 : 1)); } }
+    if (u.kind === 'beast') { const b = u as Beast; if (src) { const mates = this.actors.filter(a => a.team === src.team && a.alive && dist(a, b) < 25); for (const m of mates) { this.xp(m, b.xp * (mates.length > 1 ? 0.75 : 1)); m.sec += Math.round(b.sec * (mates.length > 1 ? 0.7 : 1)); this.train(m, 'hunt', b.type >= 3 ? 5 : 1); } }
       this.ev('beastdie', b, { type: b.type }); if (b.camp >= 0) b.reviveAt = this.t + BEAST[b.type].back; else for (const o of this.objs) if (o.uid === b.uid) { o.state = 'ring'; o.x = b.x; o.z = b.z; o.prog = 0; o.team = -1; } return; }
-    const a = u as Actor; a.deadAt = this.t; a.channel = null; a.dash = null; a.order = { t: 'none' }; a.reward = null;
+    const a = u as Actor, wasDown = a.down > 0; a.down = 0; a.deadAt = this.t; a.channel = null; a.dash = null; a.order = { t: 'none' }; a.reward = null;
     const drop: number[] = []; for (const [m, n] of a.bag) { const k = m >= 20 ? n : Math.ceil(n / 2); for (let i = 0; i < k; i++) drop.push(m); } a.bag.clear();
     if (drop.length) this.zones.push({ id: this.uid++, look: 'bag', x: a.x, z: a.z, r: 1, until: this.t + 90, team: -1, src: a.uid, items: drop.slice(0, 12) });
-    const by = src ?? (a.hurtBy && this.t - a.hurtAt < 12 ? this.actors.find(x => x.uid === a.hurtBy) ?? null : null);
-    if (by && by.team !== a.team) { by.kills++; by.streak++; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); }
+    const by = (wasDown ? this.actors.find(x => x.uid === a.downBy) : null) ?? src ?? (a.hurtBy && this.t - a.hurtAt < 12 ? this.actors.find(x => x.uid === a.hurtBy) ?? null : null);
+    if (by && by.team !== a.team) { by.kills++; by.streak++; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); } if (by.lo.core === 9) this.giveShield(by, 80 + by.maxHp * 0.12, 5);
       for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
     a.streak = 0; a.assist?.clear(); this.ev('kill', a, { uid: a.uid, by: by?.uid ?? 0, byName: by?.name ?? (a.gauge >= 100 ? '멈춘 시간' : '짐승'), name: a.name, all: 1, bt: by?.team ?? -1, vt: a.team });
-    if (this.mode === 'solo' && !a.revived && this.t < D.SOLO_REVIVE_END) { a.revived = true; a.reviveAt = this.t + 8; }
+    if (this.mode === 'solo' && !a.revived && this.t < this.T.solo) { a.revived = true; a.reviveAt = this.t + 8; }
   }
-  private revive(a: Actor, p: Vec) { const o = this.world.nearestOpen(p); a.x = o.x; a.z = o.z; a.alive = true; a.hp = a.maxHp * 0.7; a.gauge = 0; a.reviveAt = 0; a.path = []; a.order = { t: 'none' }; a.hist = []; this.giveShield(a, 200, 4); this.ev('revive', a, { uid: a.uid, s: a.name, all: 1 }); }
+  private revive(a: Actor, p: Vec) { const o = this.world.nearestOpen(p); a.x = o.x; a.z = o.z; a.alive = true; a.hp = a.maxHp * 0.7; a.gauge = 0; a.down = 0; a.downs = 0; a.reviveAt = 0; a.path = []; a.order = { t: 'none' }; a.hist = []; this.giveShield(a, 200, 4); this.ev('revive', a, { uid: a.uid, s: a.name, all: 1 }); }
   // ───────── 투사체, 범위
   shoot(src: Actor, ang: number, o: { sp: number; range: number; r: number; look: string; pierce?: boolean; homing?: number; onHit: Proj['onHit']; onPass?: Proj['onPass']; from?: Vec }) {
-    const p = o.from ?? src; this.projs.push({ id: this.uid++, x: p.x, z: p.z, dx: Math.sin(ang), dz: Math.cos(ang), sp: o.sp, left: o.range, r: o.r, team: src.team, src, pierce: !!o.pierce, homing: o.homing ?? 0, look: o.look, hits: new Set(), onHit: o.onHit, onPass: o.onPass });
+    const p = o.from ?? src; this.projs.push({ id: this.uid++, x: p.x, z: p.z, dx: Math.sin(ang), dz: Math.cos(ang), sp: o.sp, left: o.range, r: o.r, team: src.team, src, pierce: !!o.pierce, homing: o.homing ?? 0, look: o.look, hits: new Set(), onHit: this.keep(o.onHit), onPass: o.onPass && this.keep(o.onPass) });
   }
   tele(a: Actor | null, shape: 'line' | 'circle' | 'cone', p: Vec, ang: number, len: number, w: number, dur: number, look = '') { this.ev('tele', p, { shape, ang: +ang.toFixed(3), len, w, dur, team: a?.team ?? -1, look }); }
   inLine(p: Vec, ang: number, len: number, w: number, u: Unit) { const dx = u.x - p.x, dz = u.z - p.z, f = dx * Math.sin(ang) + dz * Math.cos(ang), s = Math.abs(dx * Math.cos(ang) - dz * Math.sin(ang)); return f > -0.5 && f < len + u.radius && s < w / 2 + u.radius; }
   area(a: Actor, test: (u: Unit) => boolean, dmg: number, after?: (u: Unit) => void, look = 'hit') { let n = 0; for (const u of [...this.foes(a.team)]) if (test(u)) { this.hit(a, u, dmg, true, look); n++; if (u.alive) after?.(u); this.onSkillHit(a, u); } return n; }
   breakGlass(p: Vec, r: number) { let ch = false; for (const b of this.world.blocks) if (b.kind === 'glass' && !this.world.glassGone.has(b.id) && this.world.inBlock(b, p.x, p.z, r)) { this.world.glassGone.add(b.id); ch = true; this.ev('glass', b, { id: b.id, all: 1 }); } if (ch) this.world.raster(); }
   onSkillHit(a: Actor, u: Unit) { if (a.lo.char === 0) { if (++a.echo >= 3) { a.echo = 0; this.giveShield(a, 50 + a.maxHp * 0.08, 4); } } if (a.lo.char === 2) u.threads.set(a.uid, this.t + 6); }
-  cdOf(a: Actor, k: Key) { const def = k === 'D' ? D.WEAPON_SKILL[a.lo.weapon] : k === 'F' ? D.GADGETS[a.lo.gadget] : CHARS[a.lo.char].skills[k]; const lv = k === 'D' || k === 'F' ? 0 : Math.max(0, a.sk[k] - 1); let c = def.cd[lv]; c *= k === 'F' ? (a.lo.sub === 4 ? 0.75 : 1) : 100 / (100 + a.stats.haste); return c; }
-  canCast(a: Actor, k: Key) { return a.alive && !this.over && a.cd[k] <= this.t && !this.has(a, 'stun') && !(k in a.sk && a.sk[k as 'Q'] === 0) && !(k === 'D' && !a.equip[0]); }
+  cdOf(a: Actor, k: Key) { const def = k === 'D' ? D.WEAPON_SKILL[a.lo.weapon] : k === 'F' ? D.GADGETS[a.lo.gadget] : CHARS[a.lo.char].skills[k]; const lv = k === 'D' || k === 'F' ? 0 : Math.max(0, a.sk[k] - 1); let c = def.cd[lv] * (this.forkOf(a, k)?.cd ?? 1) * (k === 'D' && this.ml(a, 'weapon') >= 4 ? 0.8 : 1); c *= k === 'F' ? (a.lo.sub === 4 ? 0.75 : 1) : 100 / (100 + a.stats.haste); return c; }
+  canCast(a: Actor, k: Key) { return a.alive && !a.down && !this.over && a.cd[k] <= this.t && !this.has(a, 'stun') && !(k in a.sk && a.sk[k as 'Q'] === 0) && !(k === 'D' && !a.equip[0]); }
   cast(a: Actor, k: Key, tx: number, tz: number): boolean {
+    const o = this.ck; this.ck = { a, k }; try { if (!this.doCast(a, k, tx, tz)) return false; } finally { this.ck = o; }
+    const f = this.forkOf(a, k); if (f?.shield) this.giveShield(a, 60 + a.maxHp * f.shield, 3); if (f?.haste) this.add(a, 'haste', f.haste, 3); return true;
+  }
+  private doCast(a: Actor, k: Key, tx: number, tz: number): boolean {
     if (!this.canCast(a, k) || !isFinite(tx) || !isFinite(tz)) return false;
     let ang = Math.atan2(tx - a.x, tz - a.z), d = Math.hypot(tx - a.x, tz - a.z); if (d < 0.05) ang = a.dir;
     const at = (max: number): Vec => ({ x: a.x + Math.sin(ang) * Math.min(d, max), z: a.z + Math.cos(ang) * Math.min(d, max) }), A = a.stats.atk, lv = k in a.sk ? a.sk[k as 'Q'] - 1 : 0, sin = Math.sin(ang), cos = Math.cos(ang);
     let cdMul = 1, turn = true; const rooted = this.has(a, 'root'), here = { x: a.x, z: a.z };
-    const dash = (len: number, sp: number, touch?: Dash['touch'], ghost = false) => { a.dash = { dx: sin, dz: cos, left: len, sp, touch, hits: new Set(), ghost }; };
+    const dash = (len: number, sp: number, touch?: Dash['touch'], ghost = false) => { a.dash = { dx: sin, dz: cos, left: len, sp, touch: touch && this.keep(touch), hits: new Set(), ghost }; };
     if (k === 'F') { const g = a.lo.gadget; turn = false;
       if (g === 0) { const p = a.hist[0]; if (!p) return false; this.ev('blink', a); a.x = p.x; a.z = p.z; a.path = []; a.order = { t: 'none' }; a.dash = null; this.ev('blink', a); }
       if (g === 1) this.add(a, 'haste', 0.35, 3); if (g === 2) this.giveShield(a, 90 + a.maxHp * 0.12, 2.5);
@@ -172,7 +192,7 @@ export class Sim {
         else { this.ev('thread', a, { tx: t[0].x, tz: t[0].z }); this.hit(a, t[0], dm, true, 'cut'); this.add(t[0], 'root', 1, 1 + lv * 0.1); } }
       if (k === 'E') { if (rooted) return false; const aim = at(9.5), t = th.filter(u => dist(u, a) < 10.5).sort((x, y) => dist(x, aim) - dist(y, aim))[0];
         if (t) { const q = Math.atan2(t.x - a.x, t.z - a.z), p = this.world.nearestOpen({ x: t.x + Math.sin(q) * 1.7, z: t.z + Math.cos(q) * 1.7 }); this.ev('thread', a, { tx: p.x, tz: p.z }); a.x = p.x; a.z = p.z; ang = q + Math.PI; this.hit(a, t, [60, 95, 130, 165, 200][lv] + A * 0.52, true, 'cut'); if (t.alive) { this.onSkillHit(a, t); a.order = { t: 'atk', uid: t.uid }; a.atkAt = Math.min(a.atkAt, this.t); } } else { dash(4.2, 22); cdMul = 0.5; } }
-      if (k === 'R') { const t = th.filter(u => dist(u, a) < 9.5); if (!t.length) return false; turn = false; this.noise(a, '가위 소리', a.team); this.add(a, 'dr', 0.3, 0.5); for (const u of t) this.ev('thread', a, { tx: u.x, tz: u.z }); this.tele(a, 'circle', here, 0, 0, 9, 0.35); this.later(0.35, () => { if (!a.alive) return; for (const u of t) if (u.alive) { const miss = Math.min(u.kind === 'beast' ? 500 : 1e9, (u.maxHp - u.hp) * [0.16, 0.22, 0.28][lv]); this.hit(a, u, [150, 240, 330][lv] + A * 0.72 + miss, true, 'cut'); u.threads.delete(a.uid); } this.ev('spin', a, { uid: a.uid, r: 9 }); }); }
+      if (k === 'R') { const t = th.filter(u => dist(u, a) < 9.5); if (!t.length) return false; turn = false; this.noise(a, '가위 소리', a.team); this.add(a, 'dr', 0.3, 0.75); for (const u of t) this.ev('thread', a, { tx: u.x, tz: u.z }); this.tele(a, 'circle', here, 0, 0, 9, 0.6); this.later(0.6, () => { if (!a.alive) return; for (const u of t) if (u.alive) { const miss = Math.min(u.kind === 'beast' ? 500 : 1e9, (u.maxHp - u.hp) * [0.16, 0.22, 0.28][lv]); this.hit(a, u, [150, 240, 330][lv] + A * 0.72 + miss, true, 'cut'); u.threads.delete(a.uid); } this.ev('spin', a, { uid: a.uid, r: 9 }); }); }
     }
     a.cd[k] = this.t + this.cdOf(a, k) * cdMul; if (turn) a.dir = ang; if (a.channel) a.channel = null; this.ev('cast', a, { uid: a.uid, key: k }); return true;
   }
@@ -192,15 +212,17 @@ export class Sim {
   }
   price(a: Actor, m: number, d: number) { return Math.round((D.isRareMat(m) ? 60 : 30) * (d === 5 ? 0.8 : 1) * (a.lo.sub === 5 ? 0.9 : 1)); }
   nearStation(a: Actor, kind: string, r = 5) { return this.world.stations.findIndex(s => s.kind === kind && dist(s, a) < r); }
-  windOpen() { const T = D.FREEZE_AT[this.phase]; return this.cands.length > 0 && T !== undefined && this.t < T - 30; }
+  windOpen() { const T = this.T.freeze[this.phase]; return this.cands.length > 0 && T !== undefined && this.t < T - this.T.lock; }
   reviveCost(team: number) { return 60 + 30 * this.teams[team].revives; }
   // ───────── 명령
   command(a: Actor, m: Cmd) {
     if (this.over) return; const n = (v: unknown) => typeof v === 'number' && isFinite(v);
     if (m.c === 'autoUp') { a.autoUp = !!m.v; return; } if (m.c === 'line' && LINES[m.line]?.slot === m.slot && m.slot > 0) { a.lo.lines[m.slot] = m.line; return; } if (m.c === 'tune' && a.lo.tunes[m.slot] !== undefined) { a.lo.tunes[m.slot] = m.v ? 1 : 0; return; }
     if (m.c === 'ping') { if (n(m.x) && n(m.z) && D.PINGS[m.p]) { this.ev('ping', m, { p: m.p, team: a.team, by: a.name }); for (const b of this.actors) if (b.team === a.team && b.bot && b !== a) { b.bot.ping = { p: m.p, x: m.x, z: m.z, until: this.t + 12, by: a.uid }; if (m.p === 4) { const need = this.need(a), mine = this.need(b); for (const [q] of [...b.bag]) if (need.has(q) && (b.bag.get(q) ?? 0) > 0 && dist(a, b) < 14 && (!mine.has(q))) { this.spend(b, q); this.give(a, q, true); need.delete(q); this.ev('gift', a, { m: q, uid: a.uid }); } } } } return; }
-    if (!a.alive) return;
+    if (m.c === 'fork') { if (a.fork < 0 && a.level >= D.FORK_LEVEL && Number.isInteger(m.i) && D.FORKS[a.lo.char][m.i]) { a.fork = m.i; this.ev('level', a, { uid: a.uid }); } return; }
+    if (!a.alive || (a.down && !['move', 'dir', 'stop', 'up'].includes(m.c))) return;
     switch (m.c) {
+      case 'rescue': { const u = this.actors.find(x => x.uid === m.uid); if (!u || !u.alive || !u.down || u.team !== a.team || u === a) break; if (dist(u, a) > 3) { a.channel = null; a.order = { t: 'move', x: u.x, z: u.z }; a.path = this.world.path(a, u); break; } if (a.channel?.what === 'rescue') break; const T = D.RESCUE_TIME * (a.lo.core === 9 ? 0.6 : 1); a.channel = { what: 'rescue', end: this.t + T, total: T, id: 0, arg: u.uid }; a.order = { t: 'none' }; a.path = []; break; }
       case 'move': case 'amove': if (!n(m.x) || !n(m.z)) return; a.channel = null; a.order = { t: m.c, x: m.x, z: m.z }; a.path = this.world.path(a, m, d => this.frozen[d] && districtAt(m.x, m.z) !== d); a.atkTarget = 0; break;
       case 'dir': if (!n(m.x) || !n(m.z)) return; if (Math.hypot(m.x, m.z) < 0.1) { if (a.order.t === 'dir') a.order = { t: 'none' }; return; } a.channel = null; { const L = Math.hypot(m.x, m.z); a.order = { t: 'dir', x: m.x / L, z: m.z / L }; } a.path = []; break;
       case 'atk': { const u = this.unit(m.uid); if (u && u.alive && u.team !== a.team && this.vis[a.team].has(u.uid)) { a.channel = null; a.order = { t: 'atk', uid: m.uid }; a.pathAt = 0; } break; }
@@ -209,9 +231,9 @@ export class Sim {
       case 'use': { const p = m.kind === 'box' ? this.usable(m.id) : this.world.stations[m.id]; if (p) { a.channel = null; a.order = { t: 'use', kind: m.kind, id: m.id }; a.path = this.world.path(a, p); } break; }
       case 'take': { const b = this.openBox(a); if (!b) break; const i = b.indexOf(m.m); if (i >= 0 && this.give(a, m.m, m.m >= 20)) { b.splice(i, 1); this.ev('take', a, { uid: a.uid, m: m.m }); } break; }
       case 'craftNext': { const id = this.nextCraft(a); if (id >= 0) this.command(a, { c: 'craft', id, tune: a.lo.tunes[ITEMS[id].slot] }); break; }
-      case 'craft': if (this.canCraft(a, m.id) && !(a.channel?.what === 'craft')) { const T = [0.4, 0.7, 1.4, 2.2][ITEMS[m.id].tier]; a.channel = { what: 'craft', end: this.t + T, total: T, id: m.id, arg: m.tune }; a.order = { t: 'none' }; a.path = []; } break;
-      case 'make': { const c = D.CONSUMABLES[m.i]; if (c && c.mats.every(q => (a.bag.get(q) ?? 0) > 0) && a.cons[m.i] < 5) { c.mats.forEach(q => this.spend(a, q)); a.cons[m.i]++; this.xp(a, 14); this.ev('craft', a, { uid: a.uid, tier: 0, name: c.name }); } break; }
-      case 'eat': if (a.cons[m.i] > 0) { a.cons[m.i]--; const k = a.lo.sub === 3 ? 1.3 : 1; if (m.i === 0) this.add(a, 'heal', 320 * k / 6, 6); if (m.i === 1) { this.add(a, 'heal', 260 * k / 6, 6); this.add(a, 'haste', 0.12, 6); } if (m.i === 2) this.zones.push({ id: this.uid++, look: 'oil', x: a.x, z: a.z, r: 3.6, until: this.t + 7, team: a.team, src: a.uid }); if (m.i === 3) this.zones.push({ id: this.uid++, look: 'ward', x: a.x, z: a.z, r: 1, until: this.t + 90, team: a.team, src: a.uid }); if (m.i === 4) this.add(a, 'smoke', 1, 2.5); this.ev('eat', a, { uid: a.uid, i: m.i }); } break;
+      case 'craft': if (this.canCraft(a, m.id) && !(a.channel?.what === 'craft')) { const T = [0.4, 0.7, 1.4, 2.2][ITEMS[m.id].tier] / (1 + this.ml(a, 'craft') * 0.05); a.channel = { what: 'craft', end: this.t + T, total: T, id: m.id, arg: m.tune }; a.order = { t: 'none' }; a.path = []; } break;
+      case 'make': { const c = D.CONSUMABLES[m.i]; if (c && c.mats.every(q => (a.bag.get(q) ?? 0) > 0) && a.cons[m.i] < 5) { c.mats.forEach(q => this.spend(a, q)); a.cons[m.i]++; this.xp(a, 14); this.train(a, 'craft', 0.6); this.ev('craft', a, { uid: a.uid, tier: 0, name: c.name }); } break; }
+      case 'eat': if (a.cons[m.i] > 0) { a.cons[m.i]--; const k = (a.lo.sub === 3 ? 1.3 : 1) * (1 + this.ml(a, 'craft') * 0.02); if (m.i === 0) this.add(a, 'heal', 320 * k / 6, 6); if (m.i === 1) { this.add(a, 'heal', 260 * k / 6, 6); this.add(a, 'haste', 0.12, 6); } if (m.i === 2) this.zones.push({ id: this.uid++, look: 'oil', x: a.x, z: a.z, r: 3.6, until: this.t + 7, team: a.team, src: a.uid }); if (m.i === 3) this.zones.push({ id: this.uid++, look: 'ward', x: a.x, z: a.z, r: 1, until: this.t + 90, team: a.team, src: a.uid }); if (m.i === 4) this.add(a, 'smoke', 1, 2.5); this.ev('eat', a, { uid: a.uid, i: m.i }); } break;
       case 'break': { const e = a.equip[m.slot]; if (e && this.t - a.combatAt > 5) { const l = LINES[ITEMS[e.id].line], ms = l.items.slice(0, ITEMS[e.id].tier + 1).flatMap(i => ITEMS[i].mats); this.rng.shuffle(ms).slice(0, Math.floor(ms.length / 2)).forEach(q => this.give(a, q, true)); a.equip[m.slot] = null; this.recalc(a); } break; }
       case 'up': if (a.pts > 0 && this.canUp(a, m.k)) { a.sk[m.k]++; a.pts--; } break;
       case 'buy': { const s = this.nearStation(a, 'tower'); if (s < 0 || !(m.m >= 0 && m.m < 20)) break; const c = this.price(a, m.m, this.world.stations[s].d); if (a.sec >= c && this.give(a, m.m)) { a.sec -= c; this.ev('take', a, { uid: a.uid, m: m.m }); } break; }
@@ -219,7 +241,7 @@ export class Sim {
       case 'wind': { const key = `${this.phase}:${a.team}`, u = this.windBy.get(key) ?? 0; if (this.windOpen() && this.cands.includes(m.d) && this.nearStation(a, 'tower') >= 0 && a.sec >= 20 && u < 60) { a.sec -= 20; this.windBy.set(key, u + 20); this.wind.set(m.d, (this.wind.get(m.d) ?? 0) + 20); this.stat.winds++; this.ev('wind', a, { d: m.d, all: 1 }); } break; }
       case 'tram': { const s = this.nearStation(a, 'tram'); if (s >= 0 && D.TRAMS.includes(m.d) && m.d !== this.world.stations[s].d && !this.frozen[m.d] && this.t - a.combatAt > 5) { const T = a.lo.sub === 2 ? 1.5 : 3; a.channel = { what: 'tram', end: this.t + T, total: T, id: s, arg: m.d }; a.order = { t: 'none' }; a.path = []; const p = this.world.stations.find(x => x.kind === 'tram' && x.d === m.d)!; this.ev('trambell', p, {}); this.noise(p, '전차 종소리', -9, 32); } break; }
       case 'scope': if (this.nearStation(a, 'scope') >= 0 && DISTRICTS[m.d]) { const s = this.nearStation(a, 'scope'); if (this.stationCd[s] <= this.t) { this.stationCd[s] = this.t + 45; a.peek = { d: m.d, until: this.t + 5 }; } } break;
-      case 'revive': { const u = this.actors.find(x => x.uid === m.uid); if (this.size > 1 && u && !u.alive && u.team === a.team && this.t < D.REVIVE_END && this.nearStation(a, 'tower') >= 0 && a.sec >= this.reviveCost(a.team)) { a.channel = { what: 'revive', end: this.t + 3, total: 3, id: 0, arg: u.uid }; a.order = { t: 'none' }; a.path = []; } break; }
+      case 'revive': { const u = this.actors.find(x => x.uid === m.uid); if (this.size > 1 && u && !u.alive && u.team === a.team && this.t < this.T.revive && this.nearStation(a, 'tower') >= 0 && a.sec >= this.reviveCost(a.team)) { a.channel = { what: 'revive', end: this.t + 3, total: 3, id: 0, arg: u.uid }; a.order = { t: 'none' }; a.path = []; } break; }
       case 'reward': if (a.reward) this.claim(a, m.i); break;
       case 'give': { const u = this.actors.find(x => x.uid === m.uid); if (u && u.alive && u.team === a.team && dist(u, a) < 8 && (a.bag.get(m.m) ?? 0) > 0) { this.spend(a, m.m); this.give(u, m.m, true); this.ev('gift', u, { m: m.m, uid: u.uid }); } break; }
     }
@@ -230,6 +252,7 @@ export class Sim {
   private autoTake(a: Actor, items: number[]) { const need = this.need(a); for (let i = items.length - 1; i >= 0; i--) { const m = items[i]; if (need.has(m) || m >= 20) { if (!this.give(a, m, true)) break; items.splice(i, 1); this.ev('take', a, { uid: a.uid, m }); const q = need.get(m)! - 1; if (q > 0) need.set(m, q); else need.delete(m); } } }
   private claim(a: Actor, i: number) {
     const r = a.reward; if (!r || !r.opts[i]) return; a.reward = null; this.stat.objs++; const mates = this.actors.filter(x => x.team === a.team && x.alive);
+    if (r.kind === 'supply') { if (i === 0) { const l = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); for (let q = 0; q < 3; q++) this.give(a, l[q] ?? this.rng.int(20), true); } if (i === 1) a.sec += 60; if (i === 2) { a.cons[0] += 2; a.cons[3]++; } }
     if (r.kind === 'rift') { if (i === 0) this.give(a, LEG_GLASS, true); if (i === 1) a.sec += 80; if (i === 2) { const c = new Map<number, number>(); for (const x of this.actors) if (x.alive && x.team !== a.team) { const q = districtAt(x.x, x.z); c.set(q, (c.get(q) ?? 0) + 1); } this.ev('scan', a, { team: a.team, list: [...c] }); } }
     if (r.kind === 'giant') { if (i === 0) this.give(a, LEG_HEART, true); else for (const m of mates) { m.lineBonus += 220; this.recalc(m); } }
     if (r.kind === 'warden') { if (i === 0) this.give(a, LEG_HEART, true); if (i === 1) this.give(a, LEG_GLASS, true); if (i === 2) for (const m of mates) this.add(m, 'boon', 1, 90); }
@@ -238,7 +261,8 @@ export class Sim {
   step() {
     if (this.over) return; this.t = ++this.tick * DT; const t = this.t;
     for (let i = 0; i < this.jobs.length; i++) if (this.jobs[i].at <= t) { const j = this.jobs[i]; this.jobs.splice(i--, 1); j.fn(); }
-    this.freezeStep(); this.objStep(); this.tramStep();
+    if (this.size > 1 && t >= this.T.revive && t - DT < this.T.revive) this.ev('norevive', { x: 0, z: 0 }, { all: 1 });
+    this.downStep(); this.freezeStep(); this.objStep(); this.tramStep();
     if (this.tick % 3 === 0) this.visionStep();
     for (const a of this.actors) if (a.bot && a.alive) think(this, a);
     for (const a of this.actors) this.actorStep(a);
@@ -249,33 +273,33 @@ export class Sim {
   }
   safe(x: number, z: number) { if (this.ring && Math.hypot(x - this.ring.x, z - this.ring.z) > this.ring.r) return false; return !this.frozen[districtAt(x, z)]; }
   private freezeStep() {
-    const T = D.FREEZE_AT[this.phase], t = this.t;
+    const T = this.T.freeze[this.phase], t = this.t;
     if (T !== undefined) {
-      if (!this.cands.length && t >= T - 90) { const open = [...Array(13).keys()].filter(d => !this.frozen[d]); this.cands = open.length <= 3 ? open : this.rng.shuffle(open.filter(d => d !== CENTER)).slice(0, 3); this.wind.clear(); this.ev('cands', { x: 0, z: 0 }, { all: 1, list: this.cands }); }
+      if (!this.cands.length && t >= T - this.T.cand) { const open = [...Array(13).keys()].filter(d => !this.frozen[d]); this.cands = open.length <= 3 ? open : this.rng.shuffle(open.filter(d => d !== CENTER)).slice(0, 3); this.wind.clear(); this.ev('cands', { x: 0, z: 0 }, { all: 1, list: this.cands }); }
       if (t >= T) { const o = this.rng.shuffle(this.cands.slice()).sort((a, b) => (this.wind.get(b) ?? 0) - (this.wind.get(a) ?? 0)); const save = o[0];
         for (const d of o.slice(1)) { this.frozen[d] = true; const spots = this.rng.shuffle(this.world.boxes.map((b, i) => ({ ...b, i })).filter(b => b.d === d)).slice(0, 2); for (const s of spots) this.zones.push({ id: this.uid++, look: 'chest', x: s.x + 1.5, z: s.z, r: 1, until: 1e9, team: -1, src: 0 }); }
         for (const b of this.beasts) if (b.camp >= 0 && this.frozen[districtAt(b.home.x, b.home.z)]) { b.alive = false; b.reviveAt = 0; }
-        this.ev('freeze', { x: 0, z: 0 }, { all: 1, list: o.slice(1), save }); this.cands = []; this.phase++; if (this.phase === D.FREEZE_AT.length) this.final = save; }
+        this.ev('freeze', { x: 0, z: 0 }, { all: 1, list: o.slice(1), save }); this.cands = []; this.phase++; if (this.phase === this.T.freeze.length) { this.final = save; const c = save === CENTER ? { x: 0, z: 13 } : districtCenter(save); for (const k of [-1, 1]) { const p = this.world.nearestOpen({ x: c.x + k * 12, z: c.z + k * 4 }); this.zones.push({ id: this.uid++, look: 'pad', x: p.x, z: p.z, r: 2.2, until: 1e9, team: -1, src: 0, ready: t + 20 * this.T.k }); } } }
     }
-    if (this.final >= 0) { const c = this.world.nearestOpen(this.final === CENTER ? { x: 0, z: 13 } : districtCenter(this.final)); const k = Math.max(0, Math.min(1, (t - D.SHRINK_AT) / (D.SHRINK_END - D.SHRINK_AT))); if (t >= D.SHRINK_AT) this.ring = { ...c, r: 42 * (1 - k) }; }
+    if (this.final >= 0) { const c = this.world.nearestOpen(this.final === CENTER ? { x: 0, z: 13 } : districtCenter(this.final)); const k = Math.max(0, Math.min(1, (t - this.T.shrink) / (this.T.end - this.T.shrink))); if (t >= this.T.shrink) this.ring = { ...c, r: 42 * (1 - k) }; }
   }
   private objStep() {
     for (const o of this.objs) {
       if (o.state === 'done') continue; const t = this.t;
-      if (o.d < 0 && t >= o.at - 60) { const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); o.d = this.rng.pick(open.filter(d => !this.objs.some(q => q !== o && q.d === d && q.state !== 'done'))) ?? this.rng.pick(open); const p = this.world.objectives.find(q => q.d === o.d)!; o.x = p.x; o.z = p.z; this.ev('objsoon', o, { all: 1, kind: o.kind, d: o.d }); }
-      if (o.state === 'soon' && t >= o.at) { if (o.kind === 'rift') o.state = 'ring'; else { o.uid = this.spawnBeast(o.kind === 'giant' ? 3 : 4, o).uid; o.state = 'beast'; } this.ev('objup', o, { all: 1, kind: o.kind }); }
+      if (o.d < 0 && t >= o.at - 60 * this.T.k) { const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); o.d = this.rng.pick(open.filter(d => !this.objs.some(q => q !== o && q.d === d && q.state !== 'done'))) ?? this.rng.pick(open); const p = this.world.objectives.find(q => q.d === o.d)!; o.x = p.x; o.z = p.z; this.ev('objsoon', o, { all: 1, kind: o.kind, d: o.d }); }
+      if (o.state === 'soon' && t >= o.at) { if (o.kind === 'rift' || o.kind === 'supply') o.state = 'ring'; else { o.uid = this.spawnBeast(o.kind === 'giant' ? 3 : 4, o).uid; o.state = 'beast'; } this.ev('objup', o, { all: 1, kind: o.kind }); }
       if (o.d >= 0 && t > o.at && this.frozen[o.d]) { o.state = 'done'; const b = this.beasts.find(x => x.uid === o.uid); if (b) b.alive = false; continue; }
-      if (o.state === 'ring') { const R = 6, inn = new Set<number>(); for (const a of this.actors) if (a.alive && dist(a, o) < R) inn.add(a.team); o.contested = inn.size > 1;
+      if (o.state === 'ring') { const R = 6, inn = new Set<number>(); for (const a of this.actors) if (a.alive && !a.down && dist(a, o) < R) inn.add(a.team); o.contested = inn.size > 1;
         if (inn.size === 1) { const q = [...inn][0]; if (o.team !== q) { o.prog -= DT * 2; if (o.prog <= 0) { o.prog = 0; o.team = q; } } else o.prog += DT; } else if (!inn.size) o.prog = Math.max(0, o.prog - DT * 0.5);
-        if (o.prog >= o.need) { o.state = 'done'; const c = this.actors.filter(a => a.alive && a.team === o.team && dist(a, o) < R).sort((a, b) => +b.human - +a.human || dist(a, o) - dist(b, o))[0]; const opts = o.kind === 'rift' ? ['균열 유리 (전설 재료)', '80초', '살아 있는 적 위치 파악'] : o.kind === 'giant' ? ['거수의 심장 (전설 재료)', '팀 전체 최대 체력 +220'] : ['거수의 심장', '균열 유리', '팀 강화 90초'];
-          c.reward = { opts, kind: o.kind, until: t + 15 }; for (const a of this.actors) if (a.team === o.team) this.xp(a, 120); this.ev('objdone', o, { all: 1, kind: o.kind, name: c.name }); if (c.bot) { const need = this.need(c); this.later(0.5, () => this.claim(c, o.kind === 'rift' ? (need.has(LEG_GLASS) ? 0 : 1) : o.kind === 'giant' ? (need.has(LEG_HEART) ? 0 : 1) : need.has(LEG_HEART) ? 0 : need.has(LEG_GLASS) ? 1 : 2)); } } }
+        if (o.prog >= o.need) { o.state = 'done'; const c = this.actors.filter(a => a.alive && !a.down && a.team === o.team && dist(a, o) < R).sort((a, b) => +b.human - +a.human || dist(a, o) - dist(b, o))[0]; const opts = o.kind === 'supply' ? ['필요한 재료 3개', '60초', '약초 떡 2개와 감시 인형'] : o.kind === 'rift' ? ['균열 유리 (전설 재료)', '80초', '살아 있는 적 위치 파악'] : o.kind === 'giant' ? ['거수의 심장 (전설 재료)', '팀 전체 최대 체력 +220'] : ['거수의 심장', '균열 유리', '팀 강화 90초'];
+          c.reward = { opts, kind: o.kind, until: t + 15 }; for (const a of this.actors) if (a.team === o.team) this.xp(a, 120); this.ev('objdone', o, { all: 1, kind: o.kind, name: c.name }); if (c.bot) { const need = this.need(c); this.later(0.5, () => this.claim(c, o.kind === 'supply' ? (need.size ? 0 : 2) : o.kind === 'rift' ? (need.has(LEG_GLASS) ? 0 : 1) : o.kind === 'giant' ? (need.has(LEG_HEART) ? 0 : 1) : need.has(LEG_HEART) ? 0 : need.has(LEG_GLASS) ? 1 : 2)); } } }
     }
     for (const a of this.actors) if (a.reward && a.reward.until < this.t) this.claim(a, 0);
   }
   private tramStep() { this.trams.a = this.t * 0.35; const L = TRAM_LINE, r = 31 + Math.sin(this.trams.a) * 19; this.trams.x = L.from.x + L.dx * r; this.trams.z = L.from.z + L.dz * r; for (const u of [...this.actors, ...this.beasts]) if (u.alive && this.inTram(u, u.radius)) { const side = (u.x - this.trams.x) * -L.dz + (u.z - this.trams.z) * L.dx >= 0 ? 1 : -1; this.world.move(u, -L.dz * side * 0.5, L.dx * side * 0.5); } }
   inTram(p: Vec, pad: number) { const L = TRAM_LINE, dx = p.x - this.trams.x, dz = p.z - this.trams.z; return Math.abs(dx * L.dx + dz * L.dz) < 3.6 + pad && Math.abs(dx * -L.dz + dz * L.dx) < 1.2 + pad; }
   steam() { return this.t % 20 < 5; }
-  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; return VISION + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
+  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; return (a as Actor).down ? 8 : VISION + (a.lo?.core === 10 ? 1 : 0) + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
   bushAt(p: Vec) { for (let i = 0; i < this.world.bushes.length; i++) { const b = this.world.bushes[i]; if (Math.hypot(b.x - p.x, b.z - p.z) < b.r) return i; } return -1; }
   sees(eye: Vec, r: number, u: Unit, uBush: number, eBush: number) { const q = dist(eye, u); if (q > r) return false; if (q > 3 && ((uBush >= 0 && uBush !== eBush) || this.has(u, 'smoke'))) return false; return this.world.clear(eye.x, eye.z, u.x, u.z, 'see'); }
   private visionStep() {
@@ -288,9 +312,9 @@ export class Sim {
   private actorStep(a: Actor) {
     const t = this.t; if (!a.alive) { if (a.reviveAt && t >= a.reviveAt) { const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); this.revive(a, districtCenter(this.rng.pick(open))); } return; }
     if (a.st.length && this.tick % 10 === 0) a.st = a.st.filter(s => s.until > t);
-    a.sec += DT; this.xp(a, DT * 1.2);
+    if (!a.down) { a.sec += DT; this.xp(a, DT * 1.9 / this.T.k); if (a.fork < 0 && a.level >= D.FORK_LEVEL && a.bot) a.fork = this.rng.int(6); }
     for (const k of ['R', 'Q', 'E', 'W'] as const) if (a.pts > 0 && (a.autoUp || a.bot) && this.canUp(a, k)) { const first = (['Q', 'W', 'E'] as const).find(q => !a.sk[q] && this.canUp(a, q)); const kk = k !== 'R' && first ? first : k; a.sk[kk]++; a.pts--; }
-    for (const s of a.st) if (s.k === 'heal' && s.until > t) this.heal(a, s.v * DT); if (t - Math.max(a.combatAt, a.hurtAt) > 6) this.heal(a, a.maxHp * 0.022 * DT);
+    for (const s of a.st) if (s.k === 'heal' && s.until > t) this.heal(a, s.v * DT); if (!a.down && t - Math.max(a.combatAt, a.hurtAt) > 6) this.heal(a, a.maxHp * 0.022 * DT);
     // 정지 게이지
     if (!this.safe(a.x, a.z)) { a.gauge += (this.ring ? 9 : 4) * (a.lo.core === 5 ? 0.75 : 1) * DT; if (a.gauge >= 100) { a.gauge = 100; this.kill(a, null); return; } } else a.gauge = Math.max(0, a.gauge - 2 * DT);
     if (this.tick % 4 === 0) { a.hist.push({ x: a.x, z: a.z }); if (a.hist.length > 10) a.hist.shift(); }
@@ -301,21 +325,22 @@ export class Sim {
   }
   private finish(a: Actor, c: Channel) {
     if (c.what === 'craft') this.finishCraft(a, c.id, c.arg);
-    if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.autoTake(a, z.items!); this.ev('open', z, { uid: a.uid }); } return; } const b = this.boxes[c.id]; if (!b.opened) { b.opened = true; b.at = this.t + 100; this.xp(a, 24); a.sec += 2; } this.autoTake(a, b.items); this.ev('open', a, { uid: a.uid, id: c.id }); }
+    if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.autoTake(a, z.items!); this.ev('open', z, { uid: a.uid }); } return; } const b = this.boxes[c.id]; if (!b.opened) { b.opened = true; b.at = this.t + 100; this.xp(a, 24); a.sec += 2; this.train(a, 'gather', 1); } this.autoTake(a, b.items); this.ev('open', a, { uid: a.uid, id: c.id }); }
     if (c.what === 'chest') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z) return; this.zones = this.zones.filter(q => q !== z); a.sec += 30; const need = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); this.give(a, need[0] ?? this.rng.int(20), true); this.stat.chests++; this.ev('open', a, { uid: a.uid }); }
     if (c.what === 'tram') { const p = this.world.stations.find(s => s.kind === 'tram' && s.d === c.arg)!; if (this.frozen[c.arg]) return; const o = this.world.nearestOpen({ x: p.x, z: p.z + 2.4 }); this.ev('blink', a); a.x = o.x; a.z = o.z; a.hist = []; this.ev('blink', a); }
-    if (c.what === 'revive') { const u = this.actors.find(x => x.uid === c.arg), cost = this.reviveCost(a.team); if (u && !u.alive && a.sec >= cost && this.t < D.REVIVE_END) { a.sec -= cost; this.teams[a.team].revives++; this.stat.revives++; this.revive(u, a); } }
+    if (c.what === 'revive') { const u = this.actors.find(x => x.uid === c.arg), cost = this.reviveCost(a.team); if (u && !u.alive && a.sec >= cost && this.t < this.T.revive) { a.sec -= cost; this.teams[a.team].revives++; this.stat.revives++; this.revive(u, a); } }
+    if (c.what === 'rescue') { const u = this.actors.find(x => x.uid === c.arg); if (u?.alive && u.down) { u.down = 0; u.hp = u.maxHp * 0.35; u.helper = 0; this.giveShield(u, 60 + u.maxHp * 0.1, 3); this.stat.rescues++; this.xp(a, 40); this.ev('rescued', u, { uid: u.uid, s: u.name, by: a.name }); } }
     if (c.what === 'station') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t) return; if (s.kind === 'bell') { this.stationCd[c.id] = this.t + 60; this.ev('bigbell', s, { all: 1 }); for (const u of this.actors) if (u.alive && (u === a || (u.team !== a.team && dist(u, s) < 38))) this.add(u, 'reveal', 1, 3); } if (s.kind === 'decoy') { this.stationCd[c.id] = this.t + 50; const b = this.spawnBeast(5, a); b.team = a.team; b.owner = a.uid; b.endAt = this.t + 10; b.dir = a.dir; b.maxHp = a.maxHp; b.hp = a.hp; } }
   }
   private moveStep(a: Actor) {
-    const t = this.t, o = a.order, sp = this.speed(a), rooted = this.has(a, 'root'); let go: Vec | null = null;
-    const swing = (u: Unit) => { a.dir = Math.atan2(u.x - a.x, u.z - a.z); if (t < a.atkAt) return; const c = CHARS[a.lo.char]; a.atkAt = t + 1 / Math.min(2.2, c.as * (1 + a.stats.as)); this.ev('swing', a, { uid: a.uid, tu: u.uid });
+    const t = this.t, o = a.order, sp = this.speed(a), rooted = this.has(a, 'root'); let go: Vec | null = null; if (a.down && o.t !== 'dir' && o.t !== 'move') { a.order = { t: 'none' }; return; }
+    const swing = (u: Unit) => { a.dir = Math.atan2(u.x - a.x, u.z - a.z); if (t < a.atkAt) return; const c = CHARS[a.lo.char]; a.atkAt = t + 1 / Math.min(2.2, c.as * (1 + a.stats.as)); this.ev('swing', a, { uid: a.uid, tu: u.uid }); if (a.combo.uid !== u.uid) a.combo = { uid: u.uid, n: 0 }; const fourth = ++a.combo.n % 4 === 0 && a.lo.core === 8;
       let dm = a.stats.atk; if (a.lo.char === 1) dm *= 0.92 + 0.25 * Math.min(1, dist(a, u) / 10);
-      const land = (v: Unit) => { let x = dm; if (a.lo.char === 2 && (v.threads.get(a.uid) ?? 0) > this.t && this.t > a.threadHit + 0.6) { a.threadHit = this.t; x += 14 + a.level * 4 + a.stats.atk * 0.2; } this.hit(a, v, x, false, c.range > 5 ? 'light' : 'hit'); };
+      const land = (v: Unit) => { let x = dm + (fourth ? 30 + a.level * 6 : 0); if (a.lo.char === 2 && (v.threads.get(a.uid) ?? 0) > this.t && this.t > a.threadHit + 0.6) { a.threadHit = this.t; x += 14 + a.level * 4 + a.stats.atk * 0.2; if (v.kind === 'actor') this.heal(a, a.maxHp * 0.028); } this.hit(a, v, x, false, c.range > 5 ? 'light' : 'hit'); };
       if (c.range > 5) this.shoot(a, a.dir, { sp: 34, range: 99, r: 0.4, look: a.lo.weapon === 3 ? 'arrow' : 'orb', homing: u.uid, onHit: land }); else this.later(a.lo.char === 0 ? 0.2 : 0.12, () => { if (a.alive && u.alive && dist(a, u) < this.range(a) + u.radius + 1.2) land(u); }); };
     let target: Unit | undefined;
     if (o.t === 'atk') { target = this.unit(o.uid); if (!target?.alive || !this.vis[a.team].has(target.uid)) { a.order = { t: 'none' }; target = undefined; } }
-    else if (o.t === 'amove' || (o.t === 'none' && (a.bot || t - a.hurtAt < 3 || t - a.combatAt < 3))) { let b = this.range(a) + (o.t === 'amove' ? 4 : 0.6); for (const u of this.foes(a.team)) { if (u.kind === 'beast' && (u as Beast).type !== 5 && o.t === 'none' && (u as Beast).target !== a.uid) continue; const q = dist(u, a) - u.radius - (u.kind === 'actor' ? 2 : 0); if (q < b && this.vis[a.team].has(u.uid)) { b = q; target = u; } } }
+    else if (o.t === 'amove' || (o.t === 'none' && (a.bot || t - a.hurtAt < 3 || t - a.combatAt < 3))) { let b = this.range(a) + (o.t === 'amove' ? 4 : 0.6); for (const u of this.foes(a.team)) { if (u.kind === 'actor' && (u as Actor).down) continue; if (u.kind === 'beast' && (u as Beast).type !== 5 && o.t === 'none' && (u as Beast).target !== a.uid) continue; const q = dist(u, a) - u.radius - (u.kind === 'actor' ? 2 : 0); if (q < b && this.vis[a.team].has(u.uid)) { b = q; target = u; } } }
     if (target) { const q = dist(a, target) - target.radius; if (q <= this.range(a) && this.world.clear(a.x, a.z, target.x, target.z, 'shot')) { swing(target); return this.slide(a, null, sp); } if (o.t !== 'none') { if (t >= a.pathAt) { a.pathAt = t + 0.35; a.path = this.world.path(a, target); } } }
     if (o.t === 'dir') go = o; else if (a.path.length) { const p = a.path[0], q = dist(a, p); if (q < Math.max(0.25, sp * DT)) { a.path.shift(); if (a.path.length) { const p2 = a.path[0], q2 = dist(a, p2) || 1; go = { x: (p2.x - a.x) / q2, z: (p2.z - a.z) / q2 }; } } else go = { x: (p.x - a.x) / q, z: (p.z - a.z) / q }; }
     if (o.t === 'use') { const p = o.kind === 'box' ? this.usable(o.id) : this.world.stations[o.id]; if (!p) { a.order = { t: 'none' }; a.path = []; return; } if (dist(p, a) < (o.kind === 'box' ? 2 : 3.6)) { a.path = []; a.order = { t: 'none' }; this.startUse(a, o.kind, o.id); return this.slide(a, null, sp); } }
@@ -325,7 +350,7 @@ export class Sim {
   private startUse(a: Actor, kind: UseKind, id: number) {
     const ch = (what: Channel['what'], T: number) => { a.channel = { what, end: this.t + T, total: T, id, arg: 0 }; };
     if (kind === 'station') { const s = this.world.stations[id]; if (this.stationCd[id] <= this.t && (s.kind === 'bell' || s.kind === 'decoy')) ch('station', 0.6); return; }
-    const fast = a.lo.sub === 0 ? 0.6 : 1; if (id >= 100000) { const z = this.zones.find(q => q.id === id - 100000); if (z) ch(z.look === 'chest' ? 'chest' : 'box', (z.look === 'chest' ? 4 : 0.6) * fast); return; }
+    const fast = (a.lo.sub === 0 ? 0.6 : 1) * (1 - this.ml(a, 'gather') * 0.04); if (id >= 100000) { const z = this.zones.find(q => q.id === id - 100000); if (z) ch(z.look === 'chest' ? 'chest' : 'box', (z.look === 'chest' ? 4 : 0.6) * fast); return; }
     const b = this.boxes[id]; if (b.items.length) ch('box', (b.opened ? 0.25 : 1.1) * fast);
   }
   private slide(a: Actor, go: Vec | null, sp: number) {
@@ -333,12 +358,12 @@ export class Sim {
     if (d === 8 && go && landAt(a.x, a.z) < 11) { vx *= 1.18; vz *= 1.18; }
     if (d === 4) { a.vel.x += (vx - a.vel.x) * 0.2; a.vel.z += (vz - a.vel.z) * 0.2; vx = a.vel.x; vz = a.vel.z; } else { a.vel.x = vx; a.vel.z = vz; }
     if (go) a.dir = Math.atan2(go.x, go.z); if (Math.abs(vx) + Math.abs(vz) < 0.05) return;
-    const ox = a.x, oz = a.z; this.world.move(a, vx * DT, vz * DT); if (a.path.length && Math.hypot(a.x - ox, a.z - oz) < sp * DT * 0.15 && d !== 4) { const e = a.path[a.path.length - 1]; if (this.t > a.pathAt) { a.pathAt = this.t + 0.5; a.path = this.world.path(a, e); } }
+    const ox = a.x, oz = a.z; this.world.move(a, vx * DT, vz * DT); if (!a.down) this.train(a, 'move', Math.min(1, Math.hypot(a.x - ox, a.z - oz))); if (a.path.length && Math.hypot(a.x - ox, a.z - oz) < sp * DT * 0.15 && d !== 4) { const e = a.path[a.path.length - 1]; if (this.t > a.pathAt) { a.pathAt = this.t + 0.5; a.path = this.world.path(a, e); } }
     if (d === 7 && this.t > a.trailAt) { a.trailAt = this.t + 0.35; this.prints.push({ x: a.x, z: a.z, until: this.t + 10 }); }
   }
   private beastStep(b: Beast) {
     const t = this.t, B = BEAST[b.type];
-    if (!b.alive) { if (b.reviveAt && t >= b.reviveAt) { b.reviveAt = 0; const g = 1 + t / 420; Object.assign(b, { alive: true, maxHp: Math.round(B.hp * g), x: b.home.x, z: b.home.z, target: 0, atk: B.atk * g, xp: B.xp * (1 + t / 900) }); b.hp = b.maxHp; b.hitBy.clear(); } return; }
+    if (!b.alive) { if (b.reviveAt && t >= b.reviveAt) { b.reviveAt = 0; const g = 1 + t / this.T.k / 640; Object.assign(b, { alive: true, maxHp: Math.round(B.hp * g), x: b.home.x, z: b.home.z, target: 0, atk: B.atk * g, xp: B.xp * (1 + t / 900) }); b.hp = b.maxHp; b.hitBy.clear(); } return; }
     if (this.has(b, 'stun')) return; const slow = 1 - this.val(b, 'slow'), rooted = this.has(b, 'root');
     if (b.type === 5) { if (t > b.endAt) { b.alive = false; return; } if (!this.world.move(b, Math.sin(b.dir) * 6 * DT, Math.cos(b.dir) * 6 * DT)) b.dir += 1; return; }
     const tg = this.unit(b.target); const far = dist(b, b.home) > (b.type >= 3 ? 16 : 13);
@@ -347,7 +372,7 @@ export class Sim {
     if (q > B.range + tg.radius) { if (!rooted) { const wx = (tg.x - b.x) / q * B.ms * slow * DT, wz = (tg.z - b.z) / q * B.ms * slow * DT; this.world.move(b, wx, wz); } }
     else if (t > b.atkAt) { const age = t - b.born; b.atkAt = t + (b.type < 3 ? 1.4 : b.type === 3 ? 2.4 : Math.max(1, 2.6 - age / 45)); this.ev('swing', b, { uid: b.uid, tu: tg.uid });
       if (b.type < 3) this.later(0.2, () => b.alive && tg.alive && dist(b, tg) < B.range + 1.6 && this.hit(null, tg, b.atk, false));
-      else { const p = b.type === 3 ? { x: b.x + Math.sin(b.dir) * 3, z: b.z + Math.cos(b.dir) * 3 } : { x: tg.x, z: tg.z }, r = b.type === 3 ? 4.4 : 3.2; this.tele(null, 'circle', p, 0, 0, r, 0.75); this.later(0.75, () => { if (!b.alive) return; this.ev('slam', p, { r }); for (const a of this.actors) if (a.alive && dist(a, p) < r + a.radius) this.hit(null, a, b.atk * (1 + this.t / 1200) * 1.6, true, 'heavy'); }); } }
+      else { const p = b.type === 3 ? { x: b.x + Math.sin(b.dir) * 3, z: b.z + Math.cos(b.dir) * 3 } : { x: tg.x, z: tg.z }, r = b.type === 3 ? 4.4 : 3.2; this.tele(null, 'circle', p, 0, 0, r, 0.75); this.later(0.75, () => { if (!b.alive) return; this.ev('slam', p, { r }); for (const a of this.actors) if (a.alive && dist(a, p) < r + a.radius) this.hit(null, a, b.atk * (1 + this.t / this.T.k / 1800) * 1.6, true, 'heavy'); }); } }
   }
   private projStep() {
     for (const p of this.projs) { const s = Math.min(p.left, p.sp * DT); if (p.homing) { const u = this.unit(p.homing); if (!u?.alive) { p.left = 0; continue; } const q = dist(p, u); if (q <= s + 0.5) { p.x = u.x; p.z = u.z; p.onHit(u, p); p.left = 0; continue; } p.dx = (u.x - p.x) / q; p.dz = (u.z - p.z) / q; p.x += p.dx * s; p.z += p.dz * s; continue; }
@@ -357,7 +382,12 @@ export class Sim {
   }
   private zoneStep() {
     for (const z of this.zones) { if (z.look === 'oil' && this.tick % 5 === 0) { for (const u of this.foes(z.team)) if (dist(u, z) < z.r) this.add(u, 'slow', 0.38, 0.4); } if (z.look === 'trap') for (const u of this.foes(z.team)) if (u.kind === 'actor' && dist(u, z) < 1.3) { const a = this.actors.find(x => x.uid === z.src)!; this.add(u, 'root', 1, 1.6); this.add(u, 'reveal', 1, 3); this.hit(a, u, 40 + a.level * 8, true); this.ev('spark', z); z.until = 0; break; } }
+    for (const z of this.zones) if (z.look === 'pad' && this.t >= z.ready!) { const a = this.actors.find(x => x.alive && !x.down && dist(x, z) < z.r); if (a) { z.ready = this.t + 40 * this.T.k; this.giveShield(a, 120 + a.maxHp * 0.18, 8); this.ev('pad', z, { uid: a.uid }); this.noise(a, '종소리', a.team); } }
     if (this.tick % 4 === 0) this.zones = this.zones.filter(z => z.until > this.t && !(z.look === 'bag' && !z.items!.length));
+  }
+  private downStep() {
+    for (const a of this.actors) if (a.alive && a.down) { const h = this.actors.find(x => x.alive && x.channel?.what === 'rescue' && x.channel.arg === a.uid); a.helper = h?.uid ?? 0; if (h) { a.down += DT; if (dist(h, a) > 3.6) h.channel = null; }
+      if (this.t >= a.down || !this.actors.some(m => m.team === a.team && m.alive && !m.down)) this.kill(a, null); }
   }
   private endStep() {
     const dead: number[] = []; for (const tm of this.teams) if (tm.alive && !this.actors.some(a => a.team === tm.id && (a.alive || a.reviveAt > 0))) dead.push(tm.id); if (!dead.length && this.teams.filter(q => q.alive).length > 1) return;
