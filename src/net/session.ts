@@ -6,7 +6,7 @@ import { newBrain } from '../sim/bot.ts';
 import { Rng } from '../sim/world.ts';
 import type { Conn, Transport } from './transport.ts';
 
-export const VERSION = 'b1.0', MAX_HUMANS = 6;
+export const VERSION = 'b1.1', MAX_HUMANS = 6;
 export interface Slot { pid: string; name: string; team: number; lo: Loadout; ready: boolean; autoUp: boolean; on: boolean }
 export interface Lobby { code: string; mode: Mode; difficulty: number; slots: Slot[]; host: string; started: boolean }
 export interface Player { on: { view?: (v: View) => void; lobby?: (l: Lobby) => void; start?: () => void; error?: (m: string) => void; closed?: (m: string) => void }; send(c: Cmd): void; set(o: Partial<Pick<Slot, 'team' | 'lo' | 'ready' | 'autoUp'>>): void; leave(): void }
