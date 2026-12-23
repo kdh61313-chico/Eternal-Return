@@ -1,0 +1,75 @@
+import { Sim, type Actor, type Cmd, type Ev } from '../sim/sim.ts';
+import { DT, TEAM_SIZE, CHARS, DISTRICTS, LINES, type Loadout, type Mode } from '../sim/data.ts';
+import { Differ, makeView, type View } from '../sim/view.ts';
+import { fill, defaultLoadout } from '../sim/setup.ts';
+import { newBrain } from '../sim/bot.ts';
+import { Rng } from '../sim/world.ts';
+import type { Conn, Transport } from './transport.ts';
+
+export const VERSION = 'b1.0', MAX_HUMANS = 6;
+export interface Slot { pid: string; name: string; team: number; lo: Loadout; ready: boolean; autoUp: boolean; on: boolean }
+export interface Lobby { code: string; mode: Mode; difficulty: number; slots: Slot[]; host: string; started: boolean }
+export interface Player { on: { view?: (v: View) => void; lobby?: (l: Lobby) => void; start?: () => void; error?: (m: string) => void; closed?: (m: string) => void }; send(c: Cmd): void; set(o: Partial<Pick<Slot, 'team' | 'lo' | 'ready' | 'autoUp'>>): void; leave(): void }
+
+/** 받은 장비 설정이 올바른지 확인한다 (다른 기기에서 온 값은 믿지 않는다) */
+export function cleanLoadout(x: any): Loadout {
+  const c = CHARS[x?.char] ?? CHARS[0], d = defaultLoadout(c.id), n = (v: any, m: number, f: number) => Number.isInteger(v) && v >= 0 && v < m ? v : f; const weapon = c.weapons.includes(x?.weapon) ? x.weapon : d.weapon;
+  return { char: c.id, weapon, core: n(x?.core, 6, d.core), sub: n(x?.sub, 6, d.sub), gadget: n(x?.gadget, 4, d.gadget), start: n(x?.start, DISTRICTS.length, d.start), lines: [weapon, 1, 2, 3].map((v, i) => i === 0 ? weapon : LINES[x?.lines?.[i]]?.slot === i ? x.lines[i] : d.lines[i]), tunes: [0, 1, 2, 3].map(i => x?.tunes?.[i] === 1 ? 1 : 0) };
+}
+/** 화면이 가려져도 느려지지 않는 타이머 */
+function ticker(fn: () => void): () => void { try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], { type: 'text/javascript' }))); w.onmessage = fn; return () => w.terminate(); } catch { const i = setInterval(fn, 25); return () => clearInterval(i); } }
+interface Guest { conn: Conn; pid: string; diff: Differ; ev: Ev[]; rate: number }
+
+/** 방장. 혼자 하는 게임도 같은 길을 쓴다 */
+export class Host implements Player {
+  on: Player['on'] = {}; lobby: Lobby; sim: Sim | null = null; guests = new Map<string, Guest>(); private stop: (() => void) | null = null; private acc = 0; private last = 0; private evs: Ev[] = []; private actors = new Map<string, Actor>(); private gone = new Map<string, number>(); paused = false;
+  constructor(public me: { pid: string; name: string; lo: Loadout; autoUp: boolean }, mode: Mode, difficulty: number, code = '', private net: Transport | null = null) {
+    this.lobby = { code, mode, difficulty, started: false, host: me.pid, slots: [{ pid: me.pid, name: me.name, team: 0, lo: me.lo, ready: true, autoUp: me.autoUp, on: true }] };
+    if (net) net.onConn = c => this.join(c);
+  }
+  private join(conn: Conn) {
+    let g: Guest | null = null;
+    conn.onData = (m: any) => {
+      if (!m || typeof m !== 'object') return;
+      if (!g) { if (m.t !== 'hello' || typeof m.pid !== 'string') return; const refuse = (s: string) => { conn.send({ t: 'error', m: s }); setTimeout(() => conn.close(), 400); };
+        if (m.v !== VERSION) return refuse(`버전이 다릅니다. 방장 ${VERSION}, 나 ${String(m.v).slice(0, 10)}`); const pid = m.pid.slice(0, 40); const slot = this.lobby.slots.find(s => s.pid === pid); if (pid === this.me.pid) return refuse('방장과 같은 기기입니다.');
+        if (this.lobby.started) { const a = this.actors.get(pid), left = this.gone.get(pid); if (!a || left === undefined) return refuse('이미 시작한 방입니다.'); if (this.sim!.t - left > 90) return refuse('재접속 시간이 지났습니다.'); this.gone.delete(pid); a.bot = null; a.human = true; }
+        else if (!slot) { if (this.lobby.slots.length >= MAX_HUMANS) return refuse('방이 가득 찼습니다.'); this.lobby.slots.push({ pid, name: String(m.name ?? '손님').slice(0, 12) || '손님', team: this.freeTeam(), lo: cleanLoadout(m.lo), ready: false, autoUp: m.autoUp !== false, on: true }); }
+        const old = this.guests.get(pid); if (old) { old.conn.onClose = undefined; old.conn.close(); } if (slot) slot.on = true; g = { conn, pid, diff: new Differ(), ev: [], rate: 0 }; this.guests.set(pid, g); if (this.lobby.started) conn.send({ t: 'start' }); this.sync(); return; }
+      if (m.t === 'set') this.apply(g.pid, m.o ?? {}); if (m.t === 'cmd' && m.c && g.rate++ < 40) { const a = this.actors.get(g.pid); if (a && this.sim) this.sim.command(a, m.c); }
+    };
+    conn.onClose = () => { if (!g || this.guests.get(g.pid) !== g) return; this.guests.delete(g.pid); const s = this.lobby.slots.find(x => x.pid === g!.pid); if (!this.lobby.started) this.lobby.slots = this.lobby.slots.filter(x => x !== s); else { if (s) s.on = false; const a = this.actors.get(g.pid); if (a && this.sim) { this.gone.set(g.pid, this.sim.t); a.bot = newBrain(this.sim.rng, this.lobby.difficulty); a.human = false; } } this.sync(); };
+  }
+  private freeTeam() { const n = TEAM_SIZE[this.lobby.mode]; for (let t = 0; t < 24 / n; t++) if (this.lobby.slots.filter(s => s.team === t).length < n) return t; return 0; }
+  private apply(pid: string, o: any) { const s = this.lobby.slots.find(x => x.pid === pid); if (!s || this.lobby.started) return; if (o.lo) s.lo = cleanLoadout(o.lo); if (typeof o.ready === 'boolean') s.ready = o.ready; if (typeof o.autoUp === 'boolean') s.autoUp = o.autoUp; const n = TEAM_SIZE[this.lobby.mode]; if (Number.isInteger(o.team) && o.team >= 0 && o.team < 24 / n && this.lobby.slots.filter(x => x !== s && x.team === o.team).length < n) s.team = o.team; this.sync(); }
+  private sync() { this.on.lobby?.(this.lobby); for (const g of this.guests.values()) g.conn.send({ t: 'lobby', l: this.lobby }); }
+  setRoom(mode: Mode, difficulty: number) { if (this.lobby.started) return; this.lobby.mode = mode; this.lobby.difficulty = difficulty; const old = this.lobby.slots; this.lobby.slots = []; for (const s of old) { s.team = this.freeTeam(); this.lobby.slots.push(s); } this.sync(); }
+  set(o: Partial<Slot>) { this.apply(this.me.pid, o); }
+  start(seed = (Math.random() * 1e9) | 0) {
+    const L = this.lobby; L.started = true; const players = fill(L.mode, L.slots.map(s => ({ name: s.name, team: s.team, human: true, lo: s.lo, autoUp: s.autoUp, token: s.pid })), new Rng(seed)); this.sim = new Sim({ mode: L.mode, seed, players, difficulty: L.difficulty });
+    players.forEach((p, i) => { if (p.token) this.actors.set(p.token, this.sim!.actors[i]); }); for (const g of this.guests.values()) g.conn.send({ t: 'start' }); this.sync(); this.on.start?.(); this.last = performance.now(); this.stop = ticker(() => this.loop());
+  }
+  private loop() {
+    const s = this.sim!, now = performance.now(); this.acc = Math.min(1, this.acc + (now - this.last) / 1000); this.last = now; if (this.paused && !this.guests.size) { this.acc = 0; return; } let did = false;
+    while (this.acc >= DT) { this.acc -= DT; if (!s.over) s.step(); this.evs.push(...s.events); for (const g of this.guests.values()) g.ev.push(...s.events); s.events = []; did = true; if (s.over) { this.acc = 0; break; } }
+    if (!did) return; const mine = this.actors.get(this.me.pid)!; this.on.view?.(makeView(s, mine, this.evs)); this.evs = [];
+    if (s.tick % 2 === 0 || s.over) for (const g of this.guests.values()) { const a = this.actors.get(g.pid); g.rate = Math.max(0, g.rate - 4); if (!a || g.conn.busy()) continue; g.conn.send({ t: 'view', v: g.diff.diff(makeView(s, a, g.ev)) }); g.ev = []; }
+    if (s.over && this.stop) { this.stop(); this.stop = null; }
+  }
+  send(c: Cmd) { const a = this.actors.get(this.me.pid); if (a && this.sim) this.sim.command(a, c); }
+  leave() { this.stop?.(); this.stop = null; for (const g of this.guests.values()) { g.conn.send({ t: 'bye' }); } const n = this.net; setTimeout(() => n?.close(), 300); this.on = {}; }
+}
+/** 친구 방에 들어간 사람. 끊기면 90초 동안 다시 연결을 시도한다 */
+export class Client implements Player {
+  on: Player['on'] = {}; private conn: Conn | null = null; private view: any = {}; private dead = false; started = false; private lostAt = 0;
+  constructor(private me: { pid: string; name: string; lo: Loadout; autoUp: boolean }, private code: string, private net: Transport) { this.connect(); }
+  private connect() {
+    this.net.dial(this.code).then(c => { if (this.dead) return c.close(); this.conn = c; c.onData = m => this.data(m); c.onClose = () => this.lost(); c.send({ t: 'hello', v: VERSION, ...this.me }); }).catch(e => { if (this.started) this.lost(); else { this.on.closed?.(String(e?.message ?? e)); this.dead = true; } });
+  }
+  private data(m: any) { if (!m) return; if (m.t === 'lobby') this.on.lobby?.(m.l); if (m.t === 'start') { this.started = true; this.lostAt = 0; this.view = {}; this.on.start?.(); } if (m.t === 'view') { this.view = { ...this.view, ev: [], ...m.v }; this.on.view?.(this.view); } if (m.t === 'error') { this.dead = true; this.on.closed?.(m.m); } if (m.t === 'bye') { this.dead = true; this.on.closed?.('방장이 방을 닫았습니다.'); } }
+  private lost() { this.conn = null; if (this.dead || this.view.over) return; if (!this.started) { this.dead = true; this.on.closed?.('방과 연결이 끊겼습니다.'); return; } const now = Date.now(); if (!this.lostAt) this.lostAt = now; if (now - this.lostAt > 85000) { this.dead = true; this.on.closed?.('다시 연결하지 못했습니다.'); return; } this.on.error?.('연결이 끊겨 다시 접속하고 있습니다'); setTimeout(() => { if (!this.dead) this.connect(); }, 2500); }
+  drop() { this.conn?.close(); }
+  send(c: Cmd) { this.conn?.send({ t: 'cmd', c }); }
+  set(o: object) { this.conn?.send({ t: 'set', o }); }
+  leave() { this.dead = true; this.conn?.close(); this.net.close(); this.on = {}; }
+}

@@ -1,1 +1,32 @@
-# Eternal-Return
+# 스틸아워 (베타 1)
+
+시간이 멈춘 도시에서 마지막 한 팀만 빠져나가는 쿼터뷰 제작 생존 배틀로얄. 캐릭터, 맵, 그림, 소리는 모두 이 게임을 위해 새로 만들었다.
+
+- 24명: 솔로 / 듀오 / 스쿼드. 빈자리는 봇
+- 방 코드로 친구 최대 6명까지. PC와 안드로이드가 같은 방에서 플레이
+- 기획서: [docs/GDD.md](docs/GDD.md)
+
+## 개발
+
+    npm install
+    npm run dev        # 개발 서버
+    npm test           # 규칙과 친구 방 검사
+    npm run soak -- 10 # 모드별 봇전 10판
+    npm run build
+
+| 위치 | 내용 |
+|---|---|
+| `src/sim` | 게임 규칙. 화면 없이 돌아간다. 수치는 `data.ts` |
+| `src/net` | 방장 계산 방식의 온라인 |
+| `src/render`, `src/ui` | 3D 화면, 메뉴, HUD |
+| `android` | APK 포장 |
+
+## 배포
+
+`main`에 올리면 GitHub Actions가 검사 후 APK를 만들어 Releases에 올린다. PC판 웹 배포는 Settings > Pages > Source를 GitHub Actions로 바꾸면 켜진다.
+
+기존 앱 위에 업데이트하려면 서명 키가 매번 같아야 한다. Secrets에 `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`를 넣는다. 없으면 시험용 키로 서명하며, 새 버전을 설치할 때 이전 앱을 지워야 한다.
+
+## 온라인의 한계
+
+연결에는 무료 공개 서비스(PeerJS)를 쓴다. 방장이 나가면 판이 끝나고, 일부 통신망에서는 연결되지 않는다.

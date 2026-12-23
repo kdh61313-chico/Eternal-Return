@@ -1,0 +1,9 @@
+import { cleanLoadout } from './net/session.ts'; import { defaultLoadout } from './sim/setup.ts'; import type { Loadout } from './sim/data.ts'; import { vol } from './audio.ts';
+export const touch = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
+export const KEYS: Record<string, string> = { Q: 'KeyQ', W: 'KeyW', E: 'KeyE', R: 'KeyR', D: 'KeyD', F: 'KeyF', amove: 'KeyA', stop: 'KeyS', craft: 'KeyC', map: 'KeyM', team: 'Tab', ping: 'KeyG', cam: 'KeyY', bag: 'KeyB', use: 'Space', eat0: 'Digit1', eat1: 'Digit2', eat2: 'Digit3', eat3: 'Digit4', eat4: 'Digit5' };
+export const KEY_LABEL: Record<string, string> = { Q: '스킬 Q', W: '스킬 W', E: '스킬 E', R: '스킬 R', D: '무기 스킬', F: '도구', amove: '공격 이동', stop: '멈춤', craft: '다음 장비 제작', map: '지도', team: '팀 정보', ping: '신호', cam: '카메라 고정 전환', bag: '가방', use: '가까운 상자·시설', eat0: '약초 떡', eat1: '얼음 식혜', eat2: '기름 단지', eat3: '감시 인형', eat4: '연막 향' };
+export const S = { pid: '', name: '', quality: touch ? 1 : 2, quick: true, autoUp: true, shake: true, assist: true, btn: 1, mirror: false, keys: { ...KEYS }, los: [0, 1, 2].map(defaultLoadout) as Loadout[], char: 0, seenTip: false as boolean, sfx: 0.7, music: 0.4 };
+try { const j = JSON.parse(localStorage.getItem('stillhour') ?? '{}'); Object.assign(S, j); S.keys = { ...KEYS, ...j.keys }; S.los = [0, 1, 2].map(i => cleanLoadout({ ...(j.los?.[i] ?? defaultLoadout(i)), char: i })); if (![0, 1, 2].includes(S.char)) S.char = 0; } catch { /* 저장값이 깨졌으면 기본값 */ }
+if (!S.pid) S.pid = crypto.getRandomValues(new Uint32Array(3)).join('-'); if (!S.name) S.name = '떠돌이' + Math.floor(Math.random() * 900 + 100); vol.sfx = S.sfx; vol.music = S.music;
+export const save = () => { try { localStorage.setItem('stillhour', JSON.stringify(S)); } catch { /* 저장 불가 환경 */ } }; save();
+export const keyName = (c: string) => c.replace(/^Key|^Digit/, '').replace('Space', '스페이스');
