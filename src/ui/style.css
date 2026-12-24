@@ -305,7 +305,7 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 
 .emo{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:var(--glass);pointer-events:auto}
 .emo button{padding:9px 13px;font-size:14px;white-space:nowrap}.emo em{font-style:normal;opacity:.55;margin-right:7px;font-size:12px}
-.wtd{position:absolute;top:118px;left:50%;transform:translateX(-50%);display:flex;gap:12px;align-items:baseline;font-size:12.5px;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none}
+.wtd{position:absolute;top:150px;left:10px;display:grid;gap:4px;padding:8px 12px;background:var(--glass);border-left:2px solid #ff8a6a;font-size:12.5px;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none}
 .wtd b{color:#ff8a6a}.wtd em{font-style:normal;color:#ffc860}.wtd .me{color:#8fdcff}.mob .wtd{display:none}
 .rcp{margin:10px 0;display:grid;gap:5px;text-align:left;font-size:13px}.rcp div{display:grid;grid-template-columns:120px 1fr 48px;gap:9px;align-items:center}.rcp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rcp i{height:7px;background:#ffffff1c}.rcp u{display:block;height:100%;background:#e0604c}.rcp em{font-style:normal;text-align:right}
