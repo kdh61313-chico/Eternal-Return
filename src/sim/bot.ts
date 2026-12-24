@@ -4,7 +4,7 @@ import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { modeGoal } from './modes.ts';
 import { dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
 
-export interface Brain { style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
+export interface Brain { lampAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
 export const newBrain = (r: Rng, skill: number): Brain => ({ style: r.int(3) as 0, skill, next: r.next(), empty: new Map(), ping: null, route: [], pos: { x: 0, z: 0 }, stuck: 0, roam: null, roamAt: 0, fleeUntil: 0, castAt: 0, goal: '' });
 const REACT = [0.55, 0.34, 0.2], ERR = [2.2, 1.1, 0.45], CASTGAP = [1.5, 0.8, 0.4];
@@ -59,14 +59,17 @@ export function think(s: Sim, a: Actor) {
   // 신호와 아군 따라가기
   if (b.ping && b.ping.until > s.t) { if (b.ping.p === 1) return go(leader ?? districtCenter(here), '후퇴'); if (b.ping.p !== 4 && b.ping.p !== 5 && dist(a, b.ping) > 4) return go(b.ping, '신호', b.ping.p === 0); }
   // 시계탑: 부활, 구매, 태엽 감기
-  const dead = s.size > 1 && s.t < s.T.revive - 5 ? s.actors.find(x => x.team === a.team && !x.alive) : undefined, tower = s.world.stations.filter(q => q.kind === 'tower' && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0], need = s.need(a), T1 = s.nearStation(a, 'tower') >= 0;
-  if (T1 && calm) {
-    if (dead && a.sec >= s.reviveCost(a.team)) return s.command(a, { c: 'revive', uid: dead.uid });
-    const wantWind = s.windOpen() && (b.style === 2 || (b.ping?.p === 5 && b.ping.until > s.t)) && a.sec >= 20; if (wantWind) { const fav = s.cands.slice().sort((x, y) => score(s, a, y, need) - score(s, a, x, need))[0]; s.command(a, { c: 'wind', d: fav }); }
+  const dead = s.size > 1 && s.t < s.T.revive - 5 ? s.actors.find(x => x.team === a.team && !x.alive) : undefined, tower = s.world.stations.filter(q => q.kind === 'tower' && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0], need = s.need(a), T1 = s.nearStation(a, 'tower') >= 0, shop = s.nearShop(a) >= 0, stall = s.world.stations.filter(q => (q.kind === 'tower' || q.kind === 'stall') && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0];
+  // 가까운 파수등은 지나가는 길에 켠다
+  if (calm && !leader && s.t > 60 && s.t > (b.lampAt ?? 0)) { b.lampAt = s.t + 6; const i = s.world.stations.findIndex((q, n) => q.kind === 'watch' && dist(q, a) < 9 && s.stationCd[n] <= s.t && !s.zones.some(z => z.st === n && z.team === a.team)); if (i >= 0 && s.rng.next() < 0.3) return s.command(a, { c: 'use', kind: 'station', id: i }); }
+  if (shop && calm) {
+    if (T1 && dead && a.sec >= s.reviveCost(a.team)) return s.command(a, { c: 'revive', uid: dead.uid });
+    const wantWind = T1 && s.windOpen() && (b.style === 2 || (b.ping?.p === 5 && b.ping.until > s.t)) && a.sec >= 20; if (wantWind) { const fav = s.cands.slice().sort((x, y) => score(s, a, y, need) - score(s, a, x, need))[0]; s.command(a, { c: 'wind', d: fav }); }
     const buy = [...need.keys()].filter(m => m < 20).sort((x, y) => y - x)[0]; if (!dead && buy !== undefined && a.sec > s.price(a, buy, here) + (b.style === 2 ? 20 : 0)) return s.command(a, { c: 'buy', m: buy });
   }
   if (tower && dead && a.sec >= s.reviveCost(a.team) && !(leader && dist(leader, tower) > 45)) return go(tower, '부활');
-  if (tower && !leader && dist(a, tower) < 45 && ((a.sec > 85 && [...need.keys()].some(m => m < 20)) || (b.style === 2 && s.windOpen() && a.sec > 45 && (s.windBy.get(`${s.phase}:${a.team}`) ?? 0) < 60))) return go(tower, '시계탑');
+  if (stall && !leader && dist(a, stall) < 30 && a.sec > 85 && [...need.keys()].some(m => m < 20)) return go(stall, '가판대');
+  if (tower && !leader && dist(a, tower) < 45 && ((b.style === 2 && s.windOpen() && a.sec > 45 && (s.windBy.get(`${s.phase}:${a.team}`) ?? 0) < 60))) return go(tower, '시계탑');
   if (leader && dist(a, leader) > 15) return go(leader, '합류');
   const anchor: Vec = leader ?? (mates.length && a.uid > mates[0].uid ? mates[0] : a), leash = leader ? 17 : mates.length && anchor !== a ? 30 : 1e9;
   if (anchor !== a && !leader && dist(a, anchor) > 42) return go(anchor, '합류');

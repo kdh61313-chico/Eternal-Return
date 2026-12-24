@@ -41,7 +41,14 @@ export const DISTRICTS: District[] = [
 ];
 export const CENTER = 12;
 export const TOWERS = [2, 5, 8, 11, 12];
-export const TRAMS = [0, 2, 4, 6, 8, 10];
+export const TRAMS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+/** 태엽 가판대가 서는 구역. 시계탑이 없는 곳을 채운다 */
+export const STALLS = [0, 1, 3, 4, 6, 7, 9, 10];
+/** 가판대와 시계탑에서 파는 물건: 소모품 번호나 전설 재료 */
+export const GOODS: { cons?: number; leg?: 0 | 1; n: number; cost: number; from: number }[] = [{ cons: 0, n: 2, cost: 15, from: 0 }, { cons: 8, n: 1, cost: 20, from: 0 }, { cons: 7, n: 1, cost: 20, from: 0 }, { cons: 9, n: 1, cost: 30, from: 0 }, { leg: 0, n: 1, cost: 260, from: 600 }, { leg: 1, n: 1, cost: 260, from: 600 }];
+export const WATCH_TIME = 75, WATCH_R = 17, TRAM_CD = 30;
+/** 며칠째 낮인지 밤인지. 구역이 멈출 때마다 해가 지거나 뜬다 */
+export const dayAt = (T: { freeze: number[] }, t: number) => { const i = T.freeze.filter(q => t >= q).length; return { n: (i >> 1) + 1, night: i % 2 === 1, i }; };
 
 export interface Stats { atk: number; hp: number; def: number; as: number; ms: number; haste: number; pen: number; ls: number; ten: number; ah: number; skill: number }
 export const zeroStats = (): Stats => ({ atk: 0, hp: 0, def: 0, as: 0, ms: 0, haste: 0, pen: 0, ls: 0, ten: 0, ah: 0, skill: 0 });

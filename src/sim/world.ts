@@ -1,4 +1,4 @@
-import { CENTER, R_MAP, TOWERS, TRAMS } from './data.ts'; import { landAt, offRoad, roads, SITES, zoneAt } from './layout.ts';
+import { CENTER, R_MAP, STALLS, TOWERS, TRAMS } from './data.ts'; import { landAt, offRoad, roads, SITES, zoneAt } from './layout.ts';
 
 export class Rng { s: number; constructor(seed: number) { this.s = seed >>> 0 || 1; }
   next() { let t = (this.s += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -12,7 +12,7 @@ export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
 export interface Block { x: number; z: number; w: number; h: number; rot: number; tall: number; kind: 'house' | 'wall' | 'glass' | 'prop'; d: number; id: number }
 export interface Spot extends Vec { d: number }
 export interface Bush extends Vec { r: number; d: number }
-export interface Station extends Vec { d: number; kind: 'tower' | 'tram' | 'bell' | 'scope' | 'decoy' }
+export interface Station extends Vec { d: number; kind: 'tower' | 'tram' | 'bell' | 'scope' | 'decoy' | 'stall' | 'watch'}
 
 /** 각도 0 = 12시 방향(화면 위쪽, -z), 시계 방향 */
 export const polar = (deg: number, r: number): Vec => ({ x: Math.sin(deg * Math.PI / 180) * r, z: -Math.cos(deg * Math.PI / 180) * r });
@@ -38,7 +38,7 @@ export class World {
     const st = (d: number, kind: Station['kind'], deg: number) => { for (const rad of [13, 15.5, 18, 21]) for (let i = 0; i < 24; i++) { const o = polar(deg + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 15, rad), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z }; if (offRoad(p.x, p.z) > 6.6 && landAt(p.x, p.z) > 5 && districtAt(p.x, p.z) === d && free(p.x, p.z, 4.2)) { this.stations.push({ ...p, d, kind }); reserve.push({ ...p, r: 4.2 }); return; } } };
     // 대시계: 중앙의 큰 구조물
     add({ x: 0, z: -4, w: 9, h: 9, rot: Math.PI / 4, tall: 11, kind: 'house', d: CENTER });
-    for (const d of TOWERS) st(d, 'tower', d === CENTER ? 100 : 0); for (const d of TRAMS) st(d, 'tram', 150); st(0, 'bell', 270); st(10, 'scope', 270); st(11, 'decoy', 90);
+    for (const d of TOWERS) st(d, 'tower', d === CENTER ? 100 : 0); for (const d of TRAMS) st(d, 'tram', 150); st(0, 'bell', 270); st(10, 'scope', 270); st(11, 'decoy', 90); for (const d of STALLS) st(d, 'stall', 30); for (let d = 0; d < 13; d++) st(d, 'watch', 210);
     for (let i = 0; i < 12; i++) { const p = polar(i * 30 + 15, 25.5); if (offRoad(p.x, p.z) > 5.6) add({ ...p, w: 3, h: 3, rot: -(i * 30 + 15) * Math.PI / 180, tall: 4, kind: 'prop', d: CENTER }); }
     // 광장을 두르는 낮은 울타리
     for (let i = 0; i < 36; i++) { const deg = i * 10 + 5, p = polar(deg, 34.5); if (offRoad(p.x, p.z) > 7.5 && landAt(p.x, p.z) > 3 && i % 3) add({ ...p, w: 5.4, h: 1.2, rot: -deg * Math.PI / 180, tall: 2.8, kind: 'wall', d: CENTER }); }
