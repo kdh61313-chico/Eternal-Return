@@ -4,7 +4,7 @@ import type { Rng } from './world.ts';
 const A = ['느린', '녹슨', '조용한', '이른', '푸른', '떠도는', '졸린', '날쌘', '젖은', '늦은', '접힌', '작은'], B = ['초침', '분침', '태엽', '가로등', '우체통', '까치', '성냥', '단추', '등불', '열쇠', '모자', '안개'];
 export const botName = (r: Rng) => `${r.pick(A)} ${r.pick(B)}`;
 export function botLoadout(r: Rng, start = -1, char = -1): Loadout { const c = CHARS[char >= 0 ? char : r.int(CHARS.length)], w = r.pick(c.weapons), lines = [w, ...r.pick(c.build)]; const br = r.int(2), route = planRoute(lines, start >= 0 ? start : r.next() < 0.5 ? -1 : r.int(13), br); return { char: c.id, weapon: w, core: r.int(CORES.length), sub: r.int(6), gadget: r.int(4), lines, start: start >= 0 ? start : route[0], br, tunes: Array.from({ length: SLOTS }, () => r.int(2)) }; }
-export const defaultLoadout = (char: number): Loadout => { const c = CHARS[char], lines = [c.weapons[0], ...c.build[0]]; return { char, weapon: c.weapons[0], core: [1, 0, 2, 1][char], sub: 0, gadget: [2, 1, 0, 1][char], lines, start: planRoute(lines)[0], br: 0, tunes: new Array(SLOTS).fill(0) }; };
+export const defaultLoadout = (char: number): Loadout => { const c = CHARS[char], lines = [c.weapons[0], ...c.build[0]]; return { char, weapon: c.weapons[0], core: [1, 0, 2, 1, 0][char], sub: 0, gadget: [2, 1, 0, 1, 0][char], lines, start: planRoute(lines)[0], br: 0, tunes: new Array(SLOTS).fill(0) }; };
 /** 봇 팀원은 사람이 고르지 않은 캐릭터를 맡는다 */
 export function mateChars(humans: number[], n: number): number[] { const out: number[] = []; for (let i = 0; i < n; i++) out.push(CHARS.map(c => c.id).find(c => !humans.includes(c) && !out.includes(c)) ?? i % CHARS.length); return out; }
 /** 사람을 먼저 배치하고 남은 자리를 봇으로 채운다 */

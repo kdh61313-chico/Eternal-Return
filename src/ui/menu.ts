@@ -16,7 +16,7 @@ function mount(el: HTMLElement) {
 const RI = (d: string) => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const RULE_ICON: Record<Rule, string> = { std: RI('<path d="M4 25h24M7 25v-9l5-3v12M12 25V8l7-4v21M19 25V12l6 3v10"/><path d="M15 11v2M15 17v2M22 18v2"/>'), bells: RI('<path d="M16 5c5 0 7 4 7 9v5l2 3H7l2-3v-5c0-5 2-9 7-9zM16 5V2.6M13.6 25a2.5 2.5 0 0 0 4.8 0"/><path d="M4 12c0-3 1-5 2.500-6.500M28 12c0-3-1-5-2.500-6.500"/>'), arena: RI('<path d="M6 5l14 17M26 5 12 22M17 25l5-5M10 20l5 5M8 24l-3 3M24 24l3 3"/>'), night: RI('<path d="M16 3v3M10 9h12l-2 14h-8zM8 9h16M11 27h10M16 13c2 2 2 4 0 6-2-2-2-4 0-6z"/>'), lab: RI('<circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="5.500"/><path d="M16 2v5M16 25v5M2 16h5M25 16h5"/>') };
 /** 캐릭터 성향 다섯 칸: 공격, 방어, 기동, 난이도 */
-const POW = [[3, 5, 2, 2], [4, 1, 3, 3], [5, 2, 5, 5], [4, 3, 4, 3]];
+const POW = [[3, 5, 2, 2], [4, 1, 3, 3], [5, 2, 5, 5], [4, 3, 4, 3], [5, 1, 2, 4]];
 export const statText = (s: Partial<Stats>) => Object.entries(s).filter(([, v]) => v).map(([k, v]) => `${STAT_NAME[k as keyof Stats]} +${isPct(k as keyof Stats) ? Math.round(v! * 100) + '%' : v}`).join(', ');
 /** 메뉴 뒤에 보이는 3D 무대 */
 export class Stage { r: T.WebGLRenderer; s = new T.Scene(); c = new T.PerspectiveCamera(30, 1, 0.1, 100); rigs: CharRig[] = []; on = true; private ch = -1; private w = -1; private t = 0; private last = 0; prep = false; shift = 0; private g = new T.Group();
@@ -67,25 +67,29 @@ export class Menu {
   home() {
     const { lo, route } = this.gear(), c = CHARS[S.char], st = this.stage!; st.on = true; st.show(S.char, lo.weapon, false, S.cos[0], innerWidth < 1000 ? 0.02 : 0.05); this.finding?.(); const r = rankOf(), m = mastery(c.id), last = P.recs[0], T1 = daily(), done = T1.filter(t => progress(t) >= t.n).length, n = claimable();
     mount(h('div.screen.home', {}, this.bar('home'),
-      h('div.lead', {}, S.cos[1] ? h('em.ttl', {}, TITLES[S.cos[1]]) : null, h('span', {}, `${c.title}, ${c.role}`), h('h1', {}, c.name), h('p', {}, c.line), h('div.lvl', {}, h('span', {}, `숙련도 ${m.l}단계`), h('div.tb2', {}, h('i', { style: `transform:scaleX(${m.p})` }))), h('div.roster', {}, ...CHARS.map(x => h('button' + (x.id === S.char ? '.on' : ''), { 'aria-label': x.name, title: x.name, onclick: click(() => { S.char = x.id; save(); this.home(); }) }, h('img', { src: face(x.id), alt: '' })))), h('button.more', { onclick: click(() => this.prep(null)) }, '스킬과 특성 보기')),
-      h('div.hr', {}, h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this))), learned() ? null : h('button.learn', { onclick: click(() => this.learn()) }, h('b', {}, '처음이라면, 첫 수업'), h('span', {}, '3분이면 충분합니다. 마치면 동전 100개')),
-        h('button.hc', { onclick: click(() => this.tasks()) }, h('h3', {}, '오늘의 과제', n ? h('i.dot', {}, String(n)) : null), h('p', {}, n ? `받을 보상이 ${n}개 있습니다` : `${T1.length}개 가운데 ${done}개 끝냈습니다`), h('div.pips', {}, ...T1.map(t => h('i', { style: `--p:${Math.round(progress(t) / t.n * 100)}%` })))),
-        h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `지난 판: ${RULES[last.rule].name}, ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
-        h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `고른 루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
-      h('span.ver', {}, '0.10')));
+      h('div.lead', {}, S.cos[1] ? h('em.ttl', {}, TITLES[S.cos[1]]) : null, h('span', {}, `${c.title}, ${c.role}`), h('h1', {}, c.name), h('p', {}, c.line), h('div.lvl', {}, h('span', {}, `숙련도 ${m.l}단계`), h('div.tb2', {}, h('i', { style: `transform:scaleX(${m.p})` }))),
+        h('div.minis', {}, ...(['Q', 'W', 'E', 'R'] as const).map(k => { const e = ic(CHAR_ICON[c.id][k], '.sic'); e.title = `${k} ${c.skills[k].name}: ${c.skills[k].desc}`; return e; })), h('button.more', { onclick: click(() => this.prep(null)) }, '스킬과 특성 보기')),
+      learned() ? null : h('button.learn.top1', { onclick: click(() => this.learn()) }, h('b', {}, '처음이라면, 첫 수업'), h('span', {}, '3분이면 충분합니다. 마치면 동전 100개')),
+      h('div.shelf', {},
+        h('div.roster', {}, ...CHARS.map(x => h('button' + (x.id === S.char ? '.on' : ''), { 'aria-label': x.name, title: x.name, onclick: click(() => { S.char = x.id; save(); this.home(); }) }, h('img', { src: face(x.id), alt: '' }), h('b', {}, x.name)))),
+        h('div.news', {}, h('button.hc', { onclick: click(() => this.tasks()) }, h('h3', {}, '오늘의 과제', n ? h('i.dot', {}, String(n)) : null), h('p', {}, n ? `받을 보상이 ${n}개 있습니다` : `${T1.length}개 가운데 ${done}개 끝냈습니다`), h('div.pips', {}, ...T1.map(t => h('i', { style: `--p:${Math.round(progress(t) / t.n * 100)}%` })))),
+          h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `${RULES[last.rule].name} ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
+          h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
+        h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
+      h('span.ver', {}, '0.11')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {
     const { lo, route } = this.gear(), re = () => this.play(), R = RULES[this.rule]; this.finding?.(); this.stage!.on = false;
     const dial = h('button.startd', { id: 'find', onclick: click(() => this.find()) }, h('span.ring'), h('span.hand'), h('b', {}, '게임 시작'), h('small', {}, `${R.name}${this.rule === 'lab' ? '' : ' ' + this.sizeName(this.rule, this.mode)}`));
     const map = h('canvas.hmap') as HTMLCanvasElement;
-    mount(h('div.screen.play.page', {}, this.bar('play'),
+    mount(h('div.screen.play.page.' + this.rule, {}, this.bar('play'),
       h('div.plist', { role: 'radiogroup', 'aria-label': '놀이 고르기' }, ...(Object.keys(RULES) as Rule[]).map(q => { const b = h('button.pm.' + q + (q === this.rule ? '.on' : ''), { role: 'radio', 'aria-checked': String(q === this.rule), onclick: click(() => { this.setRule(q); re(); }) }, h('div', {}, h('b', {}, RULES[q].name), h('span', {}, RULES[q].time))); b.insertAdjacentHTML('afterbegin', RULE_ICON[q]); return b; })),
-      h('div.pdet.' + this.rule, {}, h('div.parts', {}, ic(RULE_ICON[this.rule])), h('h1', {}, R.name), h('p', {}, R.desc),
-        h('div.rules', {}, this.sizes(this.rule, this.mode, m => { this.mode = m; localStorage.setItem('sh-mode', m); re(); }), this.rule === 'lab' ? h('button.relearn', { onclick: click(() => this.learn()) }, '첫 수업 듣기') : this.diffs(this.diff, i => { this.diff = i; localStorage.setItem('sh-diff', String(i)); re(); }), this.rule === 'std' ? this.lens(this.fast, f => { this.fast = f; localStorage.setItem('sh-fast', f ? '1' : '0'); re(); }) : null),
-        h('div.pbtm', {}, dial, h('div.fbox', {}))),
-      h('div.pside', {}, learned() ? null : h('button.learn', { onclick: click(() => this.learn()) }, h('b', {}, '처음이라면, 첫 수업'), h('span', {}, '3분이면 충분합니다. 마치면 동전 100개')), h('button.nextr', { onclick: click(() => this.prep(null)) }, h('img', { src: face(S.char), alt: '' }), h('div', {}, h('h3', {}, CHARS[S.char].name), h('em', {}, WEAPONS[lo.weapon]), h('p', {}, '시작 전에 다시 고를 수 있습니다'))), h('div.prt', {}, map, h('b', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → '))),
-        h('section', {}, h('h3', {}, '친구와 함께'), h('p', {}, `방 코드를 나누면 최대 ${MAX_HUMANS}명이 같은 판에 들어갑니다.`), h('div.two', {}, h('button', { onclick: click(() => this.makeRoom()) }, '방 만들기'), h('button', { onclick: click(() => this.joinRoom()) }, '코드 입력'))))));
+      h('div.pdet.' + this.rule, {}, h('h1', {}, R.name), h('p', {}, R.desc),
+        h('div.rules', {}, this.sizes(this.rule, this.mode, m => { this.mode = m; localStorage.setItem('sh-mode', m); re(); }), this.rule === 'lab' ? null : this.diffs(this.diff, i => { this.diff = i; localStorage.setItem('sh-diff', String(i)); re(); }), this.rule === 'std' ? this.lens(this.fast, f => { this.fast = f; localStorage.setItem('sh-fast', f ? '1' : '0'); re(); }) : null),
+        h('button.relearn' + (learned() ? '' : '.first'), { onclick: click(() => this.learn()) }, learned() ? '첫 수업 다시 듣기' : '처음이라면 첫 수업부터 (3분, 동전 100개)')),
+      h('div.pside', {}, h('button.nextr', { onclick: click(() => this.prep(null)) }, h('img', { src: face(S.char), alt: '' }), h('div', {}, h('h3', {}, CHARS[S.char].name), h('em', {}, WEAPONS[lo.weapon]), h('p', {}, '시작 전에 다시 고를 수 있습니다'))), h('button.prt', { onclick: click(() => this.routes()) }, map, h('div', {}, h('b', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → '))))),
+      h('div.pgo', {}, dial, h('div.fbox', {}), h('section', {}, h('h3', {}, '친구와 함께'), h('p', {}, `방 코드를 나누면 최대 ${MAX_HUMANS}명이 같이 합니다`), h('div.two', {}, h('button', { onclick: click(() => this.makeRoom()) }, '방 만들기'), h('button', { onclick: click(() => this.joinRoom()) }, '코드 입력'))))));
     drawMap(map, { route, sel: lo.start });
   }
   private finding: (() => void) | null = null;

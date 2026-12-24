@@ -21,7 +21,7 @@ export function setupMode(s: Sim) {
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 720;
   } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
-  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900, 600][s.actors[0].lo.char] : 0); g.until = 12; }
+  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900, 600, 300][s.actors[0].lo.char] : 0); g.until = 12; }
   const lv = { std: 1, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, bells: 1, arena: 2, night: 1, lab: 2 }[r];
   for (const a of s.actors) { levelTo(s, a, lv); gearUp(s, a, g.tier); a.cons[0] = 2; a.cons[9] = 1; if (a.bot) a.fork = s.rng.int(6); home(s, a); fresh(s, a); }
   if (r === 'arena') round(s); if (r === 'lab') for (const k of [-1, 0, 1]) s.spawnBeast(8, s.world.nearestOpen({ x: c.x + k * 5, z: c.z - 9 }));
