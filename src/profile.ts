@@ -41,4 +41,9 @@ export function record(v: View, rule: Rule, mode: Mode, diff: number, ch: number
   P.coin += coin; P.xp[ch] = (P.xp[ch] ?? 0) + Math.round(20 + min * 4 + (won ? 40 : 0) + m.k * 6); if (std) P.rank = Math.max(0, P.rank + Math.round((q - 0.45) * 70 * [0.6, 1, 1.4][diff]) + m.k * 2); P.recs.unshift(r); P.recs.length = Math.min(40, P.recs.length); keep(); return r;
 }
 export const recName = (r: Rec) => r.rule === 'std' ? `${r.place}위 / ${r.of}` : r.rule === 'night' ? (r.place === 1 ? '지켜 냈습니다' : '등불이 꺼졌습니다') : r.place === 1 ? '승리' : '패배';
-
+/** 기록 옮기기. 앱을 지우거나 기기를 바꿀 때 쓰는 글자. 설정과 기록을 함께 담고, 끝에 확인 값을 붙인다 */
+const sum = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619) >>> 0; return h.toString(36); };
+const KEYS2 = ['stillhour', 'stillhour-p'];
+export function exportSave() { const o: Record<string, unknown> = {}; for (const k of KEYS2) { try { const v = JSON.parse(localStorage.getItem(k) ?? 'null'); if (v && k === 'stillhour') delete v.pid; o[k] = v; } catch { /* 깨진 값은 넣지 않는다 */ } } const b = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))); return `SH1.${b}.${sum(b)}`; }
+export function readSave(text: string): Record<string, any> | null { const [v, b, c] = text.replace(/\s/g, '').split('.'); if (v !== 'SH1' || !b || sum(b) !== c) return null; try { const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b), q => q.charCodeAt(0)))); return o && typeof o === 'object' && o['stillhour-p'] && typeof o['stillhour-p'] === 'object' ? o : null; } catch { return null; } }
+export function importSave(text: string) { const o = readSave(text); if (!o) return false; const pid = (() => { try { return JSON.parse(localStorage.getItem('stillhour') ?? '{}').pid; } catch { return ''; } })(); try { for (const k of KEYS2) if (o[k]) localStorage.setItem(k, JSON.stringify(k === 'stillhour' ? { ...o[k], pid: pid ?? '' } : o[k])); return true; } catch { return false; } }

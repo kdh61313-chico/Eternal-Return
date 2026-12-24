@@ -107,7 +107,7 @@ export class Sim {
       if (u.kind === 'actor' && this.t - src.combatAt > 6 && this.t - src.hurtAt > 6 && src.lo.core === 0) this.add(src, 'first', 1, 4);
       if (this.has(src, 'first') && src.lo.core === 0) v *= 1.08; if (skill) v *= 1 + src.stats.skill; if (this.has(src, 'boon')) v *= 1.12;
       if (skill && this.ck?.a === src && this.ck.k === 'D' && this.ml(src, 'weapon') >= 9) v *= 1.3;
-      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); if (this.size < 3) { const q = this.size === 1 ? this.rule === 'arena' ? D.ONE : D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; } }
+      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); { const q = this.size === 3 ? D.TRIO : this.size === 1 ? this.rule === 'arena' ? D.ONE : D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; if (this.rule === 'arena' && this.size === 1) v *= 1 + D.PAIR[src.lo.char][(u as Actor).lo.char]; } }
     }
     if (u.kind === 'beast') { const b = u as Beast; if (b.type === 5) { b.alive = false; this.ev('poof', b); return 0; }
       if (src) { b.target = src.uid; b.hitBy.set(src.team, this.t); if (b.type === 8) b.weakAt = this.t; if (b.type === 3 && this.t > b.weakAt) { const a = Math.atan2(src.x - b.x, src.z - b.z), df = Math.abs(Math.atan2(Math.sin(a - b.dir), Math.cos(a - b.dir))); if (df > 2.1 && ++b.weak >= 5) { b.weak = 0; b.weakAt = this.t + 10; b.ccAt = -9; this.add(b, 'stun', 1, 8); this.ev('say', b, { s: '태엽이 멈췄다!' }); } } } }

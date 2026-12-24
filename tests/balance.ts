@@ -1,0 +1,6 @@
+// 생존 균형 측정: 캐릭터별 승률과 순위 점수(1위 1점, 꼴찌 0점, 고르면 0.5). 인자: 모드 판수 씨앗시작
+import { Sim } from '../src/sim/sim.ts'; import { fill } from '../src/sim/setup.ts'; import { Rng } from '../src/sim/world.ts'; import { CHARS, type Mode } from '../src/sim/data.ts';
+const mode = (process.argv[2] ?? 'solo') as Mode, N = +(process.argv[3] ?? 10), from = +(process.argv[4] ?? 0), W = CHARS.map(() => 0), C = CHARS.map(() => 0), P = CHARS.map(() => 0); let len = 0, max = 0, bad = 0;
+for (let g = 0; g < N; g++) { const seed = 50000 + (from + g) * 91, s = new Sim({ mode, seed, difficulty: 1, players: fill(mode, [], new Rng(seed)) }); const out: number[] = []; while (!s.over && s.t < 2300) { s.step(); s.events.length = 0; if (s.tick % 20 === 0) s.teams.forEach((t, i) => { if (!t.alive && !out.includes(i)) out.push(i); }); }
+  if (!s.over) bad++; len += s.t; max = Math.max(max, s.t); s.teams.forEach((t, i) => { if (!out.includes(i) && i !== s.winner) out.push(i); }); const n = s.teams.length; for (const a of s.actors) { const c = a.lo.char, k = a.team === s.winner ? n - 1 : out.indexOf(a.team); C[c]++; P[c] += k / (n - 1); if (a.team === s.winner) W[c]++; } }
+console.log(JSON.stringify({ mode, N, bad, mean: len / N / 60, max: max / 60, C, W, P }));
