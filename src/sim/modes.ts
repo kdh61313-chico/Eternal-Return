@@ -1,0 +1,77 @@
+// 생존 말고 다른 놀이의 규칙: 종 쟁탈전, 결투장, 밤샘 경비, 연습장
+import * as D from './data.ts';
+import { CENTER, DISTRICTS, DT, ITEMS } from './data.ts';
+import type { Actor, Beast, Sim, Unit } from './sim.ts';
+import { dist, districtAt, districtCenter, type Vec } from './world.ts';
+
+export const SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
+const spot = (s: Sim, d: number) => s.world.nearestOpen(s.world.objectives.find(o => o.d === d)!);
+/** 장비를 정해진 등급까지 한 번에 맞춘다 */
+export function gearUp(s: Sim, a: Actor, tier: number) { a.lo.lines.forEach((l, i) => { const id = D.chain(l, a.lo.br)[tier]; if (id !== undefined && ITEMS[id]) a.equip[i] = { id, tune: a.lo.tunes[i] }; }); s.recalc(a); }
+export function levelTo(s: Sim, a: Actor, lv: number) { while (a.level < lv) { a.level++; a.pts++; } s.recalc(a); for (let i = 0; i < 40 && a.pts > 0; i++) { const k = (['R', 'Q', 'E', 'W'] as const).filter(q => s.canUp(a, q)).sort((x, y) => (x === 'R' ? -9 : a.sk[x]) - (y === 'R' ? -9 : a.sk[y]))[0]; if (!k) break; a.sk[k]++; a.pts--; } }
+const put = (s: Sim, a: Actor, p: Vec, spread = 3) => { const o = s.world.nearestOpen({ x: p.x + s.rng.range(-spread, spread), z: p.z + s.rng.range(-spread, spread) }); a.x = o.x; a.z = o.z; a.hist = []; a.path = []; a.order = { t: 'none' }; };
+const fresh = (s: Sim, a: Actor) => { a.hp = a.maxHp; a.st = []; a.threads.clear(); a.shield = 0; a.gauge = 0; a.dash = null; a.channel = null; for (const k of 'QWERDF') a.cd[k as 'Q'] = 0; };
+
+export function setupMode(s: Sim) {
+  const g = s.gm, r = s.rule, c = spot(s, CENTER); g.spot = c;
+  const near = [...Array(13).keys()].filter(d => d !== CENTER).sort((x, y) => dist(districtCenter(x), c) - dist(districtCenter(y), c)), ways = near.map(d => ({ d, L: length(s, c, spot(s, d)) })).sort((x, y) => x.L - y.L);
+  if (r === 'bells') { // 가운데와 양옆, 서로 멀리 떨어진 두 구역
+    // 어느 팀도 가깝지 않게, 가운데까지의 길이가 비슷한 두 곳을 고른다
+    const pool = ways.slice(0, 6); let A = pool[0].d, B = pool[1].d, best = 1e9; for (const x of pool) for (const y of pool) { if (x === y) continue; const v = Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)); if (v < best) { best = v; [A, B] = s.cfg.seed % 2 ? [x.d, y.d] : [y.d, x.d]; } }
+    for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 720;
+  } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
+  s.boxes.forEach(b => { b.items = []; b.opened = true; });
+  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900][s.actors[0].lo.char] : 0); g.until = 12; }
+  const lv = { std: 1, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, bells: 1, arena: 2, night: 1, lab: 2 }[r];
+  for (const a of s.actors) { levelTo(s, a, lv); gearUp(s, a, g.tier); a.cons[0] = 2; a.cons[9] = 1; if (a.bot) a.fork = s.rng.int(6); home(s, a); fresh(s, a); }
+  if (r === 'arena') round(s); if (r === 'lab') for (const k of [-1, 0, 1]) s.spawnBeast(8, s.world.nearestOpen({ x: c.x + k * 5, z: c.z - 9 }));
+}
+const length = (s: Sim, a: Vec, b: Vec) => { let L = 0, q = a; for (const p of s.world.path(a, b)) { L += dist(q, p); q = p; } return L || 999; };
+function home(s: Sim, a: Actor) { const g = s.gm; if (s.rule === 'bells') return put(s, a, g.bells[a.team ? 2 : 0], 5); if (s.rule === 'arena') return put(s, a, { x: g.spot.x + (a.team ? 13 : -13), z: g.spot.z + (a.team ? 3 : -3) }, 2); put(s, a, { x: g.spot.x, z: g.spot.z + 5 }, 3); }
+function round(s: Sim) { const g = s.gm; g.until = s.t + ROUND_TIME; s.projs = []; s.zones = []; for (const a of s.actors) { if (!a.alive) { a.alive = true; a.reviveAt = 0; } home(s, a); fresh(s, a); s.add(a, 'stun', 1, 3); a.st = [{ k: 'stun', v: 1, until: s.t + 3 }]; } s.ring = { ...g.spot, r: 24 }; s.ev('round', g.spot, { all: 1, n: g.round, w: g.wins.slice() }); }
+export function onKill(s: Sim, a: Actor) { if (s.rule === 'bells') { a.reviveAt = s.t + 6 + Math.min(8, s.t / 60); s.gm.score[1 - a.team] += 1; } else if (s.rule === 'night') a.reviveAt = s.t + 12; else if (s.rule === 'lab') a.reviveAt = s.t + 2; }
+function finish(s: Sim, win: number) { if (s.over) return; s.winner = win; s.over = true; for (const tm of s.teams) { tm.place = tm.id === win ? 1 : 2; tm.alive = tm.id === win; } for (const a of s.actors) a.place = a.team === win ? 1 : 2; s.ev('win', { x: 0, z: 0 }, { all: 1, team: win }); }
+const upgrade = (s: Sim, tier: number) => { if (s.gm.tier >= tier) return; s.gm.tier = tier; for (const a of s.actors) gearUp(s, a, tier); s.ev('gearup', s.gm.spot, { all: 1, tier }); };
+
+export function modeStep(s: Sim) {
+  const g = s.gm, t = s.t, r = s.rule;
+  for (const a of s.actors) if (!a.alive && a.reviveAt && t >= a.reviveAt) { s.revive(a, { x: a.x, z: a.z }); home(s, a); fresh(s, a); s.giveShield(a, 200, 4); }
+  if (r === 'bells') {
+    if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 7); if (t > 150) upgrade(s, 2); if (t > 360) upgrade(s, 3);
+    for (const b of g.bells) { const n = [0, 0]; for (const a of s.actors) if (a.alive && dist(a, b) < 6) n[a.team]++; if (n[0] === n[1]) { if (!n[0]) { if (b.prog > 0 && b.team !== b.by) b.prog = Math.max(0, b.prog - DT * 0.7); } continue; }
+      const q = n[0] > n[1] ? 0 : 1; if (b.team === q) { b.prog = 0; continue; } if (b.by !== q) { b.by = q; b.prog = 0; } b.prog += DT * (0.7 + 0.3 * Math.abs(n[0] - n[1])); if (b.prog >= 5) { b.team = q; b.prog = 0; s.ev('capture', b, { all: 1, team: q, d: b.d }); s.stat.objs++; for (const a of s.actors) if (a.team === q && dist(a, b) < 7) s.xp(a, 90); } }
+    if (s.tick % 20 === 0) { for (const b of g.bells) if (b.team >= 0) g.score[b.team] += 0.13; const w = g.score[0] >= SCORE || g.score[1] >= SCORE || t >= g.until; if (w) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
+  } else if (r === 'arena') {
+    const left = g.until - t; if (s.ring) s.ring.r = 24 - 20 * Math.max(0, Math.min(1, (ROUND_TIME - left - 40) / 45)); if (s.tick % 6 === 0) for (const a of s.actors) s.add(a, 'reveal', 1, 0.5);
+    const up = [0, 1].map(k => s.actors.filter(a => a.alive && a.team === k)); if (g.wave) { if (t >= g.wave) { g.wave = 0; if (Math.max(...g.wins) >= ROUNDS) return finish(s, g.wins[0] > g.wins[1] ? 0 : 1); g.round++; round(s); } return; }
+    if (up[0].length && up[1].length && left > 0) return; const hp = up.map(l => l.reduce((q, a) => q + a.hp / a.maxHp, 0)), w = hp[0] === hp[1] ? s.rng.int(2) : hp[0] > hp[1] ? 0 : 1; g.wins[w]++; g.wave = t + 3.5; s.ev('roundend', g.spot, { all: 1, team: w, w: g.wins.slice() });
+  } else if (r === 'night') {
+    const live = s.beasts.filter(b => b.alive); if (!live.length && g.until < 0) { if (g.wave >= NIGHT) return finish(s, 0); g.until = t + 14; g.core = Math.min(g.coreMax, g.core + g.coreMax * 0.12); for (const a of s.actors) { if (a.alive) a.hp = a.maxHp; s.xp(a, 260 + g.wave * 60); a.cons[0] = Math.min(5, a.cons[0] + 1); } if (g.wave >= 3) upgrade(s, 2); if (g.wave >= 6) upgrade(s, 3); s.ev('rest', g.spot, { all: 1, n: g.wave }); }
+    if (g.until > 0 && t >= g.until) { const w = D.WAVES[g.wave++]; g.until = -1; g.round = t; s.ev('wave', g.spot, { all: 1, n: g.wave }); const n = s.actors.length; for (const [k, c] of w) for (let i = 0; i < (k > 5 ? 1 : Math.round(c * (0.55 + 0.45 * n))); i++) { const an = s.rng.range(0, 6.28), p = s.world.nearestOpen({ x: g.spot.x + Math.sin(an) * (22 + i % 3 * 5), z: g.spot.z + Math.cos(an) * (22 + i % 3 * 5) }), b = s.spawnBeast(k, p); const h = (k > 5 ? (k === 7 ? 1.3 : 0.75) : 1.5 + g.wave * 0.42) * (n === 1 ? 0.62 : n === 2 ? 0.85 : 0.98); b.hp = b.maxHp = Math.round(b.maxHp * h); b.atk *= (k > 5 ? 0.62 : 0.72 + g.wave * 0.1) * (n === 1 ? 0.6 : n === 2 ? 0.8 : 0.88); b.xp *= 0.6; } }
+    // 길을 잃은 짐승은 등불 가까이로 불러 판이 멈추지 않게 한다
+    if (g.until < 0 && t - g.round > 45 && s.tick % 100 === 0) for (const b of live) if (dist(b, g.spot) > 11) { const an = s.rng.range(0, 6.28), p = s.world.nearestOpen({ x: g.spot.x + Math.sin(an) * 8, z: g.spot.z + Math.cos(an) * 8 }); s.ev('blink', b); b.x = p.x; b.z = p.z; }
+    if (g.core <= 0) { g.core = 0; finish(s, -1); }
+  } else if (r === 'lab') for (const a of s.actors) a.gauge = 0;
+}
+/** 밤의 짐승은 등불로 몰려든다. 가까이에서 때린 사람이 있으면 잠시 그쪽을 본다 */
+export function nightBeast(s: Sim, b: Beast, B: { range: number; ms: number }) {
+  const g = s.gm, hero = s.unit(b.target), last = b.hitBy.get(0) ?? -99, tg: Vec & { radius?: number } = hero?.alive && s.t - last < 4 && dist(hero, b) < 9 ? hero : s.actors.find(a => a.alive && dist(a, b) < 3.4) ?? { ...g.spot, radius: 1.6 }, q = dist(b, tg), slow = 1 - s.val(b, 'slow'), lamp = !('hp' in tg), an = Math.atan2(tg.x - b.x, tg.z - b.z);
+  if (b.type > 5) { if (dist(b, g.spot) < 9 && s.tick % 20 === 0) core(s, 22); return s.bossAct(b, tg, q, B.range, B.ms, slow, s.has(b, 'root')); }
+  b.dir = an; if (q > B.range + (tg.radius ?? 0)) { if (s.has(b, 'root')) return; if (!s.world.move(b, Math.sin(an) * B.ms * slow * DT, Math.cos(an) * B.ms * slow * DT) || s.world.clear(b.x, b.z, tg.x, tg.z, 'walk') === false) { const p = s.world.path(b, tg)[0]; if (p) { const L = dist(p, b) || 1; s.world.move(b, (p.x - b.x) / L * B.ms * slow * DT, (p.z - b.z) / L * B.ms * slow * DT); } } return; }
+  if (s.t < b.atkAt) return; b.atkAt = s.t + 1.5; s.ev('swing', b, { uid: b.uid, tu: 0 }); if (lamp) core(s, b.atk * 0.9); else s.later(0.2, () => { const u = tg as Unit; if (b.alive && u.alive && dist(b, u) < B.range + 1.6) s.hit(null, u, b.atk, false); });
+}
+function core(s: Sim, v: number) { s.gm.core -= v; if (s.tick % 4 === 0) s.ev('lamp', s.gm.spot, {}); }
+/** 연습장 단추: 0 대기시간 초기화, 1 레벨, 2 장비 등급, 3 상대 부르기, 4 체력 회복 */
+export function labCmd(s: Sim, a: Actor, i: number) {
+  if (i === 0) for (const k of 'QWERDF') a.cd[k as 'Q'] = 0; if (i === 1) { levelTo(s, a, a.level >= D.MAX_LEVEL ? a.level : Math.min(D.MAX_LEVEL, a.level + 4)); } if (i === 2) { s.gm.tier = (s.gm.tier + 1) % 4; gearUp(s, a, s.gm.tier); } if (i === 4) fresh(s, a);
+  if (i === 3) for (const b of s.beasts) if (b.type < 8) b.alive = false; if (i === 3) { const b = s.spawnBeast(2, s.world.nearestOpen({ x: s.gm.spot.x, z: s.gm.spot.z - 6 })); b.target = a.uid; }
+}
+/** 생존이 아닌 놀이에서 봇이 할 일. 싸울 상대와 갈 곳을 정한다 */
+export function modeGoal(s: Sim, a: Actor): { foe?: Unit; go: Vec; r: number } {
+  const g = s.gm, vis = s.vis[a.team], foes = s.actors.filter(x => x.alive && x.team !== a.team && vis.has(x.uid)).sort((x, y) => dist(x, a) + x.hp / x.maxHp * 4 - dist(y, a) - y.hp / y.maxHp * 4);
+  if (s.rule === 'arena') return { foe: foes[0], go: s.ring ?? g.spot, r: 4 };
+  if (s.rule === 'night') { const l = s.beasts.filter(b => b.alive).sort((x, y) => dist(x, a) + dist(x, g.spot) * 0.6 - dist(y, a) - dist(y, g.spot) * 0.6); return { foe: l[0] && dist(l[0], g.spot) < 26 ? l[0] : undefined, go: g.spot, r: 7 }; }
+  const mates = s.actors.filter(x => x !== a && x.team === a.team && x.alive), want = g.bells.map(b => ({ b, v: dist(b, a) * 0.6 + (b.team === a.team ? (b.prog > 0 ? 6 : 55) : 0) + mates.filter(m => dist(m, b) < 9).length * 16 })).sort((x, y) => x.v - y.v)[0].b;
+  const f = foes.find(x => dist(x, a) < 13 && (dist(x, want) < 16 || dist(x, a) < 8)); return { foe: f, go: want, r: 3.5 };
+}
+export const placeName = (p: Vec) => DISTRICTS[districtAt(p.x, p.z)].name;

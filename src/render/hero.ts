@@ -1,4 +1,5 @@
 // 새 체형 캐릭터의 뼈대와 동작. 무기 궤적을 먼저 정하고 두 손과 두 발이 역운동학으로 따라간다.
+import { DYES } from '../profile.ts';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const V3 = T.Vector3, Q4 = T.Quaternion, PI = Math.PI, SIZE = 1.56;
@@ -45,14 +46,15 @@ function faceTex(L: Look) {
 /** 두 단 그늘, 금속 반짝임, 가장자리 빛. 색의 알파에 반짝임 정도가 들어 있다 */
 /** 어두운 거리에서도 사람이 또렷하게 보이도록 더하는 밝기. 로비에서는 0 */
 export const lift = { value: 0 };
-export function heroMat(face?: { value: T.Vector2 }, ch = 0): T.MeshToonMaterial {
+const HUE = `vec3 dye(vec3 c, vec3 d, vec2 k){ float mx = max(c.r, max(c.g, c.b)); float warm = step(c.b, c.g) * step(c.g, c.r) * smoothstep(0.12, 0.3, c.g / max(c.r, 1e-3)) * smoothstep(0.02, 0.09, mx); float stay = max(clamp(warm, 0.0, 1.0), 1.0 - smoothstep(0.002, 0.008, mx)); float l = dot(c, vec3(0.3, 0.59, 0.11)); return mix(d * min(1.15, l * k.x + k.y), c, stay); }\n`;
+export function heroMat(face?: { value: T.Vector2 }, ch = 0, dy = 0): T.MeshToonMaterial {
   const m = new T.MeshToonMaterial({ vertexColors: true, gradientMap: grad }); m.onBeforeCompile = s => {
-    s.uniforms.uLift = lift; s.uniforms.uMap = { value: src[ch].face }; s.uniforms.uCell = face ?? { value: new T.Vector2() }; s.vertexShader = 'varying vec2 vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = uv;');
-    s.fragmentShader = 'varying vec2 vFace; uniform sampler2D uMap; uniform vec2 uCell; uniform float uLift;\n' + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= vColor.rgb; float gl = vColor.a * 8.0; ${face ? 'if (vFace.x > 0.002) { vec4 fc = texture2D(uMap, vFace + uCell * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, fc.rgb, fc.a); }' : ''}`)
+    s.uniforms.uLift = lift; const D = DYES[dy] ?? DYES[0]; s.uniforms.uDye = { value: new T.Color(D.c) }; s.uniforms.uDk = { value: new T.Vector2(D.v, D.b) }; s.uniforms.uMap = { value: src[ch].face }; s.uniforms.uCell = face ?? { value: new T.Vector2() }; s.vertexShader = 'varying vec2 vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace = uv;');
+    s.fragmentShader = 'varying vec2 vFace; uniform sampler2D uMap; uniform vec2 uCell; uniform float uLift; uniform vec3 uDye; uniform vec2 uDk;\n' + (dy ? HUE : '') + s.fragmentShader.replace('#include <color_fragment>', `diffuseColor.rgb *= ${dy ? 'dye(vColor.rgb, uDye, uDk)' : 'vColor.rgb'}; float gl = vColor.a * 8.0; ${face ? 'if (vFace.x > 0.002) { vec4 fc = texture2D(uMap, vFace + uCell * 0.5); diffuseColor.rgb = mix(diffuseColor.rgb, fc.rgb, fc.a); }' : ''}`)
       .replace('#include <opaque_fragment>', `vec3 vd = normalize(vViewPosition); float ndv = clamp(dot(vd, normal), 0.0, 1.0); vec3 hv = normalize(vd + normalize(vec3(-0.45, 0.8, 0.5))); float sp = pow(clamp(dot(normal, hv), 0.0, 1.0), mix(18.0, 46.0, gl));
         outgoingLight += diffuseColor.rgb * smoothstep(0.3, 0.62, sp) * gl * 0.5 + vec3(1.0, 0.95, 0.88) * smoothstep(0.74, 0.92, sp) * gl * 0.26; outgoingLight *= mix(1.0, 0.72 + 0.5 * smoothstep(-0.35, 0.75, normal.y), step(0.8, gl));
         outgoingLight += vec3(0.5, 0.7, 0.95) * smoothstep(0.62, 0.86, 1.0 - ndv) * smoothstep(-0.2, 0.7, normal.y + normal.x * 0.4) * 0.5; outgoingLight += diffuseColor.rgb * uLift * (0.55 + 0.45 * ndv) + vec3(0.02, 0.026, 0.036) * uLift;\n#include <opaque_fragment>`);
-  }; m.customProgramCacheKey = () => face ? 'heroF' : 'hero'; return m;
+  }; m.customProgramCacheKey = () => (face ? 'heroF' : 'hero') + (dy ? 'D' : ''); return m;
 }
 const ink = new T.MeshBasicMaterial({ color: 0x0b1016, side: T.BackSide }); ink.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 _sn;\n' + s.vertexShader.replace('#include <begin_vertex>', 'float kd = distance(cameraPosition, modelMatrix[3].xyz); vec3 transformed = position + _sn.xyz * clamp(kd * 0.0003, 0.0012, 0.0075);'); };
 const wMat = { m: null as T.MeshToonMaterial | null };
@@ -192,10 +194,10 @@ export class HeroAnim {
 }
 /** 뼈의 아래쪽(-y)을 dir로, x축을 ax 쪽으로 맞춘 회전 */
 const fY = new V3(), fX = new V3(), fZ = new V3(), fM = new T.Matrix4(); function frame(q: T.Quaternion, dir: T.Vector3, ax: T.Vector3) { fY.copy(dir).negate(); fX.copy(ax).addScaledVector(fY, -ax.dot(fY)).normalize(); fZ.crossVectors(fX, fY); q.setFromRotationMatrix(fM.makeBasis(fX, fY, fZ)); }
-export function heroRig(ch: number, w: number, tier: number, fine: boolean, held?: T.Object3D) {
+export function heroRig(ch: number, w: number, tier: number, fine: boolean, held?: T.Object3D, dy = 0) {
   const S = src[ch], sm = fine ? S.hi : S.lo, root = new T.Group(), body = new T.Group(); body.scale.setScalar(SIZE); root.add(body); const b0 = S.bones.clone(true); body.add(b0); const by: T.Object3D[] = []; const map = new Map<string, T.Bone>(); b0.traverse(o => map.set(o.name, o as T.Bone)); const names = sm.skeleton.bones.map(b => b.name), bones = names.map(n => map.get(n)!); bones.forEach(b => by.push(b));
   let wp: T.Object3D | null = null; if (tier >= 0) { if (w === 0) { wp = new T.Group(); const a = new T.Mesh(hammers[tier], wMat.m!), o = new T.Mesh(hammers[tier], ink); a.castShadow = true; wp.add(a, o); } else wp = held ?? null; if (wp) body.add(wp); }
-  const anim = new HeroAnim(order(by), w, tier, wp), sk = new T.Skeleton(bones, sm.skeleton.boneInverses.map(m => m.clone())), mat = heroMat(anim.face, ch); for (const mt of [mat, ink]) { const s = new T.SkinnedMesh(sm.geometry, mt); s.bind(sk, new T.Matrix4()); s.castShadow = mt === mat; s.frustumCulled = false; body.add(s); }
+  const anim = new HeroAnim(order(by), w, tier, wp), sk = new T.Skeleton(bones, sm.skeleton.boneInverses.map(m => m.clone())), mat = heroMat(anim.face, ch, dy); for (const mt of [mat, ink]) { const s = new T.SkinnedMesh(sm.geometry, mt); s.bind(sk, new T.Matrix4()); s.castShadow = mt === mat; s.frustumCulled = false; body.add(s); }
   return { root, body, mat, weapon: wp ?? new T.Group(), anim, bones: Object.fromEntries(by.map(b => [b.name, b])) as Record<string, T.Object3D>, size: SIZE };
 }
 const order = (b: T.Object3D[]) => { const o: T.Object3D[] = [], s = new Set(b); const go = (x: T.Object3D) => { o.push(x); x.children.forEach(c => s.has(c) && go(c)); }; go(b[0]); return o; };

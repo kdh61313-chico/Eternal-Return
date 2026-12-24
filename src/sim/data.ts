@@ -183,16 +183,31 @@ export const SUBS = [
   { name: '빠른 손', desc: '상자를 40% 빨리 엽니다' }, { name: '밝은 눈', desc: '시야 +1.5' }, { name: '정기권', desc: '전차 준비 시간 1.5초' },
   { name: '좋은 식성', desc: '소모품 회복량 +30%' }, { name: '기름칠', desc: '도구 대기시간 25% 감소' }, { name: '단골', desc: '시계탑 재료 10% 할인' },
 ];
-export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[]; br: number }
+/** route: 직접 짠 동선(비어 있으면 추천 동선). cos: 염색, 칭호, 명패 */
+export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[]; br: number; route?: number[]; cos?: [number, number, number] }
+/** 놀이 규칙: 생존, 종 쟁탈전, 결투장, 밤샘 경비, 연습장 */
+export type Rule = 'std' | 'bells' | 'arena' | 'night' | 'lab';
+export const RULES: Record<Rule, { name: string; desc: string; time: string; sizes: Mode[] }> = {
+  std: { name: '생존', desc: '재료를 모아 장비를 만들고 마지막까지 남습니다.', time: '20~34분', sizes: ['solo', 'duo', 'squad'] },
+  bells: { name: '종 쟁탈전', desc: '두 팀이 종 세 개를 차지합니다. 100점을 먼저 모으면 이깁니다.', time: '약 8분', sizes: ['squad'] },
+  arena: { name: '결투장', desc: '완성된 장비로 바로 겨룹니다. 세 판을 먼저 이기면 끝납니다.', time: '2~5분', sizes: ['solo', 'duo', 'squad'] },
+  night: { name: '밤샘 경비', desc: '함께 등불을 지킵니다. 짐승 떼를 여덟 번 막으면 아침이 옵니다.', time: '약 5분', sizes: ['solo', 'duo', 'squad'] },
+  lab: { name: '연습장', desc: '인형을 상대로 스킬과 장비를 마음껏 시험합니다.', time: '제한 없음', sizes: ['solo'] },
+};
+export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' ? 2 : 1;
+/** 등불 야간 경비의 파도: 짐승 종류와 수 (한 사람 기준) */
+export const WAVES: [number, number][][] = [[[0, 4]], [[0, 4], [1, 2]], [[1, 5]], [[6, 1], [0, 3]], [[2, 2], [0, 5]], [[1, 5], [2, 2]], [[2, 4], [1, 3]], [[7, 1], [1, 3]]];
 export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기'];
 
 // 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다
 export interface Clock { k: number; freeze: number[]; shrink: number; end: number; revive: number; solo: number; cand: number; lock: number; objs: [ObjKind, number][] }
-export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply';
-export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['supply', 375], ['rift', 480], ['rift', 480], ['giant', 610], ['supply', 720], ['giant', 855], ['rift', 855], ['supply', 975], ['giant', 1095], ['supply', 1215], ['warden', 1335], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
+export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply' | 'willow' | 'star' | 'keeper' | 'tide';
+export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['willow', 240], ['willow', 240], ['supply', 375], ['star', 450], ['rift', 500], ['rift', 500], ['giant', 610], ['willow', 660], ['supply', 720], ['star', 790], ['keeper', 870], ['tide', 870], ['supply', 975], ['willow', 1020], ['giant', 1095], ['star', 1170], ['supply', 1215], ['warden', 1335], ['star', 1400], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
 /** 솔로와 듀오에서만 쓰는 보정: 주는 피해, 받는 피해 (도해온, 리브, 모란) */
 export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84]];
 export const SOLO = [[1.1, 0.8], [0.93, 1.08], [1.07, 0.8]];
+/** 결투장 한 명씩 겨룰 때의 보정 */
+export const ONE = [[1.06, 0.94], [1.1, 0.86], [0.96, 1.03]];
 export const PVP = 1.66, DOWN_TIME = 20, RESCUE_TIME = 5;
 
 /** 숙련도: 무기 하나와 생활 넷, 각각 1~10단계 */

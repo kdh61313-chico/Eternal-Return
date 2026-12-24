@@ -4,32 +4,35 @@ import { CENTER, CHARS, DISTRICTS, DT, ITEMS, LEG_GLASS, LEG_HEART, LINES, MAX_L
 import { landAt, TRAM_LINE } from './layout.ts';
 import { dist, districtAt, districtCenter, Rng, World, type Vec } from './world.ts';
 import { think, newBrain, type Brain } from './bot.ts';
+import { labCmd, modeStep, nightBeast, onKill, setupMode } from './modes.ts';
 
 export type StKind = 'slow' | 'stun' | 'root' | 'haste' | 'dr' | 'ah' | 'reveal' | 'smoke' | 'first' | 'heal' | 'boon' | 'spice' | 'sweet' | 'broth';
 export interface Unit extends Vec { uid: number; kind: 'actor' | 'beast'; team: number; hp: number; maxHp: number; dir: number; alive: boolean; st: { k: StKind; v: number; until: number }[]; shield: number; shieldUntil: number; threads: Map<number, number>; ccAt: number; radius: number }
 export type Order = { t: 'none' } | { t: 'move' | 'amove'; x: number; z: number } | { t: 'dir'; x: number; z: number } | { t: 'atk'; uid: number } | { t: 'use'; kind: UseKind; id: number };
 export type UseKind = 'box' | 'station';
-export interface Channel { what: 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station' | 'rescue'; end: number; total: number; id: number; arg: number }
+export interface Channel { what: 'fruit' | 'star' | 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station' | 'rescue'; end: number; total: number; id: number; arg: number }
 export interface Actor extends Unit { kind: 'actor'; name: string; lo: Loadout; bot: Brain | null; human: boolean; autoUp: boolean; stats: Stats; level: number; xp: number; pts: number; sk: Record<'Q' | 'W' | 'E' | 'R', number>; cd: Record<Key, number>; sec: number; bag: Map<number, number>; cons: number[]; equip: ({ id: number; tune: number } | null)[]; order: Order; path: Vec[]; pathAt: number; atkAt: number; atkTarget: number; combatAt: number; hurtAt: number; hurtBy: number; channel: Channel | null; gauge: number; kills: number; assists: number; dealt: number; streak: number; deadAt: number; reviveAt: number; revived: boolean; dash: Dash | null; vel: Vec; hist: Vec[]; echo: number; standAt: number; crafted: Set<number>; reward: { opts: string[]; kind: string; until: number } | null; lineBonus: number; trailAt: number; peek: { d: number; until: number } | null; threadHit: number; place: number; down: number; downs: number; downBy: number; helper: number; ccN: number; mas: Record<D.Mas, number>; fork: number; combo: { uid: number; n: number } }
 export interface Beast extends Unit { kind: 'beast'; type: number; home: Vec; camp: number; target: number; atkAt: number; reviveAt: number; atk: number; born: number; weak: number; weakAt: number; owner: number; endAt: number; xp: number; sec: number; hitBy: Map<number, number> }
 interface Dash { dx: number; dz: number; left: number; sp: number; touch?: (u: Unit) => boolean; hits: Set<number>; ghost?: boolean }
 export interface Proj extends Vec { id: number; dx: number; dz: number; sp: number; left: number; r: number; team: number; src: Actor; pierce: boolean; homing: number; look: string; hits: Set<number>; onHit: (u: Unit, p: Proj) => void; onPass?: (p: Proj) => void }
-export interface Zone extends Vec { id: number; look: 'mirror' | 'trap' | 'oil' | 'ward' | 'bag' | 'chest' | 'pad'; ready?: number; r: number; until: number; team: number; src: number; items?: number[]; used?: boolean }
-export interface Obj extends Vec { id: number; kind: D.ObjKind; d: number; at: number; state: 'soon' | 'beast' | 'ring' | 'done'; need: number; prog: number; team: number; uid: number; contested: boolean }
+export interface Zone extends Vec { id: number; look: 'mirror' | 'trap' | 'oil' | 'ward' | 'bag' | 'chest' | 'pad' | 'willow' | 'star'; ready?: number; r: number; until: number; team: number; src: number; items?: number[]; used?: boolean }
+export interface Obj extends Vec { id: number; kind: D.ObjKind; d: number; at: number; state: 'soon' | 'beast' | 'ring' | 'pick' | 'done'; need: number; prog: number; team: number; uid: number; contested: boolean }
 export interface Ev { k: string; x: number; z: number; [k: string]: any }
 export interface PlayerSetup { name: string; team: number; lo: Loadout; human: boolean; autoUp?: boolean; token?: string }
-export interface Config { mode: Mode; seed: number; players: PlayerSetup[]; difficulty: number; fast?: boolean }
+export interface Config { mode: Mode; seed: number; players: PlayerSetup[]; difficulty: number; fast?: boolean; rule?: D.Rule }
 export type Cmd =
   | { c: 'move' | 'amove'; x: number; z: number } | { c: 'dir'; x: number; z: number } | { c: 'atk'; uid: number } | { c: 'stop' }
   | { c: 'cast'; k: Key; x: number; z: number } | { c: 'use'; kind: UseKind; id: number } | { c: 'take'; m: number }
   | { c: 'craft'; id: number; tune: number } | { c: 'craftNext' } | { c: 'comp'; i: number } | { c: 'branch'; v: number } | { c: 'make'; i: number } | { c: 'eat'; i: number } | { c: 'break'; slot: number }
   | { c: 'line'; slot: number; line: number } | { c: 'tune'; slot: number; v: number } | { c: 'up'; k: 'Q' | 'W' | 'E' | 'R' } | { c: 'buy'; m: number } | { c: 'info' } | { c: 'wind'; d: number } | { c: 'tram'; d: number } | { c: 'scope'; d: number }
-  | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean };
+  | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean } | { c: 'lab'; i: number };
 
 const BEAST = [ // 쥐, 사슴, 곰, 거수, 파수꾼, 분신
   { name: '태엽 쥐', hp: 260, atk: 20, ms: 5, range: 1.8, xp: 46, sec: 9, r: 0.6, back: 60 }, { name: '놋쇠 사슴', hp: 420, atk: 26, ms: 6, range: 2, xp: 66, sec: 13, r: 0.8, back: 70 },
   { name: '굴뚝 곰', hp: 900, atk: 48, ms: 5, range: 2.4, xp: 140, sec: 24, r: 1.2, back: 100 }, { name: '태엽 거수', hp: 6200, atk: 120, ms: 4.2, range: 5, xp: 420, sec: 40, r: 2.4, back: 0 },
-  { name: '정각의 파수꾼', hp: 10500, atk: 150, ms: 4.6, range: 5, xp: 600, sec: 50, r: 2.2, back: 0 }, { name: '분신', hp: 1, atk: 0, ms: 5, range: 0, xp: 0, sec: 0, r: 0.6, back: 0 }];
+  { name: '정각의 파수꾼', hp: 10500, atk: 150, ms: 4.6, range: 5, xp: 600, sec: 50, r: 2.2, back: 0 }, { name: '분신', hp: 1, atk: 0, ms: 5, range: 0, xp: 0, sec: 0, r: 0.6, back: 0 },
+  { name: '차고지기', hp: 9000, atk: 135, ms: 4.4, range: 9, xp: 560, sec: 50, r: 2.5, back: 0 }, { name: '물때', hp: 7800, atk: 125, ms: 3.8, range: 7.5, xp: 520, sec: 50, r: 2.4, back: 0 }, { name: '연습 인형', hp: 6000, atk: 0, ms: 0, range: 0, xp: 0, sec: 0, r: 0.8, back: 0 }];
+const isBig = (t: number) => t === 3 || t === 4 || t === 6 || t === 7;
 export const beastName = (t: number) => BEAST[t].name;
 export const xpNeed = (l: number) => 140 + l * 50;
 export const VISION = 17;
@@ -39,21 +42,22 @@ export class Sim {
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
   phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
-  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0 }; T: D.Clock; private ck: { a: Actor; k: Key } | null = null;
+  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
   private uid = 1; private jobs: { at: number; fn: () => void }[] = [];
   constructor(public cfg: Config) {
-    this.rng = new Rng(cfg.seed); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast);
+    this.rng = new Rng(cfg.seed); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast); this.rule = cfg.rule ?? 'std';
     const n = Math.max(...cfg.players.map(p => p.team)) + 1;
     for (let i = 0; i < n; i++) { this.teams.push({ id: i, alive: true, place: 0, deadAt: 0, revives: 0 }); this.vis.push(new Set()); }
     this.stationCd = this.world.stations.map(() => 0);
     for (const b of this.world.boxes) this.boxes.push({ items: this.roll(b.d), at: 0, opened: false });
-    this.world.camps.forEach((c, i) => this.spawnBeast(c.kind, c, i));
+    if (this.rule === 'std') this.world.camps.forEach((c, i) => this.spawnBeast(c.kind, c, i));
     for (const p of cfg.players) this.addActor(p);
+    if (this.rule !== 'std') { setupMode(this); return; }
     for (const [kind, at] of this.T.objs) this.objs.push({ id: this.objs.length, kind, at, x: 0, z: 0, d: -1, state: 'soon', need: kind === 'rift' ? 20 : kind === 'supply' ? 8 : 5, prog: 0, team: -1, uid: 0, contested: false });
   }
   private roll(d: number) { const pool = DISTRICTS[d].mats, out: number[] = []; while (out.length < 3) { const m = this.rng.pick(pool); if (out.includes(m) || (D.isRareMat(m) && this.rng.next() < 0.45)) continue; out.push(m); } return out; }
-  private spawnBeast(type: number, p: Vec, camp = -1): Beast {
-    const b = BEAST[type], grow = 1 + this.t / this.T.k / 640, big = type === 3 || type === 4, hp = Math.round(b.hp * (big ? 0.6 + 0.2 * this.size : type === 5 ? 1 : grow));
+  spawnBeast(type: number, p: Vec, camp = -1): Beast {
+    const b = BEAST[type], grow = 1 + this.t / this.T.k / 640, big = isBig(type), hp = Math.round(b.hp * (big ? 0.6 + 0.2 * this.size : type === 5 ? 1 : grow));
     const u: Beast = { uid: this.uid++, kind: 'beast', type, team: -1, x: p.x, z: p.z, hp, maxHp: hp, dir: 0, alive: true, st: [], shield: 0, shieldUntil: 0, threads: new Map(), ccAt: -9, radius: b.r, home: { x: p.x, z: p.z }, camp, target: 0, atkAt: 0, reviveAt: 0, atk: b.atk * (big ? 1 : grow), born: this.t, weak: 0, weakAt: 0, owner: 0, endAt: 0, xp: b.xp, sec: b.sec, hitBy: new Map() };
     this.beasts.push(u); return u;
   }
@@ -99,10 +103,10 @@ export class Sim {
       if (u.kind === 'actor' && this.t - src.combatAt > 6 && this.t - src.hurtAt > 6 && src.lo.core === 0) this.add(src, 'first', 1, 4);
       if (this.has(src, 'first') && src.lo.core === 0) v *= 1.08; if (skill) v *= 1 + src.stats.skill; if (this.has(src, 'boon')) v *= 1.12;
       if (skill && this.ck?.a === src && this.ck.k === 'D' && this.ml(src, 'weapon') >= 9) v *= 1.3;
-      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); if (this.size < 3) { const q = this.size === 1 ? D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; } }
+      if (u.kind === 'beast') { if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); if (this.size < 3) { const q = this.size === 1 ? this.rule === 'arena' ? D.ONE : D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; } }
     }
     if (u.kind === 'beast') { const b = u as Beast; if (b.type === 5) { b.alive = false; this.ev('poof', b); return 0; }
-      if (src) { b.target = src.uid; b.hitBy.set(src.team, this.t); if (b.type === 3 && this.t > b.weakAt) { const a = Math.atan2(src.x - b.x, src.z - b.z), df = Math.abs(Math.atan2(Math.sin(a - b.dir), Math.cos(a - b.dir))); if (df > 2.1 && ++b.weak >= 5) { b.weak = 0; b.weakAt = this.t + 10; b.ccAt = -9; this.add(b, 'stun', 1, 8); this.ev('say', b, { s: '태엽이 멈췄다!' }); } } } }
+      if (src) { b.target = src.uid; b.hitBy.set(src.team, this.t); if (b.type === 8) b.weakAt = this.t; if (b.type === 3 && this.t > b.weakAt) { const a = Math.atan2(src.x - b.x, src.z - b.z), df = Math.abs(Math.atan2(Math.sin(a - b.dir), Math.cos(a - b.dir))); if (df > 2.1 && ++b.weak >= 5) { b.weak = 0; b.weakAt = this.t + 10; b.ccAt = -9; this.add(b, 'stun', 1, 8); this.ev('say', b, { s: '태엽이 멈췄다!' }); } } } }
     else { const a = u as Actor; const def = a.stats.def * (1 - (src?.stats.pen ?? 0)); v *= 100 / (100 + def); v *= 1 - this.val(a, 'dr'); if (this.has(a, 'boon')) v *= 0.9;
       a.hurtAt = this.t; if (src) { a.combatAt = this.t; a.hurtBy = src.uid; src.combatAt = this.t; if (src.stats.ah) this.add(a, 'ah', src.stats.ah, 3); if (src.team >= 0) a.assist ??= new Map(), a.assist.set(src.uid, this.t); }
       if (a.channel && a.channel.what !== 'craft' && a.channel.what !== 'box') { a.channel = null; this.ev('cancel', a, { uid: a.uid }); } }
@@ -120,24 +124,24 @@ export class Sim {
   }
   /** 팀전에서 서 있는 팀원이 있으면 바로 탈락하지 않고 쓰러진다 */
   private goDown(a: Actor, src: Actor | null) {
-    if (this.size < 2 || a.down || a.gauge >= 100 || !this.actors.some(m => m !== a && m.team === a.team && m.alive && !m.down)) return false;
+    if (this.rule !== 'std' || this.size < 2 || a.down || a.gauge >= 100 || !this.actors.some(m => m !== a && m.team === a.team && m.alive && !m.down)) return false;
     const by = src ?? this.actors.find(x => x.uid === a.hurtBy) ?? null; a.down = this.t + Math.max(5, D.DOWN_TIME - a.downs * 5); a.downs++; a.downBy = by?.uid ?? 0; a.hp = a.maxHp * 0.4; a.shield = 0; a.st = []; a.threads.clear(); a.channel = null; a.dash = null; a.order = { t: 'none' }; a.path = []; a.reward = null; this.stat.downs++;
     this.ev('down', a, { uid: a.uid, name: a.name, by: by?.uid ?? 0, byName: by?.name ?? '짐승', all: 1, bt: by?.team ?? -1, vt: a.team }); return true;
   }
   private kill(u: Unit, src: Actor | null) {
     u.hp = 0; u.alive = false; u.st = []; u.threads.clear();
     if (u.kind === 'beast') { const b = u as Beast; if (src) { const mates = this.actors.filter(a => a.team === src.team && a.alive && dist(a, b) < 25); for (const m of mates) { this.xp(m, b.xp * (mates.length > 1 ? 0.75 : 1)); m.sec += Math.round(b.sec * (mates.length > 1 ? 0.7 : 1)); this.train(m, 'hunt', b.type >= 3 ? 5 : 1); } }
-      this.ev('beastdie', b, { type: b.type }); if (b.camp >= 0) b.reviveAt = this.t + BEAST[b.type].back; else for (const o of this.objs) if (o.uid === b.uid) { o.state = 'ring'; o.x = b.x; o.z = b.z; o.prog = 0; o.team = -1; } return; }
+      this.ev('beastdie', b, { type: b.type }); if (b.camp >= 0) b.reviveAt = this.t + BEAST[b.type].back; else for (const o of this.objs) if (o.uid === b.uid && o.uid) { o.state = 'ring'; o.x = b.x; o.z = b.z; o.prog = 0; o.team = -1; } return; }
     const a = u as Actor, wasDown = a.down > 0; a.down = 0; a.deadAt = this.t; a.channel = null; a.dash = null; a.order = { t: 'none' }; a.reward = null;
-    const drop: number[] = []; for (const [m, n] of a.bag) { const k = m >= 20 ? n : Math.ceil(n / 2); for (let i = 0; i < k; i++) drop.push(m); } a.bag.clear();
+    const drop: number[] = []; if (this.rule === 'std') for (const [m, n] of a.bag) { const k = m >= 20 ? n : Math.ceil(n / 2); for (let i = 0; i < k; i++) drop.push(m); } a.bag.clear();
     if (drop.length) this.zones.push({ id: this.uid++, look: 'bag', x: a.x, z: a.z, r: 1, until: this.t + 90, team: -1, src: a.uid, items: drop.slice(0, 12) });
     const by = (wasDown ? this.actors.find(x => x.uid === a.downBy) : null) ?? src ?? (a.hurtBy && this.t - a.hurtAt < 12 ? this.actors.find(x => x.uid === a.hurtBy) ?? null : null);
     if (by && by.team !== a.team) { by.kills++; by.streak++; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); } if (by.lo.core === 9) this.giveShield(by, 80 + by.maxHp * 0.12, 5);
       for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
     a.streak = 0; a.assist?.clear(); this.ev('kill', a, { uid: a.uid, by: by?.uid ?? 0, byName: by?.name ?? (a.gauge >= 100 ? '멈춘 시간' : '짐승'), name: a.name, all: 1, bt: by?.team ?? -1, vt: a.team });
-    if (this.mode === 'solo' && !a.revived && this.t < this.T.solo) { a.revived = true; a.reviveAt = this.t + 8; }
+    if (this.rule !== 'std') return onKill(this, a); if (this.mode === 'solo' && !a.revived && this.t < this.T.solo) { a.revived = true; a.reviveAt = this.t + 8; }
   }
-  private revive(a: Actor, p: Vec) { const o = this.world.nearestOpen(p); a.x = o.x; a.z = o.z; a.alive = true; a.hp = a.maxHp * 0.7; a.gauge = 0; a.down = 0; a.downs = 0; a.reviveAt = 0; a.path = []; a.order = { t: 'none' }; a.hist = []; this.giveShield(a, 200, 4); this.ev('revive', a, { uid: a.uid, s: a.name, all: 1 }); }
+  revive(a: Actor, p: Vec) { const o = this.world.nearestOpen(p); a.x = o.x; a.z = o.z; a.alive = true; a.hp = a.maxHp * 0.7; a.gauge = 0; a.down = 0; a.downs = 0; a.reviveAt = 0; a.path = []; a.order = { t: 'none' }; a.hist = []; this.giveShield(a, 200, 4); this.ev('revive', a, { uid: a.uid, s: a.name, all: 1 }); }
   // ───────── 투사체, 범위
   shoot(src: Actor, ang: number, o: { sp: number; range: number; r: number; look: string; pierce?: boolean; homing?: number; onHit: Proj['onHit']; onPass?: Proj['onPass']; from?: Vec }) {
     const p = o.from ?? src; this.projs.push({ id: this.uid++, x: p.x, z: p.z, dx: Math.sin(ang), dz: Math.cos(ang), sp: o.sp, left: o.range, r: o.r, team: src.team, src, pierce: !!o.pierce, homing: o.homing ?? 0, look: o.look, hits: new Set(), onHit: this.keep(o.onHit), onPass: o.onPass && this.keep(o.onPass) });
@@ -227,6 +231,7 @@ export class Sim {
     if (m.c === 'autoUp') { a.autoUp = !!m.v; return; } if (m.c === 'line' && LINES[m.line]?.slot === m.slot && m.slot > 0) { a.lo.lines[m.slot] = m.line; return; } if (m.c === 'branch') { a.lo.br = m.v === 1 ? 1 : 0; return; } if (m.c === 'tune' && a.lo.tunes[m.slot] !== undefined) { a.lo.tunes[m.slot] = m.v ? 1 : 0; return; }
     if (m.c === 'ping') { if (n(m.x) && n(m.z) && D.PINGS[m.p]) { this.ev('ping', m, { p: m.p, team: a.team, by: a.name }); for (const b of this.actors) if (b.team === a.team && b.bot && b !== a) { b.bot.ping = { p: m.p, x: m.x, z: m.z, until: this.t + 12, by: a.uid }; if (m.p === 4) { const need = this.need(a), mine = this.need(b); for (const [q] of [...b.bag]) if (need.has(q) && (b.bag.get(q) ?? 0) > 0 && dist(a, b) < 14 && (!mine.has(q))) { this.spend(b, q); this.give(a, q, true); need.delete(q); this.ev('gift', a, { m: q, uid: a.uid }); } } } } return; }
     if (m.c === 'fork') { if (a.fork < 0 && a.level >= D.FORK_LEVEL && Number.isInteger(m.i) && D.FORKS[a.lo.char][m.i]) { a.fork = m.i; this.ev('level', a, { uid: a.uid }); } return; }
+    if (m.c === 'lab') return void (this.rule === 'lab' && labCmd(this, a, m.i));
     if (!a.alive || (a.down && !['move', 'dir', 'stop', 'up'].includes(m.c))) return;
     switch (m.c) {
       case 'rescue': { const u = this.actors.find(x => x.uid === m.uid); if (!u || !u.alive || !u.down || u.team !== a.team || u === a) break; if (dist(u, a) > 3) { a.channel = null; a.order = { t: 'move', x: u.x, z: u.z }; a.path = this.world.path(a, u); break; } if (a.channel?.what === 'rescue') break; const T = D.RESCUE_TIME * (a.lo.core === 9 ? 0.6 : 1); a.channel = { what: 'rescue', end: this.t + T, total: T, id: 0, arg: u.uid }; a.order = { t: 'none' }; a.path = []; break; }
@@ -264,6 +269,8 @@ export class Sim {
     if (r.kind === 'supply') { if (i === 0) { const l = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); for (let q = 0; q < 3; q++) this.give(a, l[q] ?? this.rng.int(20), true); } if (i === 1) a.sec += 60; if (i === 2) { a.cons[0] += 2; a.cons[8]++; } }
     if (r.kind === 'rift') { if (i === 0) this.give(a, LEG_GLASS, true); if (i === 1) a.sec += 80; if (i === 2) { const c = new Map<number, number>(); for (const x of this.actors) if (x.alive && x.team !== a.team) { const q = districtAt(x.x, x.z); c.set(q, (c.get(q) ?? 0) + 1); } this.ev('scan', a, { team: a.team, list: [...c] }); } }
     if (r.kind === 'giant') { if (i === 0) this.give(a, LEG_HEART, true); else for (const m of mates) { m.lineBonus += 220; this.recalc(m); } }
+    if (r.kind === 'keeper') { if (i === 0) this.give(a, LEG_HEART, true); else for (const m of mates) { this.giveShield(m, 200 + m.maxHp * 0.25, 45); m.sec += 40; } }
+    if (r.kind === 'tide') { if (i === 0) this.give(a, LEG_GLASS, true); else for (const m of mates) { m.gauge = 0; m.hp = m.maxHp; m.cons[2] = Math.min(5, m.cons[2] + 2); this.add(m, 'boon', 1, 60); } }
     if (r.kind === 'warden') { if (i === 0) this.give(a, LEG_HEART, true); if (i === 1) this.give(a, LEG_GLASS, true); if (i === 2) for (const m of mates) this.add(m, 'boon', 1, 90); }
   }
   // ───────── 틱
@@ -271,10 +278,11 @@ export class Sim {
     if (this.over) return; this.t = ++this.tick * DT; const t = this.t;
     for (let i = 0; i < this.jobs.length; i++) if (this.jobs[i].at <= t) { const j = this.jobs[i]; this.jobs.splice(i--, 1); j.fn(); }
     if (this.size > 1 && t >= this.T.revive && t - DT < this.T.revive) this.ev('norevive', { x: 0, z: 0 }, { all: 1 });
-    this.downStep(); this.freezeStep(); this.objStep(); this.tramStep();
+    this.downStep(); if (this.rule === 'std') { this.freezeStep(); this.objStep(); } else modeStep(this); this.tramStep();
     if (this.tick % 3 === 0) this.visionStep();
-    for (const a of this.actors) if (a.bot && a.alive) think(this, a);
-    for (const a of this.actors) this.actorStep(a);
+    const turn = this.tick % 2 ? this.actors : this.actors.slice().reverse(); // 먼저 움직이는 쪽이 유리하지 않게 순서를 번갈아 바꾼다
+    for (const a of turn) if (a.bot && a.alive) think(this, a);
+    for (const a of turn) this.actorStep(a);
     for (const b of this.beasts) this.beastStep(b);
     this.projStep(); this.zoneStep();
     if (this.tick % 20 === 0) { this.beasts = this.beasts.filter(b => b.alive || b.camp >= 0); this.boxes.forEach((b, i) => { if (b.at && b.at <= t && !this.frozen[this.world.boxes[i].d]) { b.items = this.roll(this.world.boxes[i].d); b.at = 0; b.opened = false; } }); this.prints = this.prints.filter(p => p.until > t); }
@@ -296,12 +304,14 @@ export class Sim {
     for (const o of this.objs) {
       if (o.state === 'done') continue; const t = this.t;
       if (o.d < 0 && t >= o.at - 60 * this.T.k) { const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); o.d = this.rng.pick(open.filter(d => !this.objs.some(q => q !== o && q.d === d && q.state !== 'done'))) ?? this.rng.pick(open); const p = this.world.objectives.find(q => q.d === o.d)!; o.x = p.x; o.z = p.z; this.ev('objsoon', o, { all: 1, kind: o.kind, d: o.d }); }
-      if (o.state === 'soon' && t >= o.at) { if (o.kind === 'rift' || o.kind === 'supply') o.state = 'ring'; else { o.uid = this.spawnBeast(o.kind === 'giant' ? 3 : 4, o).uid; o.state = 'beast'; } this.ev('objup', o, { all: 1, kind: o.kind }); }
-      if (o.d >= 0 && t > o.at && this.frozen[o.d]) { o.state = 'done'; const b = this.beasts.find(x => x.uid === o.uid); if (b) b.alive = false; continue; }
+      if (o.kind === 'star' && o.state === 'soon' && o.d >= 0 && t >= o.at - 2 && t - DT < o.at - 2) this.tele(null, 'circle', o, 0, 0, 5, 2, 'star');
+      if (o.state === 'soon' && t >= o.at) { if (o.kind === 'willow' || o.kind === 'star') { o.state = 'pick'; o.uid = this.uid++; this.zones.push({ id: o.uid, look: o.kind, x: o.x, z: o.z, r: 1, until: 1e9, team: -1, src: 0, items: new Array(o.kind === 'star' ? 1 : 3).fill(0) }); if (o.kind === 'star') { this.ev('slam', o, { r: 5 }); this.ev('meteor', o, { all: 1 }); for (const a of this.actors) if (a.alive && dist(a, o) < 5) this.hit(null, a, 180, true, 'heavy'); } } else if (o.kind === 'rift' || o.kind === 'supply') o.state = 'ring'; else { o.uid = this.spawnBeast({ giant: 3, warden: 4, keeper: 6, tide: 7 }[o.kind as 'giant'], o).uid; o.state = 'beast'; } this.ev('objup', o, { all: 1, kind: o.kind }); }
+      if (o.d >= 0 && t > o.at && this.frozen[o.d]) { o.state = 'done'; const b = this.beasts.find(x => x.uid === o.uid); if (b) b.alive = false; this.zones = this.zones.filter(z => z.id !== o.uid); continue; }
+      if (o.state === 'pick') { const z = this.zones.find(q => q.id === o.uid); o.prog = z?.items?.length ?? 0; o.need = o.kind === 'star' ? 1 : 3; if (!o.prog) o.state = 'done'; continue; }
       if (o.state === 'ring') { const R = 6, inn = new Set<number>(); for (const a of this.actors) if (a.alive && !a.down && dist(a, o) < R) inn.add(a.team); o.contested = inn.size > 1;
         if (inn.size === 1) { const q = [...inn][0]; if (o.team !== q) { o.prog -= DT * 2; if (o.prog <= 0) { o.prog = 0; o.team = q; } } else o.prog += DT; } else if (!inn.size) o.prog = Math.max(0, o.prog - DT * 0.5);
-        if (o.prog >= o.need) { o.state = 'done'; const c = this.actors.filter(a => a.alive && !a.down && a.team === o.team && dist(a, o) < R).sort((a, b) => +b.human - +a.human || dist(a, o) - dist(b, o))[0]; const opts = o.kind === 'supply' ? ['필요한 재료 3개', '60초', '약초 떡 2개와 감시 인형'] : o.kind === 'rift' ? ['균열 유리 (전설 재료)', '80초', '살아 있는 적 위치 파악'] : o.kind === 'giant' ? ['거수의 심장 (전설 재료)', '팀 전체 최대 체력 +220'] : ['거수의 심장', '균열 유리', '팀 강화 90초'];
-          c.reward = { opts, kind: o.kind, until: t + 15 }; for (const a of this.actors) if (a.team === o.team) this.xp(a, 120); this.ev('objdone', o, { all: 1, kind: o.kind, name: c.name }); if (c.bot) { const need = this.need(c); this.later(0.5, () => this.claim(c, o.kind === 'supply' ? (need.size ? 0 : 2) : o.kind === 'rift' ? (need.has(LEG_GLASS) ? 0 : 1) : o.kind === 'giant' ? (need.has(LEG_HEART) ? 0 : 1) : need.has(LEG_HEART) ? 0 : need.has(LEG_GLASS) ? 1 : 2)); } } }
+        if (o.prog >= o.need) { o.state = 'done'; const c = this.actors.filter(a => a.alive && !a.down && a.team === o.team && dist(a, o) < R).sort((a, b) => +b.human - +a.human || dist(a, o) - dist(b, o))[0]; const opts = o.kind === 'supply' ? ['필요한 재료 3개', '60초', '약초 떡 2개와 감시 인형'] : o.kind === 'rift' ? ['균열 유리 (전설 재료)', '80초', '살아 있는 적 위치 파악'] : o.kind === 'giant' ? ['거수의 심장 (전설 재료)', '팀 전체 최대 체력 +220'] : o.kind === 'keeper' ? ['거수의 심장 (전설 재료)', '팀 전체 보호막 45초, 각자 40초'] : o.kind === 'tide' ? ['균열 유리 (전설 재료)', '팀 전체 완전 회복, 강화 60초'] : ['거수의 심장', '균열 유리', '팀 강화 90초'];
+          c.reward = { opts, kind: o.kind, until: t + 15 }; for (const a of this.actors) if (a.team === o.team) this.xp(a, 120); this.ev('objdone', o, { all: 1, kind: o.kind, name: c.name }); if (c.bot) { const need = this.need(c); this.later(0.5, () => this.claim(c, o.kind === 'supply' ? (need.size ? 0 : 2) : o.kind === 'rift' ? (need.has(LEG_GLASS) ? 0 : 1) : o.kind === 'giant' || o.kind === 'keeper' ? (need.has(LEG_HEART) ? 0 : 1) : o.kind === 'tide' ? (need.has(LEG_GLASS) ? 0 : 1) : need.has(LEG_HEART) ? 0 : need.has(LEG_GLASS) ? 1 : 2)); } } }
     }
     for (const a of this.actors) if (a.reward && a.reward.until < this.t) this.claim(a, 0);
   }
@@ -336,6 +346,10 @@ export class Sim {
     if (c.what === 'craft' && c.id >= 1000) { const i = c.id - 1000; if (this.canComp(a, i)) { for (const m of D.COMPS[i].mats) this.spend(a, m); this.give(a, D.COMP + i, true); this.xp(a, 10); this.train(a, 'craft', 0.5); this.ev('craft', a, { uid: a.uid, tier: -1, name: D.COMPS[i].name }); } } else if (c.what === 'craft') this.finishCraft(a, c.id, c.arg);
     if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.autoTake(a, z.items!); this.ev('open', z, { uid: a.uid }); } return; } const b = this.boxes[c.id]; if (!b.opened) { b.opened = true; b.at = this.t + 100; this.xp(a, 24); a.sec += 2; this.train(a, 'gather', 1); } this.autoTake(a, b.items); this.ev('open', a, { uid: a.uid, id: c.id }); }
     if (c.what === 'chest') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z) return; this.zones = this.zones.filter(q => q !== z); a.sec += 30; const need = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); this.give(a, need[0] ?? this.rng.int(20), true); this.stat.chests++; this.ev('open', a, { uid: a.uid }); }
+    if (c.what === 'fruit' || c.what === 'star') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z?.items?.length) return; z.items.pop(); const need = this.need(a); this.stat.objs++;
+      if (c.what === 'star') { this.give(a, need.has(LEG_GLASS) || !need.has(LEG_HEART) ? LEG_GLASS : LEG_HEART, true); a.sec += 30; this.ev('feed', a, { s: `${a.name}, 별똥 조각을 주웠습니다`, all: 1 }); this.ev('take', a, { uid: a.uid, m: need.has(LEG_GLASS) || !need.has(LEG_HEART) ? LEG_GLASS : LEG_HEART }); }
+      else { const st = this.steps(a).filter(m => m >= D.COMP && !(a.bag.get(m)! > 0)), raw = [...need.keys()].filter(m => m < 20).sort((x, y) => y - x), m = st[0] ?? raw[0] ?? D.COMP + this.rng.int(D.COMPS.length); this.give(a, m, true); this.ev('take', a, { uid: a.uid, m }); this.heal(a, a.maxHp * 0.12); }
+      this.ev('gathered', a, { uid: a.uid, kind: c.what }); this.xp(a, c.what === 'star' ? 140 : 60); this.ev('open', a, { uid: a.uid }); if (!z.items.length) z.until = 0; return; }
     if (c.what === 'tram') { const p = this.world.stations.find(s => s.kind === 'tram' && s.d === c.arg)!; if (this.frozen[c.arg]) return; const o = this.world.nearestOpen({ x: p.x, z: p.z + 2.4 }); this.ev('blink', a); a.x = o.x; a.z = o.z; a.hist = []; this.ev('blink', a); }
     if (c.what === 'revive') { const u = this.actors.find(x => x.uid === c.arg), cost = this.reviveCost(a.team); if (u && !u.alive && a.sec >= cost && this.t < this.T.revive) { a.sec -= cost; this.teams[a.team].revives++; this.stat.revives++; this.revive(u, a); } }
     if (c.what === 'rescue') { const u = this.actors.find(x => x.uid === c.arg); if (u?.alive && u.down) { u.down = 0; u.hp = u.maxHp * 0.35; u.helper = 0; this.giveShield(u, 60 + u.maxHp * 0.1, 3); this.stat.rescues++; this.xp(a, 40); this.ev('rescued', u, { uid: u.uid, s: u.name, by: a.name }); } }
@@ -359,7 +373,7 @@ export class Sim {
   private startUse(a: Actor, kind: UseKind, id: number) {
     const ch = (what: Channel['what'], T: number) => { a.channel = { what, end: this.t + T, total: T, id, arg: 0 }; };
     if (kind === 'station') { const s = this.world.stations[id]; if (this.stationCd[id] <= this.t && (s.kind === 'bell' || s.kind === 'decoy')) ch('station', 0.6); return; }
-    const fast = (a.lo.sub === 0 ? 0.6 : 1) * (1 - this.ml(a, 'gather') * 0.04); if (id >= 100000) { const z = this.zones.find(q => q.id === id - 100000); if (z) ch(z.look === 'chest' ? 'chest' : 'box', (z.look === 'chest' ? 4 : 0.6) * fast); return; }
+    const fast = (a.lo.sub === 0 ? 0.6 : 1) * (1 - this.ml(a, 'gather') * 0.04); if (id >= 100000) { const z = this.zones.find(q => q.id === id - 100000); if (z?.look === 'willow') return ch('fruit', 2.4 * fast); if (z?.look === 'star') return ch('star', 4.5 * fast); if (z) ch(z.look === 'chest' ? 'chest' : 'box', (z.look === 'chest' ? 4 : 0.6) * fast); return; }
     const b = this.boxes[id]; if (b.items.length) ch('box', (b.opened ? 0.25 : 1.1) * fast);
   }
   private slide(a: Actor, go: Vec | null, sp: number) {
@@ -374,14 +388,25 @@ export class Sim {
     const t = this.t, B = BEAST[b.type];
     if (!b.alive) { if (b.reviveAt && t >= b.reviveAt) { b.reviveAt = 0; const g = 1 + t / this.T.k / 640; Object.assign(b, { alive: true, maxHp: Math.round(B.hp * g), x: b.home.x, z: b.home.z, target: 0, atk: B.atk * g, xp: B.xp * (1 + t / 900) }); b.hp = b.maxHp; b.hitBy.clear(); } return; }
     if (this.has(b, 'stun')) return; const slow = 1 - this.val(b, 'slow'), rooted = this.has(b, 'root');
+    if (b.type === 8) { if (b.target && t - b.weakAt > 4) { b.hp = b.maxHp; b.target = 0; } if (b.hp < b.maxHp * 0.3) b.hp = b.maxHp; return; }
+    if (this.rule === 'night') return nightBeast(this, b, B);
     if (b.type === 5) { if (t > b.endAt) { b.alive = false; return; } if (!this.world.move(b, Math.sin(b.dir) * 6 * DT, Math.cos(b.dir) * 6 * DT)) b.dir += 1; return; }
     const tg = this.unit(b.target); const far = dist(b, b.home) > (b.type >= 3 ? 16 : 13);
     if (!tg?.alive || far || dist(tg, b) > 20) { if (b.target) { b.target = 0; } const q = dist(b, b.home); if (q > 0.5) { b.dir = Math.atan2(b.home.x - b.x, b.home.z - b.z); this.world.move(b, (b.home.x - b.x) / q * 8 * DT, (b.home.z - b.z) / q * 8 * DT); b.hp = Math.min(b.maxHp, b.hp + b.maxHp * (b.type >= 3 ? 0.05 : 0.3) * DT); } return; }
     const q = dist(b, tg), want = Math.atan2(tg.x - b.x, tg.z - b.z), df = Math.atan2(Math.sin(want - b.dir), Math.cos(want - b.dir)); b.dir += Math.max(-1, Math.min(1, df)) * (b.type === 3 ? 1.6 * DT : 0.4);
+    if (isBig(b.type) && b.type > 5) return void this.bossAct(b, tg, q, B.range, B.ms, slow, rooted);
     if (q > B.range + tg.radius) { if (!rooted) { const wx = (tg.x - b.x) / q * B.ms * slow * DT, wz = (tg.z - b.z) / q * B.ms * slow * DT; this.world.move(b, wx, wz); } }
     else if (t > b.atkAt) { const age = t - b.born; b.atkAt = t + (b.type < 3 ? 1.4 : b.type === 3 ? 2.4 : Math.max(1, 2.6 - age / 45)); this.ev('swing', b, { uid: b.uid, tu: tg.uid });
       if (b.type < 3) this.later(0.2, () => b.alive && tg.alive && dist(b, tg) < B.range + 1.6 && this.hit(null, tg, b.atk, false));
       else { const p = b.type === 3 ? { x: b.x + Math.sin(b.dir) * 3, z: b.z + Math.cos(b.dir) * 3 } : { x: tg.x, z: tg.z }, r = b.type === 3 ? 4.4 : 3.2; this.tele(null, 'circle', p, 0, 0, r, 0.75); this.later(0.75, () => { if (!b.alive) return; this.ev('slam', p, { r }); for (const a of this.actors) if (a.alive && dist(a, p) < r + a.radius) this.hit(null, a, b.atk * (1 + this.t / this.T.k / 1800) * 1.6, true, 'heavy'); }); } }
+  }
+  /** 차고지기는 곧게 돌진하고, 물때는 고리 모양 물결을 안팎으로 번갈아 일으킨다 */
+  bossAct(b: Beast, tg: Vec & { radius?: number }, q: number, range: number, ms: number, slow = 1, rooted = false) {
+    const t = this.t, dmg = b.atk * (1 + t / this.T.k / 1800) * 1.5; if (t < b.weak) return;
+    if (q > range + (tg.radius ?? 0)) { if (!rooted) this.world.move(b, (tg.x - b.x) / q * ms * slow * DT, (tg.z - b.z) / q * ms * slow * DT); return; } if (t < b.atkAt) return;
+    this.ev('swing', b, { uid: b.uid, tu: 0 });
+    if (b.type === 6) { b.atkAt = t + 3.4; b.weak = t + 1.7; const an = Math.atan2(tg.x - b.x, tg.z - b.z), from = { x: b.x, z: b.z }; b.dir = an; this.tele(null, 'line', from, an, 14, 3.6, 0.95); this.later(0.95, () => { if (!b.alive) return; for (const a of this.actors) if (a.alive && this.inLine(from, an, 14, 3.6, a)) { this.hit(null, a, dmg, true, 'heavy'); this.add(a, 'slow', 0.4, 1.2); } for (let i = 0; i < 26; i++) if (!this.world.move(b, Math.sin(an) * 0.42, Math.cos(an) * 0.42)) break; this.ev('slam', b, { r: 3.4 }); }); }
+    else { b.atkAt = t + 3.8; b.weak = t + 1.4; const c = { x: b.x, z: b.z }, inner = b.weakAt = b.weakAt ? 0 : 1; this.tele(null, 'circle', c, 0, 0, inner ? 5 : 10, 1.1, inner ? '' : 'ring'); this.later(1.1, () => { if (!b.alive) return; this.ev('slam', c, { r: inner ? 5 : 10 }); for (const a of this.actors) { const w = dist(a, c); if (a.alive && (inner ? w < 5 + a.radius : w > 4.6 && w < 10 + a.radius)) { this.hit(null, a, dmg, true, 'heavy'); this.add(a, 'slow', 0.35, 1.5); } } }); }
   }
   private projStep() {
     for (const p of this.projs) { const s = Math.min(p.left, p.sp * DT); if (p.homing) { const u = this.unit(p.homing); if (!u?.alive) { p.left = 0; continue; } const q = dist(p, u); if (q <= s + 0.5) { p.x = u.x; p.z = u.z; p.onHit(u, p); p.left = 0; continue; } p.dx = (u.x - p.x) / q; p.dz = (u.z - p.z) / q; p.x += p.dx * s; p.z += p.dz * s; continue; }
@@ -399,6 +424,7 @@ export class Sim {
       if (this.t >= a.down || !this.actors.some(m => m.team === a.team && m.alive && !m.down)) this.kill(a, null); }
   }
   private endStep() {
+    if (this.rule !== 'std') return;
     const dead: number[] = []; for (const tm of this.teams) if (tm.alive && !this.actors.some(a => a.team === tm.id && (a.alive || a.reviveAt > 0))) dead.push(tm.id); if (!dead.length && this.teams.filter(q => q.alive).length > 1) return;
     const sc = (id: number) => { const m = this.actors.filter(a => a.team === id); return m.reduce((s, a) => s + a.kills * 1e6 + a.dealt, 0); }; dead.sort((a, b) => sc(a) - sc(b)); let left = this.teams.filter(q => q.alive).length;
     for (const id of dead) { if (left === 1) break; const tm = this.teams[id]; tm.alive = false; tm.place = left--; tm.deadAt = this.t; for (const a of this.actors) if (a.team === id) a.place = tm.place; this.ev('out', { x: 0, z: 0 }, { all: 1, team: id, place: tm.place }); }
