@@ -299,3 +299,4 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 .parts{pointer-events:none}.page{overflow:clip!important}.lobby.page::before{display:none}.hbar nav button{white-space:nowrap}
 .play .seg button{white-space:nowrap}.pdet{min-height:0}.pside .nextr{height:auto;min-height:0}
 @media(max-width:1150px) and (min-height:561px){.pdet{padding:16px 26px}.pdet h1{font-size:50px}.play .startd{width:150px;height:150px}.play .startd b{font-size:26px}.pside .nextr p,.pside section p{display:none}.play.page{grid-template-columns:230px 1fr 240px}.plist{padding-left:20px}.pside{padding-right:20px}.hbar nav button{padding:0 8px;font-size:16px}.who input{width:96px}}
+.day .edge{font-style:normal;font-weight:800;color:#14100a;background:#ffd257;padding:1px 7px;border-radius:3px;margin-left:8px}

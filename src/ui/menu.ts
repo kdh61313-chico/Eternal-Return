@@ -72,7 +72,7 @@ export class Menu {
         h('button.hc', { onclick: click(() => this.tasks()) }, h('h3', {}, '오늘의 과제', n ? h('i.dot', {}, String(n)) : null), h('p', {}, n ? `받을 보상이 ${n}개 있습니다` : `${T1.length}개 가운데 ${done}개 끝냈습니다`), h('div.pips', {}, ...T1.map(t => h('i', { style: `--p:${Math.round(progress(t) / t.n * 100)}%` })))),
         h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `지난 판: ${RULES[last.rule].name}, ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
         h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `고른 루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
-      h('span.ver', {}, '0.7')));
+      h('span.ver', {}, '0.8')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {
