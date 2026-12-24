@@ -7,7 +7,7 @@ android {
         applicationId "io.stillhour.game"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((System.getenv("BUILD_NO") ?: "1").toInteger())
+        versionCode(1000 + (System.getenv("BUILD_NO") ?: "0").toInteger()) // 손으로 만든 1.0 후보 1이 100이라 그보다 커야 업데이트된다
         versionName "1.0-rc1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
