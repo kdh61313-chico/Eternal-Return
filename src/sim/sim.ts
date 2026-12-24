@@ -10,7 +10,7 @@ export type StKind = 'slow' | 'stun' | 'root' | 'haste' | 'dr' | 'ah' | 'reveal'
 export interface Unit extends Vec { uid: number; kind: 'actor' | 'beast'; team: number; hp: number; maxHp: number; dir: number; alive: boolean; st: { k: StKind; v: number; until: number }[]; shield: number; shieldUntil: number; threads: Map<number, number>; ccAt: number; radius: number }
 export type Order = { t: 'none' } | { t: 'move' | 'amove'; x: number; z: number } | { t: 'dir'; x: number; z: number } | { t: 'atk'; uid: number } | { t: 'use'; kind: UseKind; id: number };
 export type UseKind = 'box' | 'station';
-export interface Channel { what: 'fruit' | 'star' | 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station' | 'rescue'; end: number; total: number; id: number; arg: number }
+export interface Channel { what: 'rest' | 'fruit' | 'star' | 'box' | 'chest' | 'craft' | 'tram' | 'revive' | 'station' | 'rescue'; end: number; total: number; id: number; arg: number }
 export interface Actor extends Unit { kind: 'actor'; name: string; lo: Loadout; bot: Brain | null; human: boolean; autoUp: boolean; stats: Stats; level: number; xp: number; pts: number; sk: Record<'Q' | 'W' | 'E' | 'R', number>; cd: Record<Key, number>; sec: number; bag: Map<number, number>; cons: number[]; equip: ({ id: number; tune: number } | null)[]; order: Order; path: Vec[]; pathAt: number; atkAt: number; atkTarget: number; combatAt: number; hurtAt: number; hurtBy: number; channel: Channel | null; gauge: number; kills: number; assists: number; dealt: number; streak: number; deadAt: number; reviveAt: number; revived: boolean; dash: Dash | null; vel: Vec; hist: Vec[]; echo: number; standAt: number; crafted: Set<number>; reward: { opts: string[]; kind: string; until: number } | null; lineBonus: number; trailAt: number; peek: { d: number; until: number } | null; threadHit: number; place: number; down: number; downs: number; downBy: number; helper: number; ccN: number; mas: Record<D.Mas, number>; fork: number; combo: { uid: number; n: number } }
 export interface Beast extends Unit { kind: 'beast'; type: number; home: Vec; camp: number; target: number; atkAt: number; reviveAt: number; atk: number; born: number; weak: number; weakAt: number; owner: number; endAt: number; xp: number; sec: number; hitBy: Map<number, number> }
 interface Dash { dx: number; dz: number; left: number; sp: number; touch?: (u: Unit) => boolean; hits: Set<number>; ghost?: boolean }
@@ -25,7 +25,7 @@ export type Cmd =
   | { c: 'cast'; k: Key; x: number; z: number } | { c: 'use'; kind: UseKind; id: number } | { c: 'take'; m: number }
   | { c: 'craft'; id: number; tune: number } | { c: 'craftNext' } | { c: 'comp'; i: number } | { c: 'branch'; v: number } | { c: 'make'; i: number } | { c: 'eat'; i: number } | { c: 'break'; slot: number }
   | { c: 'line'; slot: number; line: number } | { c: 'tune'; slot: number; v: number } | { c: 'up'; k: 'Q' | 'W' | 'E' | 'R' } | { c: 'buy'; m: number } | { c: 'good'; i: number } | { c: 'takeAll' } | { c: 'info' } | { c: 'wind'; d: number } | { c: 'tram'; d: number } | { c: 'scope'; d: number }
-  | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean } | { c: 'lab'; i: number };
+  | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean } | { c: 'lab'; i: number } | { c: 'rest' };
 
 const BEAST = [ // 쥐, 사슴, 곰, 거수, 파수꾼, 분신
   { name: '태엽 쥐', hp: 260, atk: 20, ms: 5, range: 1.8, xp: 46, sec: 9, r: 0.6, back: 60 }, { name: '놋쇠 사슴', hp: 420, atk: 26, ms: 6, range: 2, xp: 66, sec: 13, r: 0.8, back: 70 },
@@ -93,7 +93,7 @@ export class Sim {
   giveShield(u: Unit, v: number, dur: number) { u.shield = Math.max(u.shieldUntil > this.t ? u.shield : 0, v); u.shieldUntil = this.t + dur; this.ev('shield', u, { uid: u.uid }); }
   heal(a: Actor, v: number) { v *= 1 - this.val(a, 'ah'); a.hp = Math.min(a.maxHp, a.hp + v); }
   ev(k: string, p: Vec, o: object = {}) { this.events.push({ k, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o }); }
-  noise(p: Vec, what: string, team: number, r = 45) { this.ev('noise', p, { what, team, r }); }
+  noise(p: Vec, what: string, team: number, r = 45) { if (this.wx === 1) r *= 0.5; this.ev('noise', p, { what, team, r }); }
   /** 나중에 일어나는 일도 어느 스킬에서 나왔는지 기억한다 */
   private keep<A extends unknown[], R>(fn: (...a: A) => R) { const c = this.ck; return (...a: A): R => { const o = this.ck; this.ck = c; try { return fn(...a); } finally { this.ck = o; } }; }
   later(dt: number, fn: () => void) { this.jobs.push({ at: this.t + dt, fn: this.keep(fn) }); }
@@ -228,6 +228,16 @@ export class Sim {
   price(a: Actor, m: number, d: number) { return Math.round((D.isRareMat(m) ? 60 : 30) * (d === 5 ? 0.8 : 1) * (a.lo.sub === 5 ? 0.9 : 1)); }
   /** 물건을 살 수 있는 곳: 시계탑이나 태엽 가판대 */
   nearShop(a: Actor) { const s = this.nearStation(a, 'tower'); return s >= 0 ? s : this.nearStation(a, 'stall'); }
+  /** 이번 판의 날씨 순서. 씨앗으로 정하고 같은 날씨가 이어지지 않는다 */
+  wxs: number[] = []; wx = 0; private wxAt = 0;
+  wxNext() { const k = this.T.k, i = this.t < D.W_START * k ? 0 : Math.floor((this.t - D.W_START * k) / (D.W_LEN * k)) + 1; return { i, at: (D.W_START + i * D.W_LEN) * k, w: this.wxs[i + 1] ?? 0 }; }
+  private weatherStep() {
+    if (!this.wxs.length) { const g = new Rng(this.cfg.seed ^ 0x51f7); this.wxs = [0]; while (this.wxs.length < 9) { const n = g.int(4); if (n !== this.wxs[this.wxs.length - 1]) this.wxs.push(n); } }
+    const q = this.wxNext(), w = this.wxs[q.i] ?? 0; if (w !== this.wx) { this.wx = w; this.wxAt = this.t + 4; this.ev('weather', { x: 0, z: 0 }, { all: 1, w }); }
+    if (this.tick % 20 === 0 && q.at - this.t <= 60 && q.at - this.t > 59) this.ev('forecast', { x: 0, z: 0 }, { all: 1, w: q.w });
+    if (w !== 3) return; for (const a of this.actors) if (a.alive) for (const k in a.cd) if (a.cd[k as Key] > this.t) a.cd[k as Key] -= DT * 0.12;
+    if (this.t < this.wxAt) return; this.wxAt = this.t + 5; const live = this.actors.filter(a => a.alive && !a.down); for (const a of this.rng.shuffle(live).slice(0, Math.ceil(live.length / 4))) { const p = { x: a.x + this.rng.range(-3.5, 3.5), z: a.z + this.rng.range(-3.5, 3.5) }; this.tele(null, 'circle', p, 0, 0, 2.4, 1.5, 'bolt'); this.later(1.5, () => { this.ev('bolt', p, { r: 2.4 }); for (const u of this.actors) if (u.alive && dist(u, p) < 2.4 + u.radius) { if (u.down) continue; const v = u.maxHp * 0.07; if (u.hp > v + 1) this.hit(null, u, v, true, 'heavy'); this.add(u, 'slow', 0.3, 1); } }); }
+  }
   dens: Den[] = [];
   /** 낮밤이 바뀔 때마다 멈추지 않은 바깥 구역에 늑대 무리와 곰을 새로 둔다. 남아 있던 무리는 자리를 옮긴다 */
   private denSpawn() {
@@ -272,6 +282,7 @@ export class Sim {
       case 'move': case 'amove': if (!n(m.x) || !n(m.z)) return; a.channel = null; a.order = { t: m.c, x: m.x, z: m.z }; a.path = this.world.path(a, m, d => this.frozen[d] && districtAt(m.x, m.z) !== d); a.atkTarget = 0; break;
       case 'dir': if (!n(m.x) || !n(m.z)) return; if (Math.hypot(m.x, m.z) < 0.1) { if (a.order.t === 'dir') a.order = { t: 'none' }; return; } a.channel = null; { const L = Math.hypot(m.x, m.z); a.order = { t: 'dir', x: m.x / L, z: m.z / L }; } a.path = []; break;
       case 'atk': { const u = this.unit(m.uid); if (u && u.alive && u.team !== a.team && this.vis[a.team].has(u.uid)) { a.channel = null; a.order = { t: 'atk', uid: m.uid }; a.pathAt = 0; } break; }
+      case 'rest': if (a.channel?.what === 'rest') { a.channel = null; break; } if (a.channel || this.t - Math.max(a.combatAt, a.hurtAt) < 4 || !this.safe(a.x, a.z)) break; a.channel = { what: 'rest', end: this.t + 12, total: 12, id: 0, arg: 0 }; a.order = { t: 'none' }; a.path = []; break;
       case 'stop': a.order = { t: 'none' }; a.path = []; a.channel = null; break;
       case 'cast': if ('QWERDF'.includes(m.k)) this.cast(a, m.k, m.x, m.z); break;
       case 'use': { const p = m.kind === 'box' ? this.usable(m.id) : this.world.stations[m.id]; if (p) { a.channel = null; a.order = { t: 'use', kind: m.kind, id: m.id }; a.path = this.world.path(a, p); } break; }
@@ -322,7 +333,7 @@ export class Sim {
     for (const b of this.beasts) this.beastStep(b);
     this.projStep(); this.zoneStep();
     // 해가 뜨면 열린 상자가 다시 차고, 밤에는 짐승이 '초'를 더 떨어뜨린다
-    if (this.rule === 'std') { const d = this.day; if (d.i !== this.dayWas) { this.dayWas = d.i; this.ev('sky', { x: 0, z: 0 }, { all: 1, n: d.n, night: d.night ? 1 : 0 }); if (d.n >= 2) this.denSpawn(); if (!d.night) this.boxes.forEach((b, i) => { if (b.opened && !this.frozen[this.world.boxes[i].d]) { b.items = this.roll(this.world.boxes[i].d); b.at = 0; b.opened = false; } }); } }
+    if (this.rule === 'std') { this.weatherStep(); const d = this.day; if (d.i !== this.dayWas) { this.dayWas = d.i; this.ev('sky', { x: 0, z: 0 }, { all: 1, n: d.n, night: d.night ? 1 : 0 }); if (d.n >= 2) this.denSpawn(); if (!d.night) this.boxes.forEach((b, i) => { if (b.opened && !this.frozen[this.world.boxes[i].d]) { b.items = this.roll(this.world.boxes[i].d); b.at = 0; b.opened = false; } }); } }
     if (this.tick % 20 === 0) { this.beasts = this.beasts.filter(b => b.alive || b.camp >= 0); this.boxes.forEach((b, i) => { if (b.at && b.at <= t && !this.frozen[this.world.boxes[i].d]) { b.items = this.roll(this.world.boxes[i].d); b.at = 0; b.opened = false; } }); this.prints = this.prints.filter(p => p.until > t); }
     this.endStep();
   }
@@ -356,7 +367,7 @@ export class Sim {
   private tramStep() { this.trams.a = this.t * 0.35; const L = TRAM_LINE, r = 31 + Math.sin(this.trams.a) * 19; this.trams.x = L.from.x + L.dx * r; this.trams.z = L.from.z + L.dz * r; for (const u of [...this.actors, ...this.beasts]) if (u.alive && this.inTram(u, u.radius)) { const side = (u.x - this.trams.x) * -L.dz + (u.z - this.trams.z) * L.dx >= 0 ? 1 : -1; this.world.move(u, -L.dz * side * 0.5, L.dx * side * 0.5); } }
   inTram(p: Vec, pad: number) { const L = TRAM_LINE, dx = p.x - this.trams.x, dz = p.z - this.trams.z; return Math.abs(dx * L.dx + dz * L.dz) < 3.6 + pad && Math.abs(dx * -L.dz + dz * L.dx) < 1.2 + pad; }
   steam() { return this.t % 20 < 5; }
-  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; const dark = this.rule === 'std' && this.day.night ? 2 : 0; return (a as Actor).down ? 8 : VISION - dark + (a.lo?.core === 10 ? 1 : 0) + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
+  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; const dark = this.rule === 'std' && this.day.night ? 2 : 0; return (a as Actor).down ? 8 : VISION - dark - (this.wx === 2 ? 3 : 0) - ((a as Actor).channel?.what === 'rest' ? 3 : 0) + (a.lo?.core === 10 ? 1 : 0) + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
   bushAt(p: Vec) { for (let i = 0; i < this.world.bushes.length; i++) { const b = this.world.bushes[i]; if (Math.hypot(b.x - p.x, b.z - p.z) < b.r) return i; } return -1; }
   sees(eye: Vec, r: number, u: Unit, uBush: number, eBush: number) { const q = dist(eye, u); if (q > r) return false; if (q > 3 && ((uBush >= 0 && uBush !== eBush) || this.has(u, 'smoke'))) return false; return this.world.clear(eye.x, eye.z, u.x, u.z, 'see'); }
   private visionStep() {
@@ -377,6 +388,7 @@ export class Sim {
     if (this.tick % 4 === 0) { a.hist.push({ x: a.x, z: a.z }); if (a.hist.length > 10) a.hist.shift(); }
     if (a.dash) { const s = Math.min(a.dash.left, a.dash.sp * DT); const n = Math.ceil(s / 0.4); let stop = false; for (let i = 0; i < n && !stop; i++) { const ox = a.x, oz = a.z; this.world.move(a, a.dash.dx * s / n, a.dash.dz * s / n); if (Math.hypot(a.x - ox, a.z - oz) < 0.02) stop = true; if (a.dash.touch) for (const u of this.foes(a.team)) if (!a.dash.hits.has(u.uid) && dist(u, a) < 1 + u.radius) { a.dash.hits.add(u.uid); if (a.dash.touch(u)) { stop = true; break; } } } a.dash.left -= s; if (stop || a.dash.left <= 0.01) a.dash = null; return; }
     if (this.has(a, 'stun')) return;
+    if (a.channel?.what === 'rest') { if (a.channel.end - t < 11) this.heal(a, a.maxHp * 0.055 * DT); if (a.hp >= a.maxHp || !this.safe(a.x, a.z)) { a.channel = null; return; } }
     if (a.channel) { if (t >= a.channel.end) { const c = a.channel; a.channel = null; this.finish(a, c); } return; }
     this.moveStep(a);
   }
@@ -420,7 +432,7 @@ export class Sim {
     if (d === 4) { a.vel.x += (vx - a.vel.x) * 0.2; a.vel.z += (vz - a.vel.z) * 0.2; vx = a.vel.x; vz = a.vel.z; } else { a.vel.x = vx; a.vel.z = vz; }
     if (go) a.dir = Math.atan2(go.x, go.z); if (Math.abs(vx) + Math.abs(vz) < 0.05) return;
     const ox = a.x, oz = a.z; this.world.move(a, vx * DT, vz * DT); if (!a.down) this.train(a, 'move', Math.min(1, Math.hypot(a.x - ox, a.z - oz))); if (a.path.length && Math.hypot(a.x - ox, a.z - oz) < sp * DT * 0.15 && d !== 4) { const e = a.path[a.path.length - 1]; if (this.t > a.pathAt) { a.pathAt = this.t + 0.5; a.path = this.world.path(a, e); } }
-    if (d === 7 && this.t > a.trailAt) { a.trailAt = this.t + 0.35; this.prints.push({ x: a.x, z: a.z, until: this.t + 10 }); }
+    if (d === 7 && this.wx !== 1 && this.t > a.trailAt) { a.trailAt = this.t + 0.35; this.prints.push({ x: a.x, z: a.z, until: this.t + 10 }); }
   }
   private beastStep(b: Beast) {
     const t = this.t, B = BEAST[b.type];

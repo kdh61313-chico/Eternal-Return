@@ -55,7 +55,9 @@ export function think(s: Sim, a: Actor) {
   if (busy) return;
   const calm = s.t - Math.max(a.hurtAt, a.combatAt) > 4;
   if (a.hp < a.maxHp * 0.55 && !s.has(a, 'heal')) { const f = [2, 0, 1].find(i => a.cons[i]); if (f !== undefined) s.command(a, { c: 'eat', i: f }); }
+  if (a.channel?.what === 'rest') { if (!near.length && a.hp < a.maxHp * 0.92) return; s.command(a, { c: 'rest' }); }
   if (calm) { const id = s.nextCraft(a); if (id >= 0) return s.command(a, { c: 'craft', id, tune: a.lo.tunes[ITEMS[id].slot] }); const cp = s.nextComp(a); if (cp >= 0) return s.command(a, { c: 'comp', i: cp }); const need = s.need(a), food = [3, 4, 5].find(i => a.cons[i]); if (food !== undefined && a.level > 9 && near.length && ![...'abc'].some((_, i) => s.has(a, (['spice', 'sweet', 'broth'] as const)[i]))) s.command(a, { c: 'eat', i: food }); for (let i = 0; i < 10; i++) if (a.cons[i] < (i < 3 ? 2 : 1) && D.CONSUMABLES[i].mats.every(m => (a.bag.get(m) ?? 0) > 0 && !need.has(m))) { s.command(a, { c: 'make', i }); break; } }
+  if (calm && s.size === 1 && !near.length && a.hp < a.maxHp * 0.5 && !s.has(a, 'heal') && s.safe(a.x, a.z) && !doomed(here)) return void s.command(a, { c: 'rest' });
   // 신호와 아군 따라가기
   if (b.ping && b.ping.until > s.t) { if (b.ping.p === 1) return go(leader ?? districtCenter(here), '후퇴'); if (b.ping.p !== 4 && b.ping.p !== 5 && dist(a, b.ping) > 4) return go(b.ping, '신호', b.ping.p === 0); }
   // 시계탑: 부활, 구매, 태엽 감기

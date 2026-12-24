@@ -300,3 +300,5 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 .play .seg button{white-space:nowrap}.pdet{min-height:0}.pside .nextr{height:auto;min-height:0}
 @media(max-width:1150px) and (min-height:561px){.pdet{padding:16px 26px}.pdet h1{font-size:50px}.play .startd{width:150px;height:150px}.play .startd b{font-size:26px}.pside .nextr p,.pside section p{display:none}.play.page{grid-template-columns:230px 1fr 240px}.plist{padding-left:20px}.pside{padding-right:20px}.hbar nav button{padding:0 8px;font-size:16px}.who input{width:96px}}
 .day .edge{font-style:normal;font-weight:800;color:#14100a;background:#ffd257;padding:1px 7px;border-radius:3px;margin-left:8px}
+.day .wx{padding:1px 8px;border-radius:3px;background:#ffffff14;color:#dfe8ee;font-weight:700}.day .w1{background:#2d5f86;color:#dff1ff}.day .w2{background:#59646c;color:#fff}.day .w3{background:#5a4a98;color:#efe8ff}.day .fc{color:#ffd884}.mbtn .rst1{font:400 17px/1 var(--disp);color:#fff}
+.mob .mbtn{gap:5px}.mob .mbtn button{width:36px;height:40px;flex:none;padding:0}.mob .tt .th{display:none}

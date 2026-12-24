@@ -48,6 +48,11 @@ export const STALLS = [0, 1, 3, 4, 6, 7, 9, 10];
 export const GOODS: { cons?: number; leg?: 0 | 1; n: number; cost: number; from: number }[] = [{ cons: 0, n: 2, cost: 15, from: 0 }, { cons: 8, n: 1, cost: 20, from: 0 }, { cons: 7, n: 1, cost: 20, from: 0 }, { cons: 9, n: 1, cost: 30, from: 0 }, { leg: 0, n: 1, cost: 260, from: 600 }, { leg: 1, n: 1, cost: 260, from: 600 }];
 export const WATCH_TIME = 75, WATCH_R = 17, TRAM_CD = 30;
 /** 며칠째 낮인지 밤인지. 구역이 멈출 때마다 해가 지거나 뜬다 */
+/** 날씨. 4분부터 5분마다 바뀌고 60초 전에 알린다 */
+export const WEATHER = [
+  { n: '갬', s: '빗방울이 공중에 멈춰 있습니다' }, { n: '쏟아지는 비', s: '소리가 절반 거리까지만 들리고 발자국이 남지 않습니다' },
+  { n: '짙은 안개', s: '모두의 시야가 줄어듭니다' }, { n: '정전기', s: '대기시간이 빨리 줄지만 예고한 자리에 번개가 칩니다' }];
+export const W_START = 240, W_LEN = 300;
 export const dayAt = (T: { freeze: number[] }, t: number) => { const i = T.freeze.filter(q => t >= q).length; return { n: (i >> 1) + 1, night: i % 2 === 1, i }; };
 
 export interface Stats { atk: number; hp: number; def: number; as: number; ms: number; haste: number; pen: number; ls: number; ten: number; ah: number; skill: number }
