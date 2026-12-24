@@ -176,6 +176,13 @@ export const CHARS: CharDef[] = [
       E: { name: '돌풍', desc: '적을 밀어내고, 길 위의 아군과 자신은 빨라집니다.', cd: [15, 14, 13, 12, 11], range: 7, shape: 'line', w: 2.6 },
       R: { name: '태풍의 눈', desc: '천천히 나아가는 폭풍을 부릅니다. 한가운데는 고요해서 피해를 받지 않습니다.', cd: [85, 75, 65], range: 8, shape: 'circle', w: 5 } },
     build: [[13, 17, 19, 23], [13, 16, 19, 22], [14, 17, 20, 23]] },
+  { id: 5, name: '백서우', title: '우체부', role: '지원', line: '주소만 있으면 돼. 끝까지 가져다줄게.', hp: 800, hpL: 90, atk: 50, atkL: 4.6, def: 30, defL: 2.2, as: 0.84, ms: 6.45, range: 7.5, weapons: [10, 11], color: 0xd8505c,
+    passive: { name: '배달 완료', desc: '스킬로 아군을 회복시키거나 보호하면 둘 다 2초간 15% 빨라집니다. 혼자일 때는 자신을 도와도 빨라집니다.' },
+    skills: { Q: { name: '속달', desc: '편지를 던집니다. 지나간 적은 피해를 받고 아군은 회복합니다. 적에게 닿으면 답장이 와서 자신도 조금 회복합니다.', cd: [7, 6.5, 6, 5.5, 5], range: 11, shape: 'line', w: 1 },
+      W: { name: '소포', desc: '상자를 둡니다. 아군이 다가가면 열려 보호막을 주고, 주변 적에게 피해와 둔화를 줍니다. 2개까지 놓을 수 있습니다.', cd: [14, 13, 12, 11, 10], range: 8, shape: 'circle', w: 2.6 },
+      E: { name: '추신', desc: '14m 안의 마지막에 도운 아군 곁으로 달려갑니다. 없으면 조준한 쪽으로 짧게 달립니다. 도착하면 둘레의 적을 느리게 합니다.', cd: [15, 14, 13, 12, 11], range: 5, shape: 'line', w: 1 },
+      R: { name: '긴급 전보', desc: '거리에 상관없이 팀 전체에 보호막을 주고 둔화와 속박을 풉니다. 받은 사람 둘레의 적은 피해를 입고 잠깐 멈춥니다.', cd: [90, 80, 70], range: 4, shape: 'self' } },
+    build: [[13, 16, 19, 22], [12, 16, 18, 21], [14, 17, 20, 23]] },
 ];
 export const WEAPON_SKILL: SkillDef[] = [
   { name: '땅울림', desc: '주변 땅을 울려 피해를 주고 느리게 합니다.', cd: [22], range: 4.6, shape: 'self' },
@@ -188,6 +195,8 @@ export const WEAPON_SKILL: SkillDef[] = [
   { name: '걸어 당기기', desc: '갈고리를 던져 처음 맞은 적을 앞으로 끌어옵니다.', cd: [22], range: 8, shape: 'line', w: 0.9 },
   { name: '역풍', desc: '주변의 적을 밀어내고 2초간 빨라집니다.', cd: [22], range: 4, shape: 'self' },
   { name: '병 깨기', desc: '병을 던져 피해를 주고, 깨진 자리에 2초간 비를 내립니다.', cd: [18], range: 8.5, shape: 'circle', w: 2.2 },
+  { name: '반송', desc: '가방을 휘둘러 앞의 적을 밀어내고 1초간 느리게 합니다.', cd: [20], range: 4.2, shape: 'cone', w: 0.95 },
+  { name: '출발 신호', desc: '나팔을 불어 앞의 적에게 피해를 주고, 가까운 아군과 자신이 2.5초간 빨라집니다.', cd: [20], range: 6.5, shape: 'cone', w: 0.5 },
 ];
 export const GADGETS: SkillDef[] = [
   { name: '되감기', desc: '2초 전 위치로 돌아갑니다.', cd: [70], range: 0, shape: 'self' },
@@ -233,17 +242,17 @@ export const EMOTES = ['고마워요', '미안해요', '잘했어요', '같이 �
 export const POTS = [2, 5, 8, 11], WEIRS = [0, 3, 6, 9], POT_CD = 75, WEIR_CD = 90;
 /** 태엽 배달부: 값은 1.6배, 12초 뒤 주문한 자리에 떨어진다. 먼저 줍는 사람이 임자 */
 export const COURIER = { mul: 1.6, wait: 12, cd: 45 }, WANTED = 3;
-export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기'];
+export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기', '가는 중', '여기 지켜', '적 발견', '도와줘', '스킬 준비됨', '잘했어'];
 
 // 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다
 export interface Clock { k: number; freeze: number[]; shrink: number; end: number; revive: number; solo: number; cand: number; lock: number; objs: [ObjKind, number][] }
 export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply' | 'willow' | 'star' | 'keeper' | 'tide';
 export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['willow', 240], ['willow', 240], ['supply', 375], ['star', 450], ['rift', 500], ['rift', 500], ['giant', 610], ['willow', 660], ['supply', 720], ['star', 790], ['keeper', 870], ['tide', 870], ['supply', 975], ['willow', 1020], ['giant', 1095], ['star', 1170], ['supply', 1215], ['warden', 1335], ['star', 1400], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
 /** 솔로와 듀오에서만 쓰는 보정: 주는 피해, 받는 피해 (도해온, 리브, 모란) */
-export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84], [1.06, 0.93], [1, 1]];
-export const SOLO = [[1.03, 0.86], [1.0, 1.0], [0.98, 0.88], [1.14, 0.82], [1.18, 0.8]];
+export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84], [1.06, 0.93], [1, 1], [1, 1]];
+export const SOLO = [[1.01, 0.88], [1.0, 1.0], [0.98, 0.88], [1.17, 0.8], [1.24, 0.76], [1.1, 0.87]];
 /** 결투장 한 명씩 겨룰 때의 보정 */
-export const ONE = [[0.89, 1.12], [1.07, 0.93], [0.94, 1.06], [1.09, 0.92], [1.24, 0.81]];
+export const ONE = [[0.89, 1.12], [1.03, 0.97], [0.985, 1.015], [1.09, 0.92], [1.24, 0.81], [1.1, 0.9]];
 export const PVP = 1.66, DOWN_TIME = 20, RESCUE_TIME = 5;
 
 /** 숙련도: 무기 하나와 생활 넷, 각각 1~10단계 */
@@ -266,6 +275,7 @@ export const FORKS: Fork[][] = [
   [{ k: 'Q', name: '두 번째 바늘', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 들어갑니다.', echo: 0.45 }, { k: 'Q', name: '빠른 손놀림', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '가시 매듭', desc: '피해가 60% 커집니다.', dmg: 1.6 }, { k: 'W', name: '붉은 실', desc: '맞은 적마다 최대 체력의 7%를 회복합니다.', heal: 0.07 }, { k: 'E', name: '안감', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.13 }, { k: 'E', name: '이어 꿰기', desc: '적을 맞히면 남은 대기시간이 45% 줄어듭니다.', refund: 0.45 }],
   [{ k: 'Q', name: '잔불', desc: '맞은 적에게 0.6초 뒤 피해의 40%가 한 번 더 들어갑니다.', echo: 0.4 }, { k: 'Q', name: '잰 빗질', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '젖은 재', desc: '맞은 적이 2.5초간 45% 느려집니다.', slow: 0.45 }, { k: 'W', name: '재 속의 숨', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '가벼운 발', desc: '쓴 뒤 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }, { k: 'E', name: '짧은 굴뚝', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }],
   [{ k: 'Q', name: '장대비', desc: '맞은 적이 1.5초간 30% 느려집니다.', slow: 0.3 }, { k: 'Q', name: '잦은 비', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '메아리 천둥', desc: '맞은 적에게 0.6초 뒤 피해의 35%가 한 번 더 들어갑니다.', echo: 0.35 }, { k: 'W', name: '빠른 예보', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'E', name: '바람막이', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '순풍', desc: '쓴 뒤 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }],
+  [{ k: 'Q', name: '독촉장', desc: '맞은 적이 1.5초간 30% 느려집니다.', slow: 0.3 }, { k: 'Q', name: '당일 배송', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '묶음 배송', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '취급 주의', desc: '상자가 터질 때 맞은 적에게 0.6초 뒤 피해의 35%가 한 번 더 들어갑니다.', echo: 0.35 }, { k: 'E', name: '완충재', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '지름길', desc: '쓴 뒤 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }],
 ];
 
 /** 장비 목표에 필요한 기본 재료 전체 (전설 제외) */

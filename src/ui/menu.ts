@@ -16,7 +16,7 @@ function mount(el: HTMLElement) {
 const RI = (d: string) => `<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const RULE_ICON: Record<Rule, string> = { std: RI('<path d="M4 25h24M7 25v-9l5-3v12M12 25V8l7-4v21M19 25V12l6 3v10"/><path d="M15 11v2M15 17v2M22 18v2"/>'), bells: RI('<path d="M16 5c5 0 7 4 7 9v5l2 3H7l2-3v-5c0-5 2-9 7-9zM16 5V2.6M13.6 25a2.5 2.5 0 0 0 4.8 0"/><path d="M4 12c0-3 1-5 2.500-6.500M28 12c0-3-1-5-2.500-6.500"/>'), arena: RI('<path d="M6 5l14 17M26 5 12 22M17 25l5-5M10 20l5 5M8 24l-3 3M24 24l3 3"/>'), night: RI('<path d="M16 3v3M10 9h12l-2 14h-8zM8 9h16M11 27h10M16 13c2 2 2 4 0 6-2-2-2-4 0-6z"/>'), lab: RI('<circle cx="16" cy="16" r="11"/><circle cx="16" cy="16" r="5.500"/><path d="M16 2v5M16 25v5M2 16h5M25 16h5"/>') };
 /** 캐릭터 성향 다섯 칸: 공격, 방어, 기동, 난이도 */
-const POW = [[3, 5, 2, 2], [4, 1, 3, 3], [5, 2, 5, 5], [4, 3, 4, 3], [5, 1, 2, 4]];
+const POW = [[3, 5, 2, 2], [4, 1, 3, 3], [5, 2, 5, 5], [4, 3, 4, 3], [5, 1, 2, 4], [2, 3, 4, 3]];
 export const statText = (s: Partial<Stats>) => Object.entries(s).filter(([, v]) => v).map(([k, v]) => `${STAT_NAME[k as keyof Stats]} +${isPct(k as keyof Stats) ? Math.round(v! * 100) + '%' : v}`).join(', ');
 /** 메뉴 뒤에 보이는 3D 무대 */
 export class Stage { r: T.WebGLRenderer; s = new T.Scene(); c = new T.PerspectiveCamera(30, 1, 0.1, 100); rigs: CharRig[] = []; on = true; private ch = -1; private w = -1; private t = 0; private last = 0; prep = false; shift = 0; private g = new T.Group();
@@ -76,7 +76,7 @@ export class Menu {
           h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `${RULES[last.rule].name} ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
           h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
         h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
-      h('span.ver', {}, '0.11')));
+      h('span.ver', {}, '0.12')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {

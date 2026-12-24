@@ -368,3 +368,7 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 @media(max-width:1180px),(max-height:680px){.hud.pc .fork{zoom:.72;bottom:150px}}.mob .fork:not(.mini2){zoom:.86}.mob .fork.mini2{bottom:70px}
 .mob .top .pips{padding:2px 8px;gap:3px;margin-top:2px}.mob .top .pips i{width:9px;height:3px}.mob .top .pips i.key{height:5px}.mob .top .pips span{font-size:9.5px;margin-left:4px}
 .play .pm svg{top:0;transform:none;height:72%;right:0}
+
+/* 0.12: 신호 12종, 관전 전환 */
+.wheel{width:330px;height:330px}.wheel::after{content:"";position:absolute;inset:62px;border-radius:50%;border:1px solid #c99a5544}.wheel span{white-space:nowrap}.mob .wheel{zoom:.86}
+.swap{display:flex;gap:8px;justify-content:center;margin:10px 0 2px}.swap button{pointer-events:auto;padding:8px 18px;min-height:40px;font-size:14px}
