@@ -209,6 +209,12 @@ export const RULES: Record<Rule, { name: string; desc: string; time: string; siz
 export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' ? 2 : 1;
 /** 등불 야간 경비의 파도: 짐승 종류와 수 (한 사람 기준) */
 export const WAVES: [number, number][][] = [[[0, 4]], [[0, 4], [1, 2]], [[1, 5]], [[6, 1], [0, 3]], [[2, 2], [0, 5]], [[1, 5], [2, 2]], [[2, 4], [1, 3]], [[7, 1], [1, 3]]];
+/** 몸짓: 가까이 보이는 사람 모두에게 뜬다 */
+export const EMOTES = ['고마워요', '미안해요', '잘했어요', '같이 가요', '제법인데요', '하하'];
+/** 채집 자리: 약초 화분과 통발 */
+export const POTS = [2, 5, 8, 11], WEIRS = [0, 3, 6, 9], POT_CD = 75, WEIR_CD = 90;
+/** 태엽 배달부: 값은 1.6배, 12초 뒤 주문한 자리에 떨어진다. 먼저 줍는 사람이 임자 */
+export const COURIER = { mul: 1.6, wait: 12, cd: 45 }, WANTED = 3;
 export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기'];
 
 // 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다

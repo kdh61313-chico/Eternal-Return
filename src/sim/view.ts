@@ -14,6 +14,7 @@ function unitView(s: Sim, u: Unit, viewer: number): UView {
 }
 import { ITEMS } from './data.ts'; const ITEMTIER = (id: number) => ITEMS[id].tier;
 export interface View { [k: string]: any; t: number; units: UView[]; me: any; ev: Ev[] }
+const D_MUL = 1.6;
 export function makeView(s: Sim, a: Actor, evs: Ev[]): View {
   let eye = a, spec = 0; if (!a.alive) { const m = s.actors.find(x => x.team === a.team && x.alive); if (m) { eye = m; spec = m.uid; } else if (!a.reviveAt && !s.teams[a.team].alive) { const m2 = s.actors.find(x => x.uid === a.hurtBy && x.alive) ?? s.actors.find(x => x.alive); if (m2) { eye = m2; spec = m2.uid; } } }
   const vis = s.vis[eye.team], units: UView[] = []; for (const x of s.actors) if (x.alive && (x.team === eye.team || vis.has(x.uid))) units.push(unitView(s, x, eye.team)); for (const b of s.beasts) if (b.alive && (vis.has(b.uid) || (b.type === 5 && b.team === eye.team))) units.push(unitView(s, b, eye.team));
@@ -29,6 +30,7 @@ export function makeView(s: Sim, a: Actor, evs: Ev[]): View {
     units, projs: s.projs.filter(p => seeP(p)).map(p => ({ i: p.id, x: r1(p.x), z: r1(p.z), a: r1(Math.atan2(p.dx, p.dz)), l: p.look, m: p.team === eye.team ? 1 : 0 })),
     zones: s.zones.filter(z => near(z) && (z.team === eye.team || z.team < 0 || (z.look !== 'trap' && z.look !== 'ward' && seeP(z)))).map(z => ({ i: z.id, l: z.look, x: r1(z.x), z: r1(z.z), r: z.r, n: z.items?.length ?? 0, m: z.look === 'pad' ? (s.t >= z.ready! ? 1 : 0) : z.team === eye.team ? 1 : 0 })),
     prints: s.prints.filter(p => near(p) && seeP(p)).map(p => ({ x: r1(p.x), z: r1(p.z), l: Math.round(p.until - s.t) })), empties, seen,
+    wanted: s.wanted, recap: a.alive ? [] : a.recap ?? [], order: s.rule === 'std' ? [Math.max(0, Math.ceil((a.orderAt ?? 0) - s.t)), D_MUL] : [999, 0],
     dens: s.dens.map(q => [q.kind, q.d, r1(q.x), r1(q.z), q.uids.length]), edge: Math.max(0, Math.ceil((a.st.find(x => x.k === 'edge' && x.until > s.t)?.until ?? 0) - s.t)),
     objs: s.objs.filter(o => o.d >= 0 && o.state !== 'done').map(o => ({ k: o.kind, x: r1(o.x), z: r1(o.z), d: o.d, at: o.at, s: o.state, p: Math.round(o.prog / o.need * 100) / 100, m: o.team === eye.team ? 1 : 0, c: o.contested ? 1 : 0 })),
     me: { u: a.uid, tm: a.team, n: a.name, alive: a.alive, x: r1(a.x), z: r1(a.z), hp: Math.ceil(a.hp), mx: a.maxHp, sh: a.shieldUntil > s.t ? Math.round(a.shield) : 0, lv: a.level, xp: Math.round(a.xp / xpNeed(a.level) * 100) / 100, pts: a.pts, sk: a.sk, k: a.kills, as: a.assists, dmg: Math.round(a.dealt), gauge: Math.round(a.gauge), down: a.down ? Math.ceil(a.down - s.t) : 0, helped: a.helper ? 1 : 0, fork: a.fork, canFork: a.fork < 0 && a.level >= FORK_LEVEL ? 1 : 0, core: a.lo.core, cos: a.lo.cos ?? [0, 0, 0], rv: a.reviveAt ? Math.ceil(a.reviveAt - s.t) : 0, place: a.place, range: s.range(a) },

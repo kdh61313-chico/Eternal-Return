@@ -4,7 +4,7 @@ import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { modeGoal } from './modes.ts';
 import { dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
 
-export interface Brain { lampAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
+export interface Brain { lampAt?: number; pickAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
 export const newBrain = (r: Rng, skill: number): Brain => ({ style: r.int(3) as 0, skill, next: r.next(), empty: new Map(), ping: null, route: [], pos: { x: 0, z: 0 }, stuck: 0, roam: null, roamAt: 0, fleeUntil: 0, castAt: 0, goal: '' });
 const REACT = [0.55, 0.34, 0.2], ERR = [2.2, 1.1, 0.45], CASTGAP = [1.5, 0.8, 0.4];
@@ -57,6 +57,7 @@ export function think(s: Sim, a: Actor) {
   if (a.hp < a.maxHp * 0.55 && !s.has(a, 'heal')) { const f = [2, 0, 1].find(i => a.cons[i]); if (f !== undefined) s.command(a, { c: 'eat', i: f }); }
   if (a.channel?.what === 'rest') { if (!near.length && a.hp < a.maxHp * 0.92) return; s.command(a, { c: 'rest' }); }
   if (calm) { const id = s.nextCraft(a); if (id >= 0) return s.command(a, { c: 'craft', id, tune: a.lo.tunes[ITEMS[id].slot] }); const cp = s.nextComp(a); if (cp >= 0) return s.command(a, { c: 'comp', i: cp }); const need = s.need(a), food = [3, 4, 5].find(i => a.cons[i]); if (food !== undefined && a.level > 9 && near.length && ![...'abc'].some((_, i) => s.has(a, (['spice', 'sweet', 'broth'] as const)[i]))) s.command(a, { c: 'eat', i: food }); for (let i = 0; i < 10; i++) if (a.cons[i] < (i < 3 ? 2 : 1) && D.CONSUMABLES[i].mats.every(m => (a.bag.get(m) ?? 0) > 0 && !need.has(m))) { s.command(a, { c: 'make', i }); break; } }
+  if (calm && !near.length && s.rule === 'std' && s.t > 120) { const w = s.need(a), raw = [...w.keys()].filter(m => m < 20); if (raw.length && raw.length <= 2 && s.t >= (a.orderAt ?? 0) && a.sec > s.orderCost(a, raw[0]) + 70 && s.rng.next() < 0.02) s.command(a, { c: 'order', m: raw[0] }); if (s.t > (b.pickAt ?? 0)) { b.pickAt = s.t + 5; const i = s.world.stations.findIndex((q, n) => (q.kind === 'weir' || (q.kind === 'pot' && a.cons[0] < 4)) && dist(q, a) < 12 && s.stationCd[n] <= s.t && !doomed(q.d)); if (i >= 0) return void s.command(a, { c: 'use', kind: 'station', id: i }); } if (a.order.t === 'use' && a.order.kind === 'station' && a.path.length) return; }
   if (calm && s.size === 1 && !near.length && a.hp < a.maxHp * 0.5 && !s.has(a, 'heal') && s.safe(a.x, a.z) && !doomed(here)) return void s.command(a, { c: 'rest' });
   // 신호와 아군 따라가기
   if (b.ping && b.ping.until > s.t) { if (b.ping.p === 1) return go(leader ?? districtCenter(here), '후퇴'); if (b.ping.p !== 4 && b.ping.p !== 5 && dist(a, b.ping) > 4) return go(b.ping, '신호', b.ping.p === 0); }
