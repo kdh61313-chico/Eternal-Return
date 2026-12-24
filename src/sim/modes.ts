@@ -21,7 +21,7 @@ export function setupMode(s: Sim) {
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 720;
   } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
-  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900][s.actors[0].lo.char] : 0); g.until = 12; }
+  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900, 600][s.actors[0].lo.char] : 0); g.until = 12; }
   const lv = { std: 1, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, bells: 1, arena: 2, night: 1, lab: 2 }[r];
   for (const a of s.actors) { levelTo(s, a, lv); gearUp(s, a, g.tier); a.cons[0] = 2; a.cons[9] = 1; if (a.bot) a.fork = s.rng.int(6); home(s, a); fresh(s, a); }
   if (r === 'arena') round(s); if (r === 'lab') for (const k of [-1, 0, 1]) s.spawnBeast(8, s.world.nearestOpen({ x: c.x + k * 5, z: c.z - 9 }));
@@ -64,6 +64,9 @@ function core(s: Sim, v: number) { s.gm.core -= v; if (s.tick % 4 === 0) s.ev('l
 /** 연습장 단추: 0 대기시간 초기화, 1 레벨, 2 장비 등급, 3 상대 부르기, 4 체력 회복 */
 export function labCmd(s: Sim, a: Actor, i: number) {
   if (i === 0) for (const k of 'QWERDF') a.cd[k as 'Q'] = 0; if (i === 1) { levelTo(s, a, a.level >= D.MAX_LEVEL ? a.level : Math.min(D.MAX_LEVEL, a.level + 4)); } if (i === 2) { s.gm.tier = (s.gm.tier + 1) % 4; gearUp(s, a, s.gm.tier); } if (i === 4) fresh(s, a);
+  // 첫 수업: 맨손으로 바꾸고 첫 무기의 재료가 든 상자를 옆에 둔다. 6은 약한 짐승 한 마리
+  if (i === 5) { a.equip[0] = null; a.bag.clear(); s.recalc(a); const near = s.world.boxes.map((b, j) => ({ j, d: dist(b, a) })).sort((x, y) => x.d - y.d)[0]; s.boxes[near.j].items = [...D.ITEMS[D.LINES[a.lo.weapon].items[0]].mats]; s.boxes[near.j].opened = false; }
+  if (i === 6 && !s.beasts.some(b => b.alive && b.type === 1)) { const b = s.spawnBeast(1, s.world.nearestOpen({ x: a.x + 5, z: a.z - 4 })); b.target = a.uid; }
   if (i === 3) for (const b of s.beasts) if (b.type < 8) b.alive = false; if (i === 3) { const b = s.spawnBeast(2, s.world.nearestOpen({ x: s.gm.spot.x, z: s.gm.spot.z - 6 })); b.target = a.uid; }
 }
 /** 생존이 아닌 놀이에서 봇이 할 일. 싸울 상대와 갈 곳을 정한다 */

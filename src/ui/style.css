@@ -306,6 +306,27 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 .emo{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:flex;gap:6px;padding:8px;background:var(--glass);pointer-events:auto}
 .emo button{padding:9px 13px;font-size:14px;white-space:nowrap}.emo em{font-style:normal;opacity:.55;margin-right:7px;font-size:12px}
 .wtd{position:absolute;top:150px;left:10px;display:grid;gap:4px;padding:8px 12px;background:var(--glass);border-left:2px solid #ff8a6a;font-size:12.5px;white-space:nowrap;text-shadow:0 1px 3px #000;pointer-events:none}
-.wtd b{color:#ff8a6a}.wtd em{font-style:normal;color:#ffc860}.wtd .me{color:#8fdcff}.mob .wtd{display:none}
+.wtd b{color:#ff8a6a}.wtd em{font-style:normal;color:#ffc860}.wtd .me{color:#8fdcff}.mob .wtd{top:max(96px,env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));padding:4px 8px;font-size:10.5px;gap:2px}
 .rcp{margin:10px 0;display:grid;gap:5px;text-align:left;font-size:13px}.rcp div{display:grid;grid-template-columns:120px 1fr 48px;gap:9px;align-items:center}.rcp span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rcp i{height:7px;background:#ffffff1c}.rcp u{display:block;height:100%;background:#e0604c}.rcp em{font-style:normal;text-align:right}
+
+/* 이그나의 열기 */
+.heat{height:6px;margin-top:3px;background:#1a1311;border:1px solid #3d2a20;position:relative;overflow:hidden}
+.heat[hidden]{display:none}
+.heat::before{content:'';position:absolute;inset:0;transform-origin:left;transform:scaleX(var(--h,0));background:linear-gradient(90deg,#8a3a1c,#f07a2c 60%,#ffd070);transition:transform .12s linear}
+.heat::after{content:'';position:absolute;left:65%;top:0;bottom:0;width:1px;background:#ffe2a0aa}
+.heat.max{border-color:#ffb050;box-shadow:0 0 8px #ff7a3077}
+
+/* 첫 수업 */
+.learn{display:grid;gap:3px;text-align:left;padding:14px 18px;background:linear-gradient(100deg,#6a3a1c,#2a1c18);border:0;border-left:4px solid #ffb050;width:100%;height:auto;min-height:0}
+.learn b{font-size:17px;color:#ffe6b8}.learn span{font-size:13px;color:#e0b890}.learn:hover{background:linear-gradient(100deg,#86491f,#35221b)}
+.relearn{padding:8px 18px}
+.lesson{position:absolute;left:50%;top:128px;transform:translateX(-50%);display:flex;align-items:center;gap:18px;width:min(600px,calc(100vw - 32px));padding:14px 16px 14px 20px;background:#0a121bf2;border-left:4px solid var(--brass);z-index:6;pointer-events:auto}
+.lesson .ln{display:flex;align-items:baseline;gap:4px;color:#9fb0bc;white-space:nowrap}.lesson .ln b{font-size:38px;line-height:1;color:var(--brass)}
+.lesson .lx{flex:1;min-width:0}.lesson h3{margin:0;font-size:19px;display:flex;align-items:center;gap:10px}.lesson p{margin:3px 0 0;font-size:14.5px;line-height:1.45;color:#c4d0d8}.lesson .gain{color:#ffd070}
+.lesson .lb{height:4px;background:#22303c;margin-top:9px;overflow:hidden}.lesson .lb i{display:block;height:100%;background:var(--brass);transform:scaleX(0);transform-origin:left;transition:transform .2s}
+.lesson.ok{border-left-color:#6fe0a0}.lesson.ok .lb i{background:#6fe0a0}.lesson .skip{font-size:13px;padding:6px 12px;white-space:nowrap}
+.lesson.fin .lx{flex:none}.lesson.fin{flex-direction:column;align-items:stretch;gap:12px}.lesson .two{display:flex;gap:10px}.lesson .two button{flex:1}
+.mob .lesson{top:max(56px,env(safe-area-inset-top));width:min(430px,58vw);padding:7px 10px;gap:10px}.mob .lesson .ln b{font-size:26px}.mob .lesson h3{font-size:15px}.mob .lesson p{font-size:12px}.mob .lesson .lb{margin-top:5px}
+@media(max-height:560px){.learn{padding:7px 10px}.learn b{font-size:13px}.learn span{font-size:11px}}
+.les #fork,.les .labt{display:none}

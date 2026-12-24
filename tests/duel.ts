@@ -1,6 +1,6 @@
 // 같은 장비의 봇끼리 싸움을 붙여 교전 길이를 잰다
 import { Sim } from '../src/sim/sim.ts'; import { fill } from '../src/sim/setup.ts'; import { Rng } from '../src/sim/world.ts'; import { CHARS, chain } from '../src/sim/data.ts';
-const med = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1] ?? 0, wins = [0, 0, 0], n = [0, 0, 0];
+const med = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1] ?? 0, wins = CHARS.map(() => 0), n = CHARS.map(() => 0);
 for (const [name, tier, lv] of [['희귀 7레벨', 1, 7], ['영웅 13레벨', 2, 13], ['영웅 18레벨', 2, 18]] as const) for (const size of [1, 3]) { const L: number[] = [];
   for (let g = 0; g < 45; g++) { const mode = size === 1 ? 'solo' : 'squad', s = new Sim({ mode, seed: g * 7 + 1, difficulty: 1, players: fill(mode, [], new Rng(g * 7 + 1)) }); s.beasts = []; s.t = 1900; s.tick = 38000; s.objs = []; s.T = { ...s.T, freeze: [], shrink: 1e9 }; const A = s.actors.slice(0, size), B = s.actors.slice(size, size * 2);
     for (const o of s.actors.slice(size * 2)) { o.alive = false; o.reviveAt = 0; o.bot = null; } for (const q of s.teams) if (q.id > 1) q.alive = false;

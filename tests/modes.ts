@@ -1,7 +1,7 @@
 // 생존 말고 다른 놀이가 제때, 오류 없이 끝나는지 봇끼리 돌려 본다
 import { Sim } from '../src/sim/sim.ts'; import { fill } from '../src/sim/setup.ts'; import { Rng } from '../src/sim/world.ts'; import { CHARS, RULES, type Rule } from '../src/sim/data.ts';
 const N = +(process.argv[2] ?? 6), only = process.argv[3]; let bad = 0;
-for (const rule of ['bells', 'arena', 'night'] as Rule[]) if (!only || only === rule) for (const mode of RULES[rule].sizes) { let len = 0, k = 0, w = 0; const cw = [0, 0, 0], cn = [0, 0, 0], ex: string[] = [], t0 = Date.now();
+for (const rule of ['bells', 'arena', 'night'] as Rule[]) if (!only || only === rule) for (const mode of RULES[rule].sizes) { let len = 0, k = 0, w = 0; const cw = CHARS.map(() => 0), cn = CHARS.map(() => 0), ex: string[] = [], t0 = Date.now();
   for (let g = 0; g < N; g++) { const seed = 500 + g * 31, s = new Sim({ mode, seed, rule, difficulty: 1, players: fill(mode, [], new Rng(seed), rule) }); while (!s.over && s.t < 1200) { s.step(); s.events.length = 0; for (const a of s.actors) if (!isFinite(a.x + a.z + a.hp)) throw new Error('잘못된 값'); } if (!s.over) { bad++; console.log('끝나지 않음', rule, mode, seed); } len += s.t; if (s.winner === 0) w++; for (const a of s.actors) { k += a.kills; cn[a.lo.char]++; if (a.place === 1) cw[a.lo.char]++; } ex.push(rule === 'bells' ? s.gm.score.map(Math.floor).join(':') : rule === 'arena' ? s.gm.wins.join(':') : `${s.gm.wave}파`); }
   console.log(`[${RULES[rule].name} ${mode}] 평균 ${(len / N / 60).toFixed(1)}분, 처치 ${(k / N).toFixed(1)}, 첫 팀 승 ${w}/${N}, ${CHARS.map((c, i) => c.name + ' ' + (cw[i] / Math.max(1, cn[i]) * 100).toFixed(0) + '%').join(' ')} | ${ex.join(' ')} | ${((Date.now() - t0) / N / 1000).toFixed(1)}s/판`); }
 console.log(bad ? `문제 ${bad}건` : '문제 없음'); process.exit(bad ? 1 : 0);

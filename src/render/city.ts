@@ -1,4 +1,5 @@
 // 도시: 땅 셰이더, 건물, 소품. 충돌 모양은 sim/world.ts 가 정하고 여기서는 그 위에 모델을 맞춰 얹는다.
+import { dress } from './district.ts';
 import * as T from 'three';
 import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, landAt, offRoad, onBridge, roads, SITES, waters, type Pt } from '../sim/layout.ts';
 import { Rng, type Block, type World } from '../sim/world.ts';
@@ -69,17 +70,18 @@ float wob = (noise(vP * vec2(1.2, 3.4)) - 0.5) * 0.7; for (int i = 0; i < 20; i+
 
 /** 화면에서 캐릭터를 가리는 부분만 점점이 지우는 재질 */
 export const cut = { ...GEO, uEye: { value: new T.Vector3() }, uRes: { value: new T.Vector2(1, 1) }, uFz: { value: new Array(13).fill(0) as number[] } };
-const mats = new Map<T.Texture | null, T.MeshToonMaterial>();
-export function cityMat(map: T.Texture | null): T.MeshToonMaterial {
-  let m = mats.get(map); if (m) return m; m = new T.MeshToonMaterial({ map, gradientMap: toon.gradientMap, vertexColors: !map }); mats.set(map, m);
+const mats = new Map<T.Texture | null | string, T.MeshToonMaterial>();
+/** vivid: 구역의 상징물. 색을 살리고 기와 무늬를 넣지 않는다 */
+export function cityMat(map: T.Texture | null, vivid = false): T.MeshToonMaterial {
+  const id = vivid ? 'vivid' : map; let m = mats.get(id); if (m) return m; m = new T.MeshToonMaterial({ map, gradientMap: toon.gradientMap, vertexColors: !map }); mats.set(id, m); if (vivid) m.customProgramCacheKey = () => 'vivid';
   m.onBeforeCompile = s => { Object.assign(s.uniforms, cut); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWp = (modelMatrix * wq).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uEye; uniform vec2 uRes; uniform float uFz[13]; uniform sampler2D uZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 vec2 sp = gl_FragCoord.xy / uRes - uEye.xy; sp.x *= uRes.x / uRes.y; float hole = 1.0 - smoothstep(0.075, 0.15, length(sp * vec2(1.0, 0.85)));
 if (vWp.y > 0.5 && gl_FragCoord.z < uEye.z) { float d = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (d < hole * 0.86) discard; }`)
       .replace('#include <opaque_fragment>', `int wi = int(texture2D(uZ, (vWp.xz + ${FO}.0) / ${FS}.0).r * 255.0 + 0.5); float fz = uFz[wi > 12 ? 0 : wi];
-float lum = dot(outgoingLight, vec3(0.3, 0.56, 0.14)); outgoingLight = mix(vec3(lum), outgoingLight, 0.3) * vec3(0.6, 0.68, 0.82); outgoingLight *= mix(0.6, 1.0, smoothstep(0.0, 2.6, vWp.y));
+float lum = dot(outgoingLight, vec3(0.3, 0.56, 0.14)); outgoingLight = mix(vec3(lum), outgoingLight, ${vivid ? '0.82' : '0.3'}) * ${vivid ? 'vec3(0.74, 0.76, 0.84)' : 'vec3(0.6, 0.68, 0.82)'}; outgoingLight *= mix(0.6, 1.0, smoothstep(0.0, 2.6, vWp.y));
 // 지붕: 젖은 기와와 고인 물. 위를 보는 면만 어둡게 하고 이음매를 긋는다
-vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y > 2.4) { vec2 q = vWp.xz * vec2(0.9, 1.5); q.x += mod(floor(q.y), 2.0) * 0.5; vec2 e = abs(fract(q) - 0.5); float seam = smoothstep(0.44, 0.49, max(e.x, e.y)), id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), wet = smoothstep(0.1, 0.75, sin(vWp.x * 0.7 + sin(vWp.z * 0.9) * 1.6) * 0.5 + 0.5); outgoingLight = mix(outgoingLight * vec3(0.3, 0.35, 0.44), vec3(0.06, 0.085, 0.12), wet * 0.45) * (0.82 + id * 0.36) * (1.0 - seam * 0.45); } if (fz > 0.0) { float g = dot(outgoingLight, vec3(0.34, 0.5, 0.16)); outgoingLight = mix(outgoingLight, vec3(0.62, 0.58, 0.86) * (g * 1.1 + 0.06) + vec3(0.12, 0.1, 0.2) * smoothstep(0.0, 4.0, vWp.y), 0.8 * fz); }
+vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y > ${vivid ? '99.0' : '2.4'}) { vec2 q = vWp.xz * vec2(0.9, 1.5); q.x += mod(floor(q.y), 2.0) * 0.5; vec2 e = abs(fract(q) - 0.5); float seam = smoothstep(0.44, 0.49, max(e.x, e.y)), id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), wet = smoothstep(0.1, 0.75, sin(vWp.x * 0.7 + sin(vWp.z * 0.9) * 1.6) * 0.5 + 0.5); outgoingLight = mix(outgoingLight * vec3(0.3, 0.35, 0.44), vec3(0.06, 0.085, 0.12), wet * 0.45) * (0.82 + id * 0.36) * (1.0 - seam * 0.45); } if (fz > 0.0) { float g = dot(outgoingLight, vec3(0.34, 0.5, 0.16)); outgoingLight = mix(outgoingLight, vec3(0.62, 0.58, 0.86) * (g * 1.1 + 0.06) + vec3(0.12, 0.1, 0.2) * smoothstep(0.0, 4.0, vWp.y), 0.8 * fz); }
 #include <opaque_fragment>`); };
   return m;
 }
@@ -106,7 +108,7 @@ export class City {
     world.bushes.forEach((b, i) => { for (let j = 0; j < 2; j++) { const a = i * 2.1 + j * 2.6 + 3.6, x = b.x + Math.sin(a) * b.r * 0.92, z = b.z - Math.abs(Math.cos(a)) * b.r * 0.92, k = rng.range(1.9, 2.7); add(b.d === 5 || b.d === 11 ? 'tree_pine_orange_medium' : b.d === 3 || b.d === 7 ? 'tree_pine_yellow_medium' : i % 2 ? 'tree_single_A' : 'tree_single_B', { x, z, ry: a, s: b.d === 5 || b.d === 11 || b.d === 3 || b.d === 7 ? [0.5, 0.5, 0.5] : [k, k, k] }); } });
     const m4 = new T.Matrix4(), q = new T.Quaternion();
     for (const [n, l] of put) { const p = props.get(n)!, im = new T.InstancedMesh(p.geo, cityMat(p.map), l.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; l.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.tint ?? 0, o.z), q.setFromAxisAngle(UP, o.ry), new T.Vector3(...o.s)))); scene.add(im); }
-    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world);
+    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); dress(scene, world, quality);
     const ck = stationMesh('clock'); ck.position.set(0, 0, -4); ck.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) { m.material = cityMat(null); m.receiveShadow = true; } }); scene.add(ck); for (const s of world.stations) { const g = stationMesh(s.kind); g.position.set(s.x, 0, s.z); this.stations.push(g); if (s.kind === 'bell') { g.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) m.material = cityMat(null); }); this.bigBell = g.getObjectByName('swing') ?? null; } scene.add(g); }
     const bp = props.get('trunk_medium_A')!; this.boxes = new T.InstancedMesh(bp.geo, cityMat(bp.map), world.boxes.length); this.boxes.castShadow = true; this.boxes.frustumCulled = false; world.boxes.forEach((b, i) => { const m = new T.Matrix4().compose(new T.Vector3(b.x, 0, b.z), new T.Quaternion().setFromAxisAngle(UP, i * 1.7), new T.Vector3(1.25, 1.25, 1.25)); this.boxM.push(m); this.boxes.setMatrixAt(i, m); }); scene.add(this.boxes);
 

@@ -162,6 +162,13 @@ export const CHARS: CharDef[] = [
       E: { name: '바늘귀', desc: '실이 있는 적의 뒤로 이동하며 피해를 줍니다. 실이 없으면 짧게 구릅니다.', cd: [13, 12, 11, 10, 9], range: 9.5, shape: 'line', w: 1.4 },
       R: { name: '마름질', desc: '주변 모든 실을 끊어, 잃은 체력에 비례한 피해를 줍니다.', cd: [70, 60, 50], range: 9, shape: 'self' } },
     build: [[13, 16, 19, 22], [13, 15, 19, 22], [14, 16, 20, 23]] },
+  { id: 3, name: '이그나', title: '굴뚝 청소부', role: '근접 딜러', line: '막힌 건 뚫고, 식은 건 다시 데우면 돼.', hp: 790, hpL: 89, atk: 50, atkL: 4.7, def: 31, defL: 2.2, as: 0.88, ms: 6.4, range: 2.6, weapons: [6, 7], color: 0xe8662a,
+    passive: { name: '그을음', desc: '공격과 스킬을 맞힐 때마다 열기가 쌓여 공격 속도가 최대 40% 빨라집니다. 싸움이 3초 끊기면 빠르게 식습니다.' },
+    skills: { Q: { name: '쓸어내기', desc: '앞을 넓게 쓸어냅니다. 솔 끝에 맞은 적은 40% 더 아픕니다.', cd: [7, 6.5, 6, 5.5, 5], range: 4.4, shape: 'cone', w: 0.95 },
+      W: { name: '재구름', desc: '재를 뿌려 4초간 구름을 만듭니다. 안에 있는 적은 시야가 크게 줄고 느려집니다.', cd: [16, 15, 14, 13, 12], range: 7.5, shape: 'circle', w: 3.2 },
+      E: { name: '굴뚝 타기', desc: '앞으로 뛰어오릅니다. 얇은 벽은 넘어갑니다. 내려선 뒤 첫 공격이 바로 나갑니다.', cd: [15, 14, 13, 12, 11], range: 7, shape: 'line', w: 1 },
+      R: { name: '역류', desc: '쌓인 열기를 모두 터뜨립니다. 열기가 많을수록 넓고 아픕니다.', cd: [70, 60, 50], range: 6.5, shape: 'self' } },
+    build: [[13, 16, 19, 22], [13, 15, 19, 22], [14, 16, 20, 23]] },
 ];
 export const WEAPON_SKILL: SkillDef[] = [
   { name: '땅울림', desc: '주변 땅을 울려 피해를 주고 느리게 합니다.', cd: [22], range: 4.6, shape: 'self' },
@@ -170,6 +177,8 @@ export const WEAPON_SKILL: SkillDef[] = [
   { name: '세 갈래 살', desc: '화살 세 발을 부채꼴로 쏩니다.', cd: [18], range: 10, shape: 'cone', w: 0.35 },
   { name: '꿰뚫기', desc: '앞으로 파고들며 지나간 적에게 피해를 줍니다.', cd: [18], range: 6, shape: 'line', w: 1.4 },
   { name: '가위춤', desc: '주변을 두 번 베고 체력을 회복합니다.', cd: [18], range: 3.6, shape: 'self' },
+  { name: '불티 털기', desc: '솔을 털어 앞에 불티를 뿌립니다. 맞은 적은 3초간 조금씩 탑니다.', cd: [18], range: 5.5, shape: 'cone', w: 0.6 },
+  { name: '걸어 당기기', desc: '갈고리를 던져 처음 맞은 적을 앞으로 끌어옵니다.', cd: [22], range: 8, shape: 'line', w: 0.9 },
 ];
 export const GADGETS: SkillDef[] = [
   { name: '되감기', desc: '2초 전 위치로 돌아갑니다.', cd: [70], range: 0, shape: 'self' },
@@ -222,10 +231,10 @@ export interface Clock { k: number; freeze: number[]; shrink: number; end: numbe
 export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply' | 'willow' | 'star' | 'keeper' | 'tide';
 export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['willow', 240], ['willow', 240], ['supply', 375], ['star', 450], ['rift', 500], ['rift', 500], ['giant', 610], ['willow', 660], ['supply', 720], ['star', 790], ['keeper', 870], ['tide', 870], ['supply', 975], ['willow', 1020], ['giant', 1095], ['star', 1170], ['supply', 1215], ['warden', 1335], ['star', 1400], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
 /** 솔로와 듀오에서만 쓰는 보정: 주는 피해, 받는 피해 (도해온, 리브, 모란) */
-export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84]];
-export const SOLO = [[1.1, 0.8], [0.93, 1.08], [1.07, 0.8]];
+export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84], [1.06, 0.93]];
+export const SOLO = [[1.1, 0.8], [0.93, 1.08], [1.03, 0.84], [1.14, 0.82]];
 /** 결투장 한 명씩 겨룰 때의 보정 */
-export const ONE = [[1.06, 0.94], [1.1, 0.86], [0.96, 1.03]];
+export const ONE = [[0.91, 1.1], [1.07, 0.93], [0.94, 1.06], [1.09, 0.92]];
 export const PVP = 1.66, DOWN_TIME = 20, RESCUE_TIME = 5;
 
 /** 숙련도: 무기 하나와 생활 넷, 각각 1~10단계 */
@@ -246,6 +255,7 @@ export const FORKS: Fork[][] = [
   [{ k: 'Q', name: '겹친 종소리', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 울립니다.', echo: 0.45 }, { k: 'Q', name: '긴 여음', desc: '맞은 적이 2.5초간 50% 느려집니다.', slow: 0.5 }, { k: 'W', name: '울림 갑옷', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'W', name: '빈 종', desc: '쓰는 순간 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }, { k: 'E', name: '짧은 줄', desc: '대기시간이 30% 줄어듭니다.', cd: 0.7 }, { k: 'E', name: '무거운 고리', desc: '피해가 60% 커집니다.', dmg: 1.6 }],
   [{ k: 'Q', name: '잔상', desc: '맞은 적에게 0.6초 뒤 피해의 40%가 한 번 더 들어갑니다.', echo: 0.4 }, { k: 'Q', name: '시린 빛', desc: '맞은 적이 2.5초간 40% 느려집니다.', slow: 0.4 }, { k: 'W', name: '빠른 조립', desc: '대기시간이 35% 줄어듭니다.', cd: 0.65 }, { k: 'W', name: '달군 거울', desc: '피해가 90% 커집니다.', dmg: 1.9 }, { k: 'E', name: '잔광', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '긴 밤', desc: '쓴 뒤 3초간 이동 속도가 30% 더 빨라집니다.', haste: 0.5 }],
   [{ k: 'Q', name: '두 번째 바늘', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 들어갑니다.', echo: 0.45 }, { k: 'Q', name: '빠른 손놀림', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '가시 매듭', desc: '피해가 60% 커집니다.', dmg: 1.6 }, { k: 'W', name: '붉은 실', desc: '맞은 적마다 최대 체력의 7%를 회복합니다.', heal: 0.07 }, { k: 'E', name: '안감', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.13 }, { k: 'E', name: '이어 꿰기', desc: '적을 맞히면 남은 대기시간이 45% 줄어듭니다.', refund: 0.45 }],
+  [{ k: 'Q', name: '잔불', desc: '맞은 적에게 0.6초 뒤 피해의 40%가 한 번 더 들어갑니다.', echo: 0.4 }, { k: 'Q', name: '잰 빗질', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '젖은 재', desc: '맞은 적이 2.5초간 45% 느려집니다.', slow: 0.45 }, { k: 'W', name: '재 속의 숨', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.12 }, { k: 'E', name: '가벼운 발', desc: '쓴 뒤 3초간 이동 속도가 28% 빨라집니다.', haste: 0.28 }, { k: 'E', name: '짧은 굴뚝', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }],
 ];
 
 /** 장비 목표에 필요한 기본 재료 전체 (전설 제외) */

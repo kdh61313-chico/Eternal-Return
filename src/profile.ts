@@ -25,6 +25,9 @@ const key = (t: Task) => (t.rule ? t.rule + ':' : '') + t.s;
 export const progress = (t: Task) => Math.min(t.n, Math.floor((t.id[0] === 'd' ? P.dv : P.tot)[key(t)] ?? 0));
 export const claimable = () => [...daily(), ...FOREVER].filter(t => progress(t) >= t.n && !P.got.includes(t.id)).length;
 export function claim(t: Task) { if (P.got.includes(t.id) || progress(t) < t.n) return false; P.got.push(t.id); P.coin += t.coin; if (t.title && !P.own.includes('title' + t.title)) P.own.push('title' + t.title); keep(); return true; }
+/** 첫 수업을 마친 보상. 한 번만 준다 */
+export function graduate() { if (P.got.includes('lesson')) return 0; P.got.push('lesson'); P.coin += 100; keep(); return 100; }
+export const learned = () => P.got.includes('lesson');
 export function buy(it: Item) { if (P.own.includes(it.id) || P.coin < it.cost) return false; P.coin -= it.cost; P.own.push(it.id); keep(); return true; }
 export const owns = (kind: Item['kind'], i: number) => i === 0 || P.own.includes(kind + i);
 export const mastery = (c: number) => { let v = P.xp[c] ?? 0, l = 1; while (l < 30 && v >= 80 + l * 25) { v -= 80 + l * 25; l++; } return { l, p: l >= 30 ? 1 : v / (80 + l * 25), need: Math.max(0, 80 + l * 25 - v) }; };

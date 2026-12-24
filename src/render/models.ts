@@ -1,5 +1,5 @@
 // 스틸아워의 모든 모델. 기본 도형을 코드로 조립해 만든다.
-import * as T from 'three';
+import * as T from 'three'; import { CHARS } from '../sim/data.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heroRig, hammerGeo, heroMat, type HeroAnim } from './hero.ts';
 
@@ -60,7 +60,7 @@ export const weaponParts = (line: number, tier: number, br = 0): P[] => { const 
 export interface Pose { move: number; speed: number; loop: string }
 export interface CharRig extends Rig { anim: HeroAnim; bones: Record<string, T.Object3D>; ch: number; skin?: T.MeshToonMaterial }
 /** 손에 든 무기의 크기와 자리: 총과 석궁은 총신 쪽이 +y */
-const HOLD: [number, number][] = [[1, 0], [0.42, 0], [0.5, 0.06], [0.56, 0.06], [0.6, 0], [0.6, 0.06]];
+const HOLD: [number, number][] = [[1, 0], [0.42, 0], [0.5, 0.06], [0.56, 0.06], [0.6, 0], [0.6, 0.06], [0.78, 0.02], [0.66, 0.04]];
 export function charRig(ch: number, w: number, tier: number, fine = false, br = 0, dy = 0): CharRig {
   let held: T.Group | undefined; if (w > 0 && tier >= 0) { held = new T.Group(); const a = once(`w${w}${tier}${br}`, () => part(weaponParts(w, tier, br), true, true)); a.scale.setScalar(HOLD[w][0]); a.position.y = HOLD[w][1]; held.add(a); }
   const k = heroRig(ch, w, tier, fine, held, dy), e = new T.Group(); return { root: k.root, body: k.body, head: e, armL: e, armR: e, legL: e, legR: e, weapon: k.weapon as T.Group, h: ch ? 2.98 : 3.05, mats: [], skin: k.mat, anim: k.anim, bones: k.bones, ch };
@@ -176,5 +176,5 @@ export function stationMesh(kind: string): T.Group {
 const faces: string[] = [];
 export function face(ch: number): string {
   if (faces.length) return faces[ch]; const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); r.setSize(144, 144); r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.2;
-  for (let c = 0; c < 3; c++) { const s = new T.Scene(), d = new T.DirectionalLight(0xffe2b4, 3), b = new T.DirectionalLight(0x8fb8ff, 2), k = charRig(c, [0, 2, 4][c], -1, true); d.position.set(-3, 4, 5); b.position.set(4, 2, -3); s.add(new T.HemisphereLight(0xdceaff, 0x54484a, 1.9), d, b, k.root); for (let i = 0; i < 6; i++) animate(k, 0.05, { move: 0, speed: 0, loop: 'Idle' }); k.root.rotation.y = [-0.1, 0.18, -0.22][c]; const p = new T.PerspectiveCamera(20, 1, 0.1, 50), y = [2.62, 2.64, 2.66][c]; p.position.set(0, y + 0.06, c ? 2.95 : 2.75); p.lookAt(0, y, 0); r.render(s, p); faces.push(r.domElement.toDataURL()); } r.dispose(); r.forceContextLoss(); return faces[ch];
+  for (let c = 0; c < CHARS.length; c++) { const s = new T.Scene(), d = new T.DirectionalLight(0xffe2b4, 3), b = new T.DirectionalLight(0x8fb8ff, 2), k = charRig(c, CHARS[c].weapons[0], -1, true); d.position.set(-3, 4, 5); b.position.set(4, 2, -3); s.add(new T.HemisphereLight(0xdceaff, 0x54484a, 1.9), d, b, k.root); for (let i = 0; i < 6; i++) animate(k, 0.05, { move: 0, speed: 0, loop: 'Idle' }); k.root.rotation.y = [-0.1, 0.18, -0.22, 0.2][c]; const p = new T.PerspectiveCamera(20, 1, 0.1, 50), y = [2.62, 2.64, 2.66, 2.66][c]; p.position.set(0, y + 0.06, c ? 2.95 : 2.75); p.lookAt(0, y, 0); r.render(s, p); faces.push(r.domElement.toDataURL()); } r.dispose(); r.forceContextLoss(); return faces[ch];
 }
