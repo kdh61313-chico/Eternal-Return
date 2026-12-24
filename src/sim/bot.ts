@@ -7,7 +7,7 @@ export interface Brain { style: 0 | 1 | 2; skill: number; next: number; empty: M
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
 export const newBrain = (r: Rng, skill: number): Brain => ({ style: r.int(3) as 0, skill, next: r.next(), empty: new Map(), ping: null, route: [], pos: { x: 0, z: 0 }, stuck: 0, roam: null, roamAt: 0, fleeUntil: 0, castAt: 0, goal: '' });
 const REACT = [0.55, 0.34, 0.2], ERR = [2.2, 1.1, 0.45], CASTGAP = [1.5, 0.8, 0.4];
-const power = (a: Actor) => (0.25 + a.hp / a.maxHp) * (1 + a.level * 0.09 + a.equip.reduce((s, e) => s + (e ? 0.12 + ITEMS[e.id].tier * 0.14 : 0), 0));
+const power = (a: Actor) => (0.25 + a.hp / a.maxHp) * (1 + a.level * 0.09 + a.equip.reduce((s, e) => s + (e ? 0.1 + ITEMS[e.id].tier * 0.11 : 0), 0));
 
 /** 지금 살아 있는 팀이 시간대에 비해 적으면 신중해진다. 장비를 갖추기 전에는 싸움을 아끼고, 마지막 구역에서는 물러서지 않는다 */
 export function caution(s: Sim) { const m = s.t / s.T.k / 60, want = m < 6 ? 1 : m < 18 ? 1 - (m - 6) * 0.03 : m < 26 ? 0.64 - (m - 18) * 0.03 : m < 30 ? 0.4 - (m - 26) * 0.04 : 0, have = s.teams.filter(q => q.alive).length / s.teams.length; return (m < 30 && s.size === 3 ? 1.25 : 1) * Math.max(1, 1.7 - m * 0.03) * (1 + Math.max(0, Math.min(1, (want - have) * 4 + 0.4)) * (m < 30 ? 4 : 0)); }
@@ -37,15 +37,17 @@ export function think(s: Sim, a: Actor) {
     if (b.ping && b.ping.until > s.t && b.ping.p === 1) return flee(s, a, t, go);
     const fight = mine / his > will || (q < 4 && mine / his > Math.min(will * 0.75, s.t < s.T.shrink ? 2.4 : 1)) || (s.t - a.hurtAt < 2 && CHARS[a.lo.char].ms < t.stats.ms && hurt > 0.3 && will < 1.8);
     const ignore = !fight && q > (will > 2 ? 12 : 9) && s.t - a.hurtAt > 3 && !!third;
-    if (ignore) { /* 서로 지나친다 */ } else if ((!fight || (hurt < 0.24 && t.hp / t.maxHp > 0.3)) && third) { if (hurt < 0.5 && s.t > b.castAt) { if (a.cons[4]) s.command(a, { c: 'eat', i: 4 }); else if (a.cons[2] && q < 6) s.command(a, { c: 'eat', i: 2 }); } b.fleeUntil = s.t + 3; use(s, a, t, true); return flee(s, a, t, go); }
+    // 암살자는 여럿이 맞붙은 자리에 먼저 뛰어들지 않고, 누군가 약해지기를 기다린다
+    if (!third && a.lo.char === 2 && s.size === 1 && near.length > 1 && q > 4 && s.t - a.hurtAt > 2 && !near.some(f => f.hp / f.maxHp < 0.5 && dist(f, a) < 14)) { b.goal = '기회 엿보기'; const an = Math.atan2(a.x - t.x, a.z - t.z), p = s.world.nearestOpen({ x: a.x + Math.sin(an + 0.9) * 5, z: a.z + Math.cos(an + 0.9) * 5 }); if (s.safe(p.x, p.z)) return go(p, b.goal); }
+    if (ignore) { /* 서로 지나친다 */ } else if ((!fight || (hurt < 0.24 && t.hp / t.maxHp > 0.3)) && third) { if (hurt < 0.5 && s.t > b.castAt) { if (a.cons[9]) s.command(a, { c: 'eat', i: 9 }); else if (q < 6 && (a.cons[7] || a.cons[6])) s.command(a, { c: 'eat', i: a.cons[7] ? 7 : 6 }); } b.fleeUntil = s.t + 3; use(s, a, t, true); return flee(s, a, t, go); }
     else if (s.t > b.fleeUntil || q < 4) { if (busy && a.channel!.what !== 'craft') s.command(a, { c: 'stop' }); b.goal = '교전'; const tg = near.filter(f => dist(f, a) < q + 4).sort((x, y) => (+!!x.down - +!!y.down) || x.hp - y.hp)[0]; use(s, a, tg);
       const R = s.range(a); if (R > 5 && dist(tg, a) < R * 0.55 && s.t < a.atkAt - 0.15) { const an = Math.atan2(a.x - tg.x, a.z - tg.z) + s.rng.range(-0.5, 0.5); return s.command(a, { c: 'move', x: a.x + Math.sin(an) * 3, z: a.z + Math.cos(an) * 3 }); }
       if (a.order.t !== 'atk' || a.order.uid !== tg.uid) s.command(a, { c: 'atk', uid: tg.uid }); return; }
   }
   if (busy) return;
   const calm = s.t - Math.max(a.hurtAt, a.combatAt) > 4;
-  if (a.hp < a.maxHp * 0.55 && !s.has(a, 'heal')) { if (a.cons[0]) s.command(a, { c: 'eat', i: 0 }); else if (a.cons[1]) s.command(a, { c: 'eat', i: 1 }); }
-  if (calm) { const id = s.nextCraft(a); if (id >= 0) return s.command(a, { c: 'craft', id, tune: a.lo.tunes[ITEMS[id].slot] }); const need = s.need(a); for (let i = 0; i < 5; i++) if (a.cons[i] < (i < 2 ? 3 : 1) && D.CONSUMABLES[i].mats.every(m => (a.bag.get(m) ?? 0) > 0 && !need.has(m))) { s.command(a, { c: 'make', i }); break; } }
+  if (a.hp < a.maxHp * 0.55 && !s.has(a, 'heal')) { const f = [2, 0, 1].find(i => a.cons[i]); if (f !== undefined) s.command(a, { c: 'eat', i: f }); }
+  if (calm) { const id = s.nextCraft(a); if (id >= 0) return s.command(a, { c: 'craft', id, tune: a.lo.tunes[ITEMS[id].slot] }); const cp = s.nextComp(a); if (cp >= 0) return s.command(a, { c: 'comp', i: cp }); const need = s.need(a), food = [3, 4, 5].find(i => a.cons[i]); if (food !== undefined && a.level > 9 && near.length && ![...'abc'].some((_, i) => s.has(a, (['spice', 'sweet', 'broth'] as const)[i]))) s.command(a, { c: 'eat', i: food }); for (let i = 0; i < 10; i++) if (a.cons[i] < (i < 3 ? 2 : 1) && D.CONSUMABLES[i].mats.every(m => (a.bag.get(m) ?? 0) > 0 && !need.has(m))) { s.command(a, { c: 'make', i }); break; } }
   // 신호와 아군 따라가기
   if (b.ping && b.ping.until > s.t) { if (b.ping.p === 1) return go(leader ?? districtCenter(here), '후퇴'); if (b.ping.p !== 4 && b.ping.p !== 5 && dist(a, b.ping) > 4) return go(b.ping, '신호', b.ping.p === 0); }
   // 시계탑: 부활, 구매, 태엽 감기

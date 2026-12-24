@@ -1,13 +1,13 @@
 # 도해온(종지기). 실행: python haeon.py <저장소 경로>
-import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from kit import *
+import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from kit import *; from trim import *
 OUT = sys.argv[1] + '/public/models/'
 B = [('root', None, (0, 0, 0)), ('hips', 'root', (0, .98, 0)), ('spine', 'hips', (0, 1.1, 0)), ('chest', 'spine', (0, 1.27, 0)), ('neck', 'chest', (0, 1.53, -.012)), ('head', 'neck', (0, 1.6, 0)), ('bell', 'chest', (0, 1.44, -.19))]
 for s, k in (('L', 1), ('R', -1)):
     B += [('sh' + s, 'chest', (.05 * k, 1.485, -.01)), ('arm' + s, 'sh' + s, (.225 * k, 1.47, -.015)), ('fore' + s, 'arm' + s, (.225 * k, 1.18, -.015)), ('hand' + s, 'fore' + s, (.225 * k, .915, -.015)), ('leg' + s, 'hips', (.1 * k, .95, 0)), ('shin' + s, 'leg' + s, (.1 * k, .51, .008)), ('foot' + s, 'shin' + s, (.1 * k, .09, -.005)),
           ('cf' + s, 'hips', (.15 * k, 1.0, .1)), ('cg' + s, 'cf' + s, (.17 * k, .74, .15)), ('cb' + s, 'hips', (.09 * k, 1.0, -.13)), ('cd' + s, 'cb' + s, (.11 * k, .74, -.19))]
 M = Model(B)
-SKIN, HAIR, HAIR2, COAT, LINE, LEATH, SHIRT, PANT, BOOT, BRASS, GLOVE, STEEL, BELT, SOLE, COAT2, RED = range(16)
-C = {SKIN: (0xf0c09a, .3), HAIR: (0xd2d0cf, .4), HAIR2: (0x3a3634, .4), COAT: (0x2b3440, 0), LINE: (0x86603a, 0), LEATH: (0x6d4a33, .5), SHIRT: (0xb9b4ac, 0), PANT: (0x2a2f38, 0), BOOT: (0x33292a, .6), BRASS: (0xd0a050, 1), GLOVE: (0x40342f, .5), STEEL: (0x8d9aa6, 1), BELT: (0x43302a, .5), SOLE: (0x15171b, 0), COAT2: (0x1e252f, 0), RED: (0x7e2a2c, 0)}
+SKIN, HAIR, HAIR2, COAT, LINE, LEATH, SHIRT, PANT, BOOT, BRASS, GLOVE, STEEL, BELT, SOLE, COAT2, RED, HAIR3, GOLD, ROPE = range(19)
+C = {SKIN: (0xf0c09a, .3), HAIR: (0xd2d0cf, .4), HAIR2: (0x3a3634, .4), COAT: (0x2b3440, 0), LINE: (0x6e5038, 0), LEATH: (0x57402f, .4), SHIRT: (0xb9b4ac, 0), PANT: (0x2a2f38, 0), BOOT: (0x33292a, .6), BRASS: (0xa67c42, .9), GLOVE: (0x40342f, .5), STEEL: (0x8d9aa6, 1), BELT: (0x43302a, .5), SOLE: (0x15171b, 0), COAT2: (0x1e252f, 0), RED: (0x7e2a2c, 0), HAIR3: (0xf0eeec, .6), GOLD: (0xb08a50, .9), ROPE: (0xa88a5c, 0)}
 torso = lambda p: (lambda y: {'hips': 1 - ss(1.0, 1.12, y), 'spine': ss(1.0, 1.12, y) * (1 - ss(1.18, 1.32, y)), 'chest': ss(1.18, 1.32, y) * (1 - ss(1.51, 1.57, y)), 'neck': ss(1.51, 1.57, y)})(p[1])
 # ── 몸통과 셔츠
 R = [(.88, .13, .10), (.95, .155, .115), (1.02, .15, .108), (1.09, .138, .1), (1.2, .162, .115), (1.33, .192, .132), (1.43, .19, .122), (1.49, .125, .09), (1.525, .07, .064)]
@@ -67,6 +67,40 @@ for s, k in (('L', 1), ('R', -1)):
     for j in range(4): z = -.015 + (.0405 - j * .027); q = [1, 1.06, 1, .88][j]; M.add(tube([(x + .012 * k, .852, z), (x + .008 * k, .815, z), (x - .02 * k, .792, z), (x - .052 * k, .805, z), (x - .058 * k, .838, z)], .0155 * q, 7, GLOVE, h, taper=[1, 1.08, 1.04, .98, .7]), sub=1)
     M.add(tube([(x - .012 * k, .895, .03), (x - .04 * k, .87, .045), (x - .058 * k, .84, .03), (x - .062 * k, .82, .012)], .018, 7, GLOVE, h, taper=[1, 1.05, 1, .75], up=V(1, 0, 0)), sub=1)
     M.add(boxp((x + .041 * k, .87, -.015), (.012, .055, .085), BRASS, h), sub=0, bevel=.006, sharp=30)
+# ── 파츠: 파이핑, 밧줄, 열쇠 고리, 압력계, 팔 보호대
+def tw(k):
+    s = 'L' if k > 0 else 'R'
+    def w(p): fr = ss(-.09, .07, p[2]); lo = 1 - ss(.62, .84, p[1]); h = ss(.9, 1.0, p[1]); return {'hips': h, 'cf' + s: (1 - h) * fr * (1 - lo), 'cg' + s: (1 - h) * fr * lo, 'cb' + s: (1 - h) * (1 - fr) * (1 - lo), 'cd' + s: (1 - h) * (1 - fr) * lo}
+    return w
+TR = [(.995, .19, .146, -.006, (28, 178)), (.9, .212, .17, -.008, (30, 177)), (.76, .24, .2, -.012, (33, 174)), (.62, .268, .232, -.018, (36, 171)), (.5, .29, .262, -.024, (40, 168))]
+for k in (1, -1):
+    piping(M, TR, tw(k), GOLD, .0045, side=k, out=.008)
+    for i, d in enumerate(range(50, 160, 18)): c = at(.56, .279, .248, -.021, d * k, out=.01); M.add(tube([c + V(0, .02, 0), c + V(0, -.016, 0)], .0034, 5, GOLD, tw(k)), sub=0); stud(M, c + V(0, -.024, 0), (c[0], 0, c[2]), tw(k), GOLD, .006)  # 밑단의 종 눈금
+    c = at(.84, .226, .186, -.01, 72 * k, out=.01); q = rot('y', 1.15 * k); M.add(boxp(c, (.12, .05, .016), COAT2, tw(k), q), sub=0, bevel=.007, sharp=40); stud(M, c + q @ V(0, -.008, .009), q @ V(0, 0, 1), tw(k), GOLD, .01); M.add(boxp(c + V(0, -.066, 0), (.112, .1, .01), COAT, tw(k), q), sub=0, bevel=.005, sharp=40)
+piping(M, [(1.45, .2, .135, -.01, 34), (1.36, .222, .158, -.008, 33), (1.25, .205, .152, -.006, 31), (1.12, .178, .134, -.005, 27), (1.04, .182, .138, -.005, 27)], torso, GOLD, .0045, out=.01)
+for y, a, b in ((1.33, .216, .156), (1.24, .204, .151), (1.15, .184, .138)): [stud(M, at(y, a, b, -.007, d, 2.3, .006), (at(y, a, b, 0, d)[0], 0, at(y, a, b, 0, d)[2]), torso, GOLD, .012, .01) for d in (40, -40)]
+# 어깨 덮개의 박음질과 징
+for d in range(50, 320, 18): c = at(1.4, .328, .189, -.014, d, 2.0, .006); stud(M, c, (c[0], .35, c[2]), yw, BRASS, .0085)
+for y, a, b in ((1.468, .3, .171), (1.375, .333, .193)): M.add(tube([at(y, a, b, -.014, d, 2.0, .006) for d in np.linspace(36, 324, 46)], .003, 4, LINE, yw, up=V(0, 1, 0)), sub=0)
+for k in (1, -1):  # 어깨 쇠판
+    q = lathe([(0, .034), (.04, .03), (.075, .012), (.095, -.018), (.1, -.05), (.092, -.052)], 18, mat=STEEL, w=yw); q.v = q.v @ rot('z', -k * .55).T + V(k * .262, 1.47, -.014); M.add(q, sub=1)
+    for h, r_ in ((-.044, .101), (.0, .083)): M.add(tube([V(math.sin(a) * r_, h, math.cos(a) * r_) @ rot('z', -k * .55).T + V(k * .262, 1.47, -.014) for a in np.linspace(0, 2 * math.pi, 21)], .0055, 5, BRASS, yw, up=V(0, 1, 0)), sub=0)
+    stud(M, V(k * .285, 1.508, -.014), (k * .5, 1, 0), yw, BRASS, .02, .014)
+# 왼쪽 허리에 감아 건 밧줄, 오른쪽 열쇠 꾸러미
+for i in range(4): r0 = .058 + i * .004; c = V(.222, .9, -.02 + i * .012); M.add(tube([c + V(0, math.cos(a) * r0 * 1.35, math.sin(a) * r0) + V(.012 * math.cos(a * 2), 0, 0) for a in np.linspace(0, 2 * math.pi, 21)], .0095, 6, ROPE, 'cfL', up=V(1, 0, 0)), sub=0)
+M.add(tube([(.2, 1.0, .0), (.236, .985, .0), (.232, .965, .0)], .01, 6, LEATH, 'hips'), sub=0)
+c = V(-.105, .955, .165); M.add(tube([c + V(math.cos(a) * .026, math.sin(a) * .026, 0) for a in np.linspace(0, 2 * math.pi, 17)], .0036, 5, STEEL, 'hips'), sub=0)
+for i, (a, l) in enumerate(((-.35, .075), (0, .09), (.32, .066))): q = rot('z', a); M.add(tube([c + V(0, -.024, .003 * i) + q @ V(0, 0, 0), c + V(0, -.024, .003 * i) + q @ V(0, -l, 0)], .0042, 5, GOLD if i % 2 else STEEL, 'cfR'), sub=0); M.add(boxp(c + V(0, -.024, .003 * i) + q @ V(.009, -l + .008, 0), (.016, .012, .005), GOLD if i % 2 else STEEL, 'cfR', q), sub=0)
+# 가슴 끈과 압력계
+M.add(tube(cr([(.13, 1.5, .08), (.095, 1.4, .165), (.03, 1.28, .172), (-.05, 1.17, .155), (-.12, 1.08, .13)], 3), .018, 6, BELT, torso, flat=.35), sub=1); buckle(M, (.0, 1.236, .176), torso, GOLD, (.044, .04, .011), rot('z', .85))
+c = V(-.108, 1.335, .152); M.add(lathe([(0, 0), (.034, 0), (.037, .006), (.034, .016), (.028, .018), (0, .014)], 20, c, 'z', GOLD, 'chest'), sub=0, sharp=40); M.add(lathe([(0, .013), (.027, .013), (.026, .017), (0, .018)], 18, c, 'z', SHIRT, 'chest'), sub=0); M.add(boxp(c + V(.004, .006, .02), (.004, .022, .002), RED, 'chest', rot('z', -.6)), sub=0); [M.add(boxp(c + V(math.sin(a) * .021, math.cos(a) * .021, .0185), (.002, .006, .002), SOLE, 'chest', rot('z', -a)), sub=0) for a in np.linspace(-2.2, 2.2, 7)]
+chain(M, [(-.1, 1.3, .16), (-.06, 1.21, .165), (-.02, 1.13, .15), (-.05, 1.05, .16)], torso, GOLD, .008, .0025)
+for s, k in (('L', 1), ('R', -1)):  # 팔뚝 보호대와 끈, 장화 앞판
+    x = .225 * k; M.add(boxp((x + .054 * k, 1.0, -.015), (.018, .12, .07), STEEL, 'fore' + s), sub=0, bevel=.008, sharp=40)
+    for y in (.965, 1.03): M.add(tube([(x + math.sin(a) * (.058 if y < 1 else .073), y, -.015 + math.cos(a) * (.062 if y < 1 else .077)) for a in np.linspace(0, 2 * math.pi, 15)], .007, 5, LEATH, 'fore' + s, up=V(0, 1, 0)), sub=0)
+    for y in (.97, 1.0, 1.03): stud(M, (x + .062 * k, y, -.015), (k, 0, 0), 'fore' + s, BRASS, .006, .005)
+    M.add(tube([(x + math.sin(a) * .08, 1.33, -.015 + math.cos(a) * .084) for a in np.linspace(0, 2 * math.pi, 17)], .012, 6, LEATH, 'arm' + s, up=V(0, 1, 0), flat=.6), sub=0); buckle(M, (x + .082 * k, 1.33, .01), 'arm' + s, GOLD, (.03, .028, .009), rot('y', math.pi / 2 * k))
+    x = .1 * k; M.add(boxp((x, .275, .068), (.07, .14, .014), STEEL, 'shin' + s, rot('x', .05)), sub=0, bevel=.012, sharp=50); [stud(M, (x + dx, y, .075), (0, 0, 1), 'shin' + s, BRASS, .006, .005) for dx in (-.024, .024) for y in (.225, .325)]
 # ── 등에 멘 작은 종과 고리
 M.add(lathe([(.0, .1), (.012, .1), (.024, .092), (.03, .07), (.05, .06), (.066, .02), (.074, -.05), (.098, -.095), (.1, -.11), (.088, -.11), (.07, -.08), (0, -.06)], 22, (0, 1.32, -.268), 'y', BRASS, 'bell'), sub=1)
 M.add(tube([(math.sin(a) * .077, 1.262, -.268 + math.cos(a) * .077) for a in np.linspace(0, 2 * math.pi, 21)], .006, 5, BELT, 'bell'), sub=0); M.add(lathe([(.0, .0), (.02, -.008), (.024, -.024), (.014, -.044), (0, -.05)], 10, (0, 1.205, -.268), 'y', STEEL, 'bell'), sub=1)
@@ -104,7 +138,10 @@ for row, (el, azs, ln, w, lf) in enumerate([(40, (-58, -38, -18, 2, 22, 42, 60),
         p = scalp(az, el, .98); q = p + V(rnd.uniform(-.014, .014) + p[0] * .25, .03 + rnd.uniform(-.004, .014) - row * .022, -ln / 1000 * (2.0 + rnd.uniform(-.25, .3))); lock(p, q, w * rnd.uniform(.88, 1.12), lf * rnd.uniform(.75, 1.2), side=rnd.uniform(-.012, .012))
 for az in (110, 135, 160, 180, 200, 225, 250): p = scalp(az, 48, .98); lock(p, p + V(p[0] * .1, -.07 + rnd.uniform(-.012, .008), -.03 + rnd.uniform(-.01, .008)), .026, .016, side=rnd.uniform(-.01, .01))
 for az in (95, 120, 145, 170, 195, 218, 242, 265): p = scalp(az, 24, .99); lock(p, p + V(0, -.055 + rnd.uniform(-.01, .008), -.012), .022, .009, side=rnd.uniform(-.006, .006), n=5)
+for i in range(18):  # 가는 결
+    p = scalp(rnd.uniform(-70, 70), rnd.uniform(38, 74), .99); lock(p, p + V(p[0] * .3 + rnd.uniform(-.02, .02), .04 + rnd.uniform(-.02, .02), -.11 + rnd.uniform(-.03, .03)), rnd.uniform(.008, .013), .045, HAIR3 if i % 2 else HAIR, side=rnd.uniform(-.015, .015))
 # 이마로 흘러내린 앞머리
+lock(V(-.02, HB + .22, .078), V(-.05, HB + .1, .108), .01, .026, HAIR3, .006, th=.36); lock(V(.012, HB + .222, .08), V(.036, HB + .142, .112), .01, .03, HAIR3, .006, th=.36)
 for x0, x1, y1, w in ((-.03, -.066, .118, .019), (-.012, -.036, .136, .015), (.03, .062, .15, .014)): lock(V(x0, HB + .215, .078), V(x1, HB + y1, .1), w, .024, side=.008 * (1 if x1 > 0 else -1), th=.36)
 for key in list(M.rows):
     i, r = M.rows[key]

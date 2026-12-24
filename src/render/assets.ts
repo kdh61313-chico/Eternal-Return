@@ -4,13 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export interface Prop { geo: T.BufferGeometry; map: T.Texture; size: T.Vector3 }
-export const chars: T.Group[] = [], clips = new Map<string, T.AnimationClip>(), props = new Map<string, Prop>();
+export const props = new Map<string, Prop>();
 let job: Promise<void> | null = null;
 export function loadModels(onStep: (k: number) => void = () => { }): Promise<void> {
   return job ??= (async () => {
-    const L = new GLTFLoader(); let n = 0; const get = async (f: string) => { const g = await L.loadAsync(`./models/${f}.glb`); onStep(++n / 5); return g; };
-    const [a, b, c, an, city] = await Promise.all(['c0', 'c1', 'c2', 'anim', 'city'].map(get));
-    chars.push(a.scene, b.scene, c.scene); for (const q of an.animations) clips.set(q.name, q);
+    const L = new GLTFLoader(); let n = 0; const get = async (f: string) => { const g = await L.loadAsync(`./models/${f}.glb`); onStep(++n); return g; };
+    const city = await get('city');
     city.scene.updateMatrixWorld(true);
     for (const o of city.scene.children) {
       const gs: T.BufferGeometry[] = []; let map: T.Texture | null = null; const inv = o.matrixWorld.clone().invert();

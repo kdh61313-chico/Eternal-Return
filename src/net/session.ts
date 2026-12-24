@@ -6,7 +6,7 @@ import { newBrain } from '../sim/bot.ts';
 import { Rng } from '../sim/world.ts';
 import type { Conn, Transport } from './transport.ts';
 
-export const VERSION = 'v0.4', MAX_HUMANS = 6;
+export const VERSION = 'v0.5', MAX_HUMANS = 6;
 export interface Slot { pid: string; name: string; team: number; lo: Loadout; ready: boolean; autoUp: boolean; on: boolean }
 export interface Lobby { code: string; mode: Mode; difficulty: number; fast: boolean; slots: Slot[]; host: string; started: boolean }
 export interface Player { on: { view?: (v: View) => void; lobby?: (l: Lobby) => void; start?: () => void; error?: (m: string) => void; closed?: (m: string) => void }; send(c: Cmd): void; set(o: Partial<Pick<Slot, 'team' | 'lo' | 'ready' | 'autoUp'>>): void; leave(): void }
@@ -14,7 +14,7 @@ export interface Player { on: { view?: (v: View) => void; lobby?: (l: Lobby) => 
 /** 받은 장비 설정이 올바른지 확인한다 (다른 기기에서 온 값은 믿지 않는다) */
 export function cleanLoadout(x: any): Loadout {
   const c = CHARS[x?.char] ?? CHARS[0], d = defaultLoadout(c.id), n = (v: any, m: number, f: number) => Number.isInteger(v) && v >= 0 && v < m ? v : f; const weapon = c.weapons.includes(x?.weapon) ? x.weapon : d.weapon;
-  return { char: c.id, weapon, core: n(x?.core, CORES.length, d.core), sub: n(x?.sub, 6, d.sub), gadget: n(x?.gadget, 4, d.gadget), start: n(x?.start, DISTRICTS.length, d.start), lines: [weapon, 1, 2, 3].map((v, i) => i === 0 ? weapon : LINES[x?.lines?.[i]]?.slot === i ? x.lines[i] : d.lines[i]), tunes: [0, 1, 2, 3].map(i => x?.tunes?.[i] === 1 ? 1 : 0) };
+  return { char: c.id, weapon, core: n(x?.core, CORES.length, d.core), sub: n(x?.sub, 6, d.sub), gadget: n(x?.gadget, 4, d.gadget), start: n(x?.start, DISTRICTS.length, d.start), lines: [weapon, 1, 2, 3, 4].map((_, i) => i === 0 ? weapon : LINES[x?.lines?.[i]]?.slot === i ? x.lines[i] : d.lines[i]), tunes: [0, 1, 2, 3, 4].map(i => x?.tunes?.[i] === 1 ? 1 : 0), br: x?.br === 1 ? 1 : 0 };
 }
 /** 화면이 가려져도 느려지지 않는 타이머 */
 function ticker(fn: () => void): () => void { try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),25)'], { type: 'text/javascript' }))); w.onmessage = fn; return () => w.terminate(); } catch { const i = setInterval(fn, 25); return () => clearInterval(i); } }

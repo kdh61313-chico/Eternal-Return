@@ -12,25 +12,32 @@ export const MAT_ICON = ['◈','➰','▤','◪','▥','⚙','〰','☘','❄','
 export const isRareMat = (m: number) => m >= 12;
 // 전설 재료: 20 균열 유리, 21 거수의 심장
 export const LEG_GLASS = 20, LEG_HEART = 21;
-export const matName = (m: number) => m === LEG_GLASS ? '균열 유리' : m === LEG_HEART ? '거수의 심장' : MATS[m];
 const M = (s: string) => s.split(' ').map(x => { const i = (MATS as readonly string[]).indexOf(x); if (i < 0) throw new Error('재료 없음: ' + x); return i; });
+
+/** 중간 부품: 기본 재료 두 개로 만들고, 영웅 장비에 하나씩 들어간다. 가방에서는 22번부터 센다 */
+export const COMP = 22;
+export const COMPS = ([['태엽 장치', '스프링 고철'], ['조준경', '유리조각 렌즈'], ['무두질 가죽', '가죽 석탄'], ['냉각관', '얼음 구리선'], ['겹판', '목재 종이'], ['누빔천', '천 실'], ['자석 축', '자석 기름'], ['물든 실타래', '실 염료'], ['향유', '향료 약초'], ['수은 저울', '수은 유리조각']] as const).map(([name, m], i) => ({ id: COMP + i, name, mats: M(m) }));
+const cx = (s: string) => { const i = COMPS.findIndex(c => c.name === s); if (i < 0) throw new Error('부품 없음: ' + s); return COMP + i; };
+export const matName = (m: number) => m === LEG_GLASS ? '균열 유리' : m === LEG_HEART ? '거수의 심장' : m >= COMP ? COMPS[m - COMP].name : MATS[m];
+/** 부품을 기본 재료로 풀어 쓴다 */
+export const rawOf = (m: number): number[] => m >= COMP ? COMPS[m - COMP].mats : [m];
 
 export interface District { name: string; mats: number[]; color: number; accent: number; note: string }
 const d = (name: string, mats: string, color: number, accent: number, note: string): District => ({ name, mats: M(mats), color, accent, note });
 export const DISTRICTS: District[] = [
-  d('종탑 광장','구리선 석탄 스프링 태엽',0x4d6670,0xe0b04c,'종을 치면 주변 적이 드러나지만 내 위치도 알려집니다'),
-  d('유리 온실','유리조각 약초 목재 향료',0x4a7a5c,0x9be8c0,'유리벽은 비쳐 보이고 스킬로 깨집니다'),
-  d('전차 차고','고철 구리선 기름 스프링',0x5f5a55,0xd8743c,'움직이는 전차가 길과 투사체를 막습니다'),
-  d('인쇄소 거리','종이 고철 기름 염료',0x6b5a4a,0xf0e0b8,'골목이 많아 매복하기 좋습니다'),
-  d('얼음 창고','얼음 가죽 목재 수은',0x6b93a8,0xc8f0ff,'바닥이 미끄럽습니다'),
-  d('야시장','천 가죽 향료 종이',0x6e4256,0xff8a5c,'시계탑 구매 가격이 20% 쌉니다'),
-  d('증기 목욕탕','석탄 얼음 약초 구리선',0x5d7f80,0xe8f4f0,'주기적으로 증기가 시야를 가립니다'),
-  d('염색 공방','천 실 염료 석탄',0x594b7c,0xe05ca8,'염료 발자국이 10초간 남습니다'),
-  d('지하 수로','고철 얼음 가죽 자석',0x37606b,0x52d0c0,'운하 가까이에서는 걸음이 빨라집니다'),
-  d('옥상 정원','약초 깃털 목재 실',0x617a45,0xf2d65c,'높은 곳이라 더 멀리 보입니다'),
-  d('천문대','유리조각 렌즈 종이 자석',0x3f4c7a,0x9cb4ff,'망원경으로 다른 구역을 엿봅니다'),
-  d('폐극장','천 실 깃털 렌즈',0x743e44,0xf0a0a0,'무대 장치로 분신을 세웁니다'),
-  d('대시계','유리조각 기름 수은 태엽',0x55616a,0xffd27a,'일곱 길이 만나는 도시 한복판입니다'),
+  d('종탑 광장','구리선 석탄 스프링 태엽 고철',0x4d6670,0xe0b04c,'종을 치면 주변 적이 드러나지만 내 위치도 알려집니다'),
+  d('유리 온실','유리조각 약초 목재 향료 기름',0x4a7a5c,0x9be8c0,'유리벽은 비쳐 보이고 스킬로 깨집니다'),
+  d('전차 차고','고철 구리선 기름 스프링 가죽',0x5f5a55,0xd8743c,'움직이는 전차가 길과 투사체를 막습니다'),
+  d('인쇄소 거리','종이 고철 기름 염료 목재',0x6b5a4a,0xf0e0b8,'골목이 많아 매복하기 좋습니다'),
+  d('얼음 창고','얼음 가죽 목재 수은 깃털',0x6b93a8,0xc8f0ff,'바닥이 미끄럽습니다'),
+  d('야시장','천 가죽 향료 종이 실',0x6e4256,0xff8a5c,'시계탑 구매 가격이 20% 쌉니다'),
+  d('증기 목욕탕','석탄 얼음 약초 구리선 천',0x5d7f80,0xe8f4f0,'주기적으로 증기가 시야를 가립니다'),
+  d('염색 공방','천 실 염료 석탄 약초',0x594b7c,0xe05ca8,'염료 발자국이 10초간 남습니다'),
+  d('지하 수로','고철 얼음 가죽 자석 석탄',0x37606b,0x52d0c0,'운하 가까이에서는 걸음이 빨라집니다'),
+  d('옥상 정원','약초 깃털 목재 실 얼음',0x617a45,0xf2d65c,'높은 곳이라 더 멀리 보입니다'),
+  d('천문대','유리조각 렌즈 종이 자석 구리선',0x3f4c7a,0x9cb4ff,'망원경으로 다른 구역을 엿봅니다'),
+  d('폐극장','천 실 깃털 렌즈 유리조각',0x743e44,0xf0a0a0,'무대 장치로 분신을 세웁니다'),
+  d('대시계','유리조각 기름 수은 태엽 종이',0x55616a,0xffd27a,'일곱 길이 만나는 도시 한복판입니다'),
 ];
 export const CENTER = 12;
 export const TOWERS = [2, 5, 8, 11, 12];
@@ -41,58 +48,82 @@ export const zeroStats = (): Stats => ({ atk: 0, hp: 0, def: 0, as: 0, ms: 0, ha
 export const STAT_NAME: Record<keyof Stats, string> = { atk: '공격력', hp: '체력', def: '방어력', as: '공격 속도', ms: '이동 속도', haste: '스킬 가속', pen: '방어 관통', ls: '피해 흡혈', ten: '기절 저항', ah: '회복 감소', skill: '스킬 피해' };
 export const isPct = (k: keyof Stats) => ['as', 'pen', 'ls', 'ten', 'ah', 'skill'].includes(k);
 
-export type Slot = 0 | 1 | 2 | 3;
-export const SLOT_NAME = ['무기', '겉옷', '장신구', '신발'];
+export type Slot = 0 | 1 | 2 | 3 | 4;
+export const SLOTS = 5, SLOT_NAME = ['무기', '머리', '겉옷', '장신구', '신발'];
 export const TIER_NAME = ['일반', '희귀', '영웅', '전설'];
 export const TIER_COLOR = ['#b8c4c4', '#5cb8e8', '#c98af0', '#ffc24a'];
-export interface Item { id: number; name: string; slot: Slot; tier: number; line: number; mats: number[]; from: number; stats: Partial<Stats> }
-export interface Line { id: number; slot: Slot; kind: string; items: number[] }
-export const ITEMS: Item[] = [];
-export const LINES: Line[] = [];
-export const WEAPONS = ['큰 망치', '방패', '장총', '석궁', '바늘검', '가위'];
+/** 장비의 특별한 효과. splash 는 기본 공격이 주변까지, chill 은 기본 공격이 느리게, reach 는 사거리 */
+export type Perk = 'splash' | 'chill' | 'reach';
+export interface Item { id: number; name: string; slot: Slot; tier: number; line: number; br: number; mats: number[]; from: number; stats: Partial<Stats>; perk?: Perk }
+export interface Branch { name: string; desc: string; stats: Partial<Stats>; perk?: Perk }
+export interface Line { id: number; slot: Slot; kind: string; items: number[]; br?: Branch[] }
+export const ITEMS: Item[] = [], LINES: Line[] = [];
 const TIER_MUL = [0.3, 0.6, 1, 1.38];
-function line(slot: Slot, kind: string, names: string, mats: string, stats: Partial<Stats>) {
-  const [a, b, c, e] = M(mats), id = LINES.length, l: Line = { id, slot, kind, items: [] };
-  const leg = slot < 2 ? LEG_HEART : LEG_GLASS;
-  names.split('/').forEach((name, tier) => {
-    const s: Partial<Stats> = {};
-    for (const k in stats) { const v = stats[k as keyof Stats]! * TIER_MUL[tier]; s[k as keyof Stats] = isPct(k as keyof Stats) || k === 'ms' ? Math.round(v * 100) / 100 : Math.round(v); }
-    ITEMS.push({ id: ITEMS.length, name, slot, tier, line: id, mats: [[a, b], [c], [e], [leg]][tier], from: tier ? ITEMS.length - 1 : -1, stats: s });
-    l.items.push(ITEMS.length - 1);
+const mul = (o: Partial<Stats>, k: number, into: Partial<Stats> = {}) => { for (const q in o) { const key = q as keyof Stats, v = (into[key] ?? 0) + o[key]! * k; into[key] = isPct(key) || q === 'ms' ? Math.round(v * 100) / 100 : Math.round(v); } return into; };
+/** 무기는 희귀에서 두 갈래로 나뉜다. 방어구는 한 줄로 이어진다 */
+function line(slot: Slot, kind: string, names: string, raw: string, comps: string, stats: Partial<Stats>, br?: [Branch, Branch]) {
+  const [a, b, c] = M(raw), cs = comps.split(',').map(cx), id = LINES.length, l: Line = { id, slot, kind, items: [], br }, base = ITEMS.length, leg = slot === 0 || slot === 2 ? LEG_HEART : LEG_GLASS;
+  names.split('/').forEach((name, i) => {
+    const tier = br ? [0, 1, 2, 2, 3, 3][i] : i, k = br && i > 1 ? i % 2 : 0, from = i === 0 ? -1 : br ? base + [0, 0, 1, 1, 2, 3][i] : base + i - 1, s = mul(stats, TIER_MUL[tier]);
+    if (br && tier > 1) mul(br[k].stats, tier === 3 ? 1.3 : 1, s);
+    ITEMS.push({ id: ITEMS.length, name, slot, tier, line: id, br: k, mats: [[a, b], [c], [cs[k] ?? cs[0]], [leg]][tier], from, stats: s, perk: br && tier > 1 ? br[k].perk : undefined }); l.items.push(ITEMS.length - 1);
   });
   LINES.push(l);
 }
-line(0,'큰 망치','종추/놋쇠 종추/울림 망치/자정의 추','고철 목재 구리선 태엽',{ atk: 62, hp: 180 });
-line(0,'방패','냄비 뚜껑/전차 문짝/자석 방벽/멈추지 않는 문','고철 가죽 얼음 자석',{ atk: 48, hp: 160, def: 24 });
-line(0,'장총','놋쇠 대롱/신호총/긴 렌즈 총/새벽을 쏘는 총','고철 유리조각 종이 렌즈',{ atk: 78 });
-line(0,'석궁','새총/철사 석궁/깃 석궁/천 개의 깃','목재 실 약초 깃털',{ atk: 60, as: 0.32 });
-line(0,'바늘검','녹슨 바늘/달군 바늘/염색 바늘/그림자를 꿰는 바늘','고철 석탄 기름 염료',{ atk: 72, haste: 14 });
-line(0,'가위','쪽가위/재단 가위/스프링 가위/운명을 자르는 가위','고철 천 구리선 스프링',{ atk: 64, as: 0.25 });
-line(1,'철갑','두꺼운 앞치마/화부의 외투/수은 갑옷/녹지 않는 갑옷','가죽 석탄 얼음 수은',{ hp: 520, def: 42 });
-line(1,'날붙이','덧댄 조끼/유리날 조끼/염색 외투/핏빛 연미복','천 유리조각 종이 염료',{ hp: 260, def: 16, atk: 22 });
-line(1,'태엽','얇은 겉옷/실내악 예복/깃털 망토/첫 바람의 망토','실 천 약초 깃털',{ hp: 320, def: 20, haste: 16 });
-line(2,'철갑','목재 부적/얼린 부적/자석 부적/꺼지지 않는 부적','목재 얼음 가죽 자석',{ hp: 340, def: 26 });
-line(2,'날붙이','유리 귀걸이/기름 등잔/외눈 렌즈/꿰뚫는 눈','유리조각 구리선 기름 렌즈',{ atk: 30, pen: 0.12 });
-line(2,'태엽','종이 부채/약초 주머니/향료 회중시계/되감는 시계','종이 약초 실 향료',{ atk: 14, haste: 22, hp: 120 });
-line(3,'철갑','나무 신/광부 장화/용수철 장화/산을 밟는 장화','목재 석탄 고철 스프링',{ hp: 260, def: 20, ms: 0.45 });
-line(3,'날붙이','가죽신/유리창 구두/수은 구두/칼날 구두','가죽 유리조각 기름 수은',{ atk: 24, ms: 0.6 });
-line(3,'태엽','천 신발/전선 신발/태엽 구두/멈추지 않는 구두','천 구리선 석탄 태엽',{ haste: 12, ms: 0.85, hp: 80 });
+export const WEAPONS = ['큰 망치', '방패', '장총', '석궁', '바늘검', '가위', '긴 솔', '쇠갈고리', '풍향계', '유리병', '우편 가방', '나팔'];
+const B = (name: string, desc: string, stats: Partial<Stats>, perk?: Perk): Branch => ({ name, desc, stats, perk });
+line(0, '큰 망치', '종추/놋쇠 종추/울림 망치/못 박는 망치/자정의 추/마지막 못', '고철 목재 태엽', '겹판,무두질 가죽', { atk: 60, hp: 170 }, [B('울림', '기본 공격이 주변 적에게도 35% 피해를 줍니다.', {}, 'splash'), B('못질', '한 명을 깊이 부숩니다. 방어 관통 +14%, 공격력 증가.', { pen: 0.14, atk: 6 })]);
+line(0, '방패', '냄비 뚜껑/전차 문짝/자석 방벽/밀대 방패/멈추지 않는 문/첫차의 앞머리', '고철 가죽 자석', '자석 축,무두질 가죽', { atk: 46, hp: 150, def: 22 }, [B('방벽', '더 오래 버팁니다. 체력과 방어력 증가.', { hp: 110, def: 8 }), B('밀대', '기본 공격이 적을 1초간 20% 느리게 합니다. 공격력 증가.', { atk: 8 }, 'chill')]);
+line(0, '장총', '놋쇠 대롱/신호총/긴 렌즈 총/갑판 관통총/새벽을 쏘는 총/안개를 뚫는 총', '고철 유리조각 종이', '조준경,태엽 장치', { atk: 71 }, [B('긴 총열', '사거리가 0.8 늘어납니다.', {}, 'reach'), B('관통탄', '갑옷을 뚫습니다. 방어 관통 +14%, 공격력 증가.', { pen: 0.14, atk: 4 })]);
+line(0, '석궁', '새총/철사 석궁/깃 석궁/닻 석궁/천 개의 깃/가라앉은 닻', '목재 실 깃털', '누빔천,겹판', { atk: 62, as: 0.32 }, [B('가벼운 깃', '더 빨리 쏩니다. 공격 속도 +18%.', { as: 0.18 }), B('무거운 닻', '기본 공격이 적을 1초간 20% 느리게 합니다. 공격력 증가.', { atk: 6 }, 'chill')]);
+line(0, '바늘검', '녹슨 바늘/달군 바늘/염색 바늘/붉은 송곳/그림자를 꿰는 바늘/목마른 송곳', '고철 석탄 염료', '물든 실타래,수은 저울', { atk: 70, haste: 12 }, [B('물든 날', '스킬이 강해집니다. 스킬 피해 +10%, 스킬 가속 +6.', { skill: 0.1, haste: 6 }), B('목마른 날', '피를 빨아들입니다. 피해 흡혈 +10%, 공격력 증가.', { ls: 0.1, atk: 6 })]);
+line(0, '가위', '쪽가위/재단 가위/스프링 가위/큰 재단 가위/운명을 자르는 가위/막을 내리는 가위', '고철 천 스프링', '태엽 장치,누빔천', { atk: 62, as: 0.24 }, [B('잰 손', '더 빨리 벱니다. 공격 속도 +20%.', { as: 0.2 }), B('넓은 날', '기본 공격이 주변 적에게도 35% 피해를 줍니다.', { atk: 4 }, 'splash')]);
+line(0, '긴 솔', '낡은 솔/철사 솔/불씨 솔/숯검정 솔/타오르는 굴뚝/재를 부르는 솔', '목재 구리선 석탄', '무두질 가죽,향유', { atk: 64, as: 0.2 }, [B('불씨', '더 빨리 휘두릅니다. 공격 속도 +18%.', { as: 0.18 }), B('숯검정', '기본 공격이 주변 적에게도 35% 피해를 줍니다.', {}, 'splash')]);
+line(0, '쇠갈고리', '부지깽이/쇠갈고리/달군 갈고리/닻갈고리/붉은 갈고리/용광로의 손', '고철 석탄 가죽', '태엽 장치,자석 축', { atk: 68, hp: 120 }, [B('달군 쇠', '피해 흡혈 +10%.', { ls: 0.1 }), B('무거운 쇠', '기본 공격이 적을 1초간 20% 느리게 합니다.', { atk: 5 }, 'chill')]);
+line(0, '풍향계', '바람개비/양철 풍향계/번개 풍향계/서리 풍향계/하늘을 가리키는 손/겨울을 부르는 수탉', '종이 고철 깃털', '조준경,냉각관', { atk: 66, haste: 14 }, [B('번개', '스킬 피해 +12%.', { skill: 0.12 }), B('서리', '기본 공격이 적을 1초간 20% 느리게 합니다. 스킬 가속 +8.', { haste: 8 }, 'chill')]);
+line(0, '유리병', '빈 병/눈금 병/구름 병/천둥 병/갇힌 장마/갇힌 벼락', '유리조각 얼음 약초', '향유,수은 저울', { atk: 62, haste: 18 }, [B('장마', '스킬 가속 +14.', { haste: 14 }), B('벼락', '방어 관통 +15%.', { pen: 0.15 })]);
+line(0, '우편 가방', '천 가방/가죽 가방/속달 가방/등기 가방/모든 편지의 집/돌아온 편지', '천 가죽 종이', '누빔천,겹판', { atk: 50, haste: 18, hp: 120 }, [B('속달', '이동 속도 +0.4.', { ms: 0.4 }), B('등기', '체력 +130, 방어력 +8.', { hp: 130, def: 8 })]);
+line(0, '나팔', '양철 피리/우체부 나팔/집합 나팔/경고 나팔/온 도시를 깨우는 소리/마지막 호각', '구리선 종이 향료', '냉각관,물든 실타래', { atk: 56, haste: 16 }, [B('집합', '스킬 가속 +12.', { haste: 12 }), B('경고', '기본 공격이 적을 1초간 20% 느리게 합니다.', { atk: 4 }, 'chill')]);
+line(1, '철갑', '두꺼운 두건/화부의 투구/용접 가면/꺼진 별의 투구', '가죽 석탄 얼음', '수은 저울', { hp: 240, def: 22 });
+line(1, '날붙이', '챙 모자/외눈 안경/사냥꾼의 눈가리개/노려보는 가면', '천 종이 렌즈', '조준경', { hp: 120, def: 8, atk: 14 });
+line(1, '태엽', '털모자/전신 기사의 귀마개/생각하는 모자/하루를 미리 보는 관', '실 천 구리선', '누빔천', { hp: 160, def: 8, haste: 12 });
+line(2, '철갑', '두꺼운 앞치마/화부의 외투/수은 갑옷/녹지 않는 갑옷', '가죽 석탄 고철', '수은 저울', { hp: 420, def: 32 });
+line(2, '날붙이', '덧댄 조끼/유리날 조끼/염색 외투/핏빛 연미복', '천 유리조각 기름', '누빔천', { hp: 210, def: 12, atk: 18 });
+line(2, '태엽', '얇은 겉옷/실내악 예복/누빈 망토/첫 바람의 망토', '실 천 깃털', '누빔천', { hp: 260, def: 16, haste: 13 });
+line(3, '철갑', '목재 부적/얼린 부적/자석 부적/꺼지지 않는 부적', '목재 얼음 가죽', '자석 축', { hp: 240, def: 18 });
+line(3, '날붙이', '유리 귀걸이/기름 등잔/외눈 렌즈/꿰뚫는 눈', '유리조각 고철 기름', '조준경', { atk: 24, pen: 0.12 });
+line(3, '태엽', '종이 부채/약초 주머니/향료 회중시계/되감는 시계', '종이 약초 향료', '향유', { atk: 12, haste: 16, hp: 90 });
+line(4, '철갑', '나무 신/광부 장화/용수철 장화/산을 밟는 장화', '목재 석탄 고철', '무두질 가죽', { hp: 220, def: 16, ms: 0.45 });
+line(4, '날붙이', '가죽신/유리창 구두/수은 구두/칼날 구두', '가죽 유리조각 기름', '수은 저울', { atk: 18, ms: 0.6, hp: 60 });
+line(4, '태엽', '천 신발/전선 신발/태엽 구두/멈추지 않는 구두', '천 구리선 태엽', '누빔천', { haste: 8, ms: 0.85, hp: 70 });
+/** 한 계열에서 갈래를 정했을 때 일반부터 전설까지의 네 단계 */
+export const chain = (l: number, br = 0): number[] => LINES[l].br ? [0, 1, 2 + br, 4 + br].map(i => LINES[l].items[i]) : LINES[l].items;
+/** 지금 장비에서 다음에 만들 장비. 없으면 -1 */
+export function nextItem(cur: number, l: number, br: number): number { if (cur < 0) return LINES[l].items[0]; const it = ITEMS[cur]; if (it.line !== l || it.tier === 3) return -1; return it.tier < 2 ? chain(l, br)[it.tier + 1] : ITEMS.find(q => q.from === cur)!.id; }
 
 // 영웅 등급 이상에서 고르는 두 가지 조율
 export const TUNES: { name: string; desc: string; stats: Partial<Stats> }[][] = [
   [{ name: '깊은 날', desc: '스킬 피해 +8%', stats: { skill: 0.08 } }, { name: '마른 날', desc: '피해 흡혈 +8%', stats: { ls: 0.08 } }],
-  [{ name: '굳은 심지', desc: '기절 저항 +30%', stats: { ten: 0.3 } }, { name: '두꺼운 안감', desc: '체력 +150', stats: { hp: 150 } }],
-  [{ name: '뚫는 추', desc: '방어 관통 +15%', stats: { pen: 0.15 } }, { name: '독 바른 추', desc: '회복 감소 40%', stats: { ah: 0.4 } }],
-  [{ name: '가벼운 밑창', desc: '이동 속도 +0.35', stats: { ms: 0.35 } }, { name: '감긴 밑창', desc: '스킬 가속 +10', stats: { haste: 10 } }],
+  [{ name: '맑은 눈', desc: '스킬 가속 +8', stats: { haste: 8 } }, { name: '단단한 챙', desc: '방어력 +12', stats: { def: 12 } }],
+  [{ name: '굳은 심지', desc: '기절 저항 +30%', stats: { ten: 0.3 } }, { name: '두꺼운 안감', desc: '체력 +130', stats: { hp: 130 } }],
+  [{ name: '뚫는 추', desc: '방어 관통 +12%', stats: { pen: 0.12 } }, { name: '독 바른 추', desc: '회복 감소 40%', stats: { ah: 0.4 } }],
+  [{ name: '가벼운 밑창', desc: '이동 속도 +0.35', stats: { ms: 0.35 } }, { name: '감긴 밑창', desc: '스킬 가속 +8', stats: { haste: 8 } }],
 ];
 
+/** 소모품. 음식 여섯과 도구 넷. 단축 칸 다섯은 종류별로 묶는다 */
 export const CONSUMABLES = [
   { name: '약초 떡', desc: '6초간 체력 320 회복', mats: M('약초 종이') },
   { name: '얼음 식혜', desc: '6초간 체력 260 회복, 이동 속도 증가', mats: M('얼음 약초') },
+  { name: '화덕 고기', desc: '8초간 체력 460 회복', mats: M('가죽 석탄') },
+  { name: '향신 꼬치', desc: '60초간 공격력 8% 증가', mats: M('목재 약초') },
+  { name: '유리 사탕', desc: '60초간 스킬 가속 +14', mats: M('유리조각 얼음') },
+  { name: '밤참 국수', desc: '60초간 방어력 +14', mats: M('실 약초') },
   { name: '기름 단지', desc: '바닥에 둔화 장판 설치', mats: M('기름 유리조각') },
-  { name: '감시 인형', desc: '90초간 주변 시야 제공', mats: M('천 실') },
+  { name: '발목 덫', desc: '밟은 적을 1초간 묶는 덫. 90초간 남습니다', mats: M('고철 구리선') },
+  { name: '감시등', desc: '90초간 주변 시야 제공', mats: M('천 기름') },
   { name: '연막 향', desc: '2.5초간 모습을 숨김', mats: M('석탄 종이') },
 ];
+export const QUICK: { name: string; ids: number[] }[] = [{ name: '회복 음식', ids: [2, 0, 1] }, { name: '든든한 음식', ids: [3, 4, 5] }, { name: '덫과 기름', ids: [7, 6] }, { name: '감시등', ids: [8] }, { name: '연막', ids: [9] }];
 
 export type Key = 'Q' | 'W' | 'E' | 'R' | 'D' | 'F';
 export interface SkillDef { name: string; desc: string; cd: number[]; range: number; shape: 'line' | 'circle' | 'cone' | 'self'; w?: number }
@@ -104,21 +135,21 @@ export const CHARS: CharDef[] = [
       W: { name: '공명', desc: '2초간 받는 피해를 줄이고, 끝날 때 주변에 피해를 줍니다.', cd: [14, 13, 12, 11, 10], range: 5, shape: 'self' },
       E: { name: '종줄', desc: '벽이나 적에게 줄을 걸어 몸을 끌어당깁니다. 적에게 닿으면 잠깐 기절시킵니다.', cd: [15, 14, 13, 12, 11], range: 11, shape: 'line', w: 0.9 },
       R: { name: '자정의 종', desc: '거대한 종을 떨어뜨려 범위 안의 적을 기절시킵니다.', cd: [70, 60, 50], range: 10, shape: 'circle', w: 4.2 } },
-    build: [[6, 9, 12], [7, 10, 12], [8, 11, 14]] },
+    build: [[12, 15, 18, 21], [12, 16, 18, 21], [12, 15, 20, 23]] },
   { id: 1, name: '리브', title: '등대지기', role: '원거리 딜러', line: '빛이 닿으면, 거긴 이미 내 사거리야.', hp: 765, hpL: 87, atk: 53, atkL: 5, def: 27, defL: 2.1, as: 0.86, ms: 6.3, range: 9.5, weapons: [2, 3], color: 0x58b8c8,
     passive: { name: '초점', desc: '멀리 있는 적일수록 기본 공격 피해가 최대 25% 커집니다.' },
     skills: { Q: { name: '광선', desc: '직선으로 관통하는 빛을 쏩니다.', cd: [7, 6.5, 6, 5.5, 5], range: 13, shape: 'line', w: 1.1 },
       W: { name: '반사경', desc: '거울을 세웁니다. 광선이 닿으면 가까운 적에게 꺾여 추가 피해를 줍니다.', cd: [14, 13, 12, 11, 10], range: 9, shape: 'circle', w: 1.2 },
       E: { name: '소등', desc: '조준한 방향으로 물러나고 2초간 빨라집니다.', cd: [16, 15, 14, 13, 12], range: 5.5, shape: 'line', w: 0.8 },
       R: { name: '등대', desc: '넓은 부채꼴을 훑는 빛으로 피해를 주고 적을 드러냅니다.', cd: [80, 70, 60], range: 17, shape: 'cone', w: 0.6 } },
-    build: [[7, 10, 13], [8, 11, 14], [7, 10, 14]] },
+    build: [[13, 16, 19, 22], [14, 17, 20, 23], [13, 17, 19, 23]] },
   { id: 2, name: '모란', title: '재봉사', role: '암살·제어', line: '끊어진 건 다시 꿰면 돼. 너는 빼고.', hp: 780, hpL: 88, atk: 49, atkL: 4.8, def: 30, defL: 2.1, as: 0.9, ms: 6.5, range: 2.4, weapons: [4, 5], color: 0xc84a78,
     passive: { name: '실밥', desc: '스킬에 맞은 적에게 실이 남습니다. 실이 있는 적을 기본 공격하면 추가 피해를 주고 체력을 조금 회복합니다.' },
     skills: { Q: { name: '시침질', desc: '바늘을 던져 피해를 주고 실을 남깁니다.', cd: [6, 5.5, 5, 4.5, 4], range: 9.5, shape: 'line', w: 0.9 },
       W: { name: '매듭', desc: '실이 이어진 두 적을 서로 끌어당깁니다. 한 명뿐이면 속박합니다.', cd: [15, 14, 13, 12, 11], range: 10, shape: 'self' },
       E: { name: '바늘귀', desc: '실이 있는 적의 뒤로 이동하며 피해를 줍니다. 실이 없으면 짧게 구릅니다.', cd: [13, 12, 11, 10, 9], range: 9.5, shape: 'line', w: 1.4 },
       R: { name: '마름질', desc: '주변 모든 실을 끊어, 잃은 체력에 비례한 피해를 줍니다.', cd: [70, 60, 50], range: 9, shape: 'self' } },
-    build: [[7, 10, 13], [8, 10, 13], [7, 11, 14]] },
+    build: [[13, 16, 19, 22], [13, 15, 19, 22], [14, 16, 20, 23]] },
 ];
 export const WEAPON_SKILL: SkillDef[] = [
   { name: '땅울림', desc: '주변 땅을 울려 피해를 주고 느리게 합니다.', cd: [22], range: 4.6, shape: 'self' },
@@ -152,14 +183,17 @@ export const SUBS = [
   { name: '빠른 손', desc: '상자를 40% 빨리 엽니다' }, { name: '밝은 눈', desc: '시야 +1.5' }, { name: '정기권', desc: '전차 준비 시간 1.5초' },
   { name: '좋은 식성', desc: '소모품 회복량 +30%' }, { name: '기름칠', desc: '도구 대기시간 25% 감소' }, { name: '단골', desc: '시계탑 재료 10% 할인' },
 ];
-export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[] }
+export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[]; br: number }
 export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기'];
 
 // 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다
 export interface Clock { k: number; freeze: number[]; shrink: number; end: number; revive: number; solo: number; cand: number; lock: number; objs: [ObjKind, number][] }
 export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply';
 export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['supply', 375], ['rift', 480], ['rift', 480], ['giant', 610], ['supply', 720], ['giant', 855], ['rift', 855], ['supply', 975], ['giant', 1095], ['supply', 1215], ['warden', 1335], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
-export const PVP = 1.3, DOWN_TIME = 20, RESCUE_TIME = 5;
+/** 솔로와 듀오에서만 쓰는 보정: 주는 피해, 받는 피해 (도해온, 리브, 모란) */
+export const DUO = [[1, 1], [0.97, 1.03], [1.07, 0.84]];
+export const SOLO = [[1.1, 0.8], [0.93, 1.08], [1.07, 0.8]];
+export const PVP = 1.66, DOWN_TIME = 20, RESCUE_TIME = 5;
 
 /** 숙련도: 무기 하나와 생활 넷, 각각 1~10단계 */
 export type Mas = 'weapon' | 'gather' | 'craft' | 'hunt' | 'move';
@@ -181,19 +215,18 @@ export const FORKS: Fork[][] = [
   [{ k: 'Q', name: '두 번째 바늘', desc: '맞은 적에게 0.6초 뒤 피해의 45%가 한 번 더 들어갑니다.', echo: 0.45 }, { k: 'Q', name: '빠른 손놀림', desc: '대기시간이 25% 줄어듭니다.', cd: 0.75 }, { k: 'W', name: '가시 매듭', desc: '피해가 60% 커집니다.', dmg: 1.6 }, { k: 'W', name: '붉은 실', desc: '맞은 적마다 최대 체력의 7%를 회복합니다.', heal: 0.07 }, { k: 'E', name: '안감', desc: '쓰는 순간 보호막을 얻습니다.', shield: 0.13 }, { k: 'E', name: '이어 꿰기', desc: '적을 맞히면 남은 대기시간이 45% 줄어듭니다.', refund: 0.45 }],
 ];
 
-/** 장비 목표에 필요한 재료 전체 (전설 제외) */
-export const lineMats = (l: number) => LINES[l].items.slice(0, 3).flatMap(i => ITEMS[i].mats);
+/** 장비 목표에 필요한 기본 재료 전체 (전설 제외) */
+export const lineMats = (l: number, br = 0) => chain(l, br).slice(0, 3).flatMap(i => ITEMS[i].mats.flatMap(rawOf));
+const seen = new Map<string, number[]>();
 /** 붙어 있는 구역을 따라 재료를 다 모으는 짧은 동선. start가 정해지면 거기서 시작한다. */
-export function planRoute(lines: number[], start = -1): number[] {
-  const need = new Set(lines.flatMap(lineMats));
-  let best: number[] = [], bestCost = 1e9;
-  const go = (path: number[], left: Set<number>) => {
-    if (!left.size) { if (path.length < bestCost) { bestCost = path.length; best = path.slice(); } return; }
-    if (path.length + 1 >= bestCost || path.length >= 7) return;
-    const c = path[path.length - 1];
-    const next = ADJ[c];
-    for (const n of next) { if (path.includes(n)) continue; go([...path, n], new Set([...left].filter(m => !DISTRICTS[n].mats.includes(m)))); }
+export function planRoute(lines: number[], start = -1, br = 0): number[] {
+  const key = lines.join() + ':' + start + ':' + br, old = seen.get(key); if (old) return old.slice(); let need = 0; for (const l of lines) for (const m of lineMats(l, br)) need |= 1 << m;
+  const has = DISTRICTS.map(d => d.mats.reduce((v, m) => v | 1 << m, 0)); let best: number[] = [], bc = 1e9, bs = -1;
+  const go = (path: number[], left: number) => {
+    if (!left) { const s = path.reduce((v, d, i) => v + hit[d] / (i + 1), 0); if (path.length < bc || (path.length === bc && s > bs)) { bc = path.length; bs = s; best = path.slice(); } return; }
+    if (path.length >= bc || path.length >= 8) return; for (const n of ADJ[path[path.length - 1]]) if (!path.includes(n)) go([...path, n], left & ~has[n]);
   };
-  for (let s = 0; s < 13; s++) if (start < 0 || s === start) go([s], new Set([...need].filter(m => !DISTRICTS[s].mats.includes(m))));
-  return best.length ? best : [Math.max(0, start)];
+  const cnt = new Array(20).fill(0) as number[]; for (const l of lines) for (const m of lineMats(l, br)) cnt[m]++; const hit = DISTRICTS.map(d => d.mats.reduce((v, m) => v + cnt[m], 0));
+  for (let s = 0; s < 13; s++) if (start < 0 || s === start) go([s], need & ~has[s]);
+  if (!best.length) best = [Math.max(0, start)]; seen.set(key, best); return best.slice();
 }
