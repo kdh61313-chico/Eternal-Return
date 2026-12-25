@@ -9,6 +9,21 @@ function tone(f: number, dur: number, type: OscillatorType, g: number, o: { to?:
 function hiss(dur: number, f: number, g: number, pan = 0, q = 1, type: BiquadFilterType = 'bandpass', at = 0, out?: AudioNode) { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); p.pan.value = pan; s.connect(b).connect(a).connect(p).connect(out ?? sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur); }
 const bell = (f: number, g: number, d = 1.6, pan = 0, at = 0) => { for (const [m, k] of [[1, 1], [2.76, 0.5], [5.4, 0.25], [0.5, 0.4]]) tone(f * m, d / (m > 1 ? m * 0.6 : 1), 'sine', g * k, { pan, at }); };
 let last: Record<string, number> = {};
+let hitAt = -1;
+/** 맞는 소리: 재질마다 다른 겉소리에, 세기만큼 낮은 울림을 겹친다. 매번 높이를 조금씩 바꿔 기계처럼 들리지 않게 한다 */
+export function impact(m: string, p: number, gain = 1, pan = 0, ko = false, ab = false) {
+  if (!ac || gain < 0.04) return; const now = ac.currentTime; if (now - hitAt < 0.03 && !ko) return; hitAt = now; const g = gain * 0.3 * (0.65 + p * 0.6), r = 0.92 + Math.random() * 0.16;
+  if (ab) { tone(1480 * r, 0.12, 'sine', g * 0.4, { to: 1100, pan }); hiss(0.05, 3600, g * 0.6, pan, 2); tone(150, 0.07, 'triangle', g * 0.6, { to: 90, pan }); return; }
+  hiss(0.018, 3800 * r, g * 1.2, pan, 0.6);
+  if (m === 'b') { tone(165 * r, 0.12 + p * 0.12, 'sine', g * 2.2, { to: 44, pan }); hiss(0.08 + p * 0.06, 520, g * 1.5, pan, 0.7); bell(430 * r, g * 0.22, 0.25, pan); }
+  else if (m === 'c') { hiss(0.1, 5200 * r, g * 1.1, pan, 1.6); hiss(0.07, 1300 * r, g * 1.1, pan, 0.9); tone(2100 * r, 0.08, 'triangle', g * 0.22, { to: 1200, pan }); }
+  else if (m === 's') { tone(260 * r, 0.09, 'triangle', g * 1.5, { to: 70, pan }); hiss(0.06, 1900 * r, g * 1.3, pan, 0.8); }
+  else if (m === 'g') { for (let i = 0; i < 3; i++) tone((2300 + i * 640) * r, 0.08 + i * 0.03, 'sine', g * 0.26, { at: i * 0.014, pan }); hiss(0.07, 6200, g, pan, 1.8); }
+  else if (m === 'p') { hiss(0.11, 640 * r, g * 1.7, pan, 0.7); tone(140 * r, 0.08, 'sine', g * 1.2, { to: 70, pan }); }
+  else { tone(980 * r, 0.13, 'sine', g * 0.6, { to: 420, pan }); hiss(0.08, 2600 * r, g * 0.9, pan, 1); }
+  if (p > 0.35) tone(96, 0.14 + p * 0.14, 'sine', g * 2 * p, { to: 34, pan });
+  if (ko) { tone(74, 0.42, 'sine', g * 2.4, { to: 28, pan }); hiss(0.26, 340, g * 1.4, pan, 0.6); }
+}
 export function play(k: string, gain = 1, pan = 0) {
   if (!ac || gain < 0.04) return; const now = ac.currentTime; if (now - (last[k] ?? -1) < 0.045) return; last[k] = now; const g = gain * 0.3;
   switch (k) {

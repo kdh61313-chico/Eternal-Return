@@ -450,3 +450,6 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 .mob .tgt{left:calc(8px + env(safe-area-inset-left));top:84px}.mob .kills{top:130px}.mob .fell{top:27%}@media(max-width:800px){.mob .tt>*:nth-child(n+3){display:none}}
 .mob .kills{top:136px}.mob .kills div:not(:last-child){display:none}
 .mob .fork.open .fi{display:block;width:100%;height:14px;grid-row:auto}.mob .fork.open .fi svg,.mob .fork.open .fi img{display:none}.mob .fork.open .fi em{position:static;color:#ffd98c}.mob .fork.open .fg{width:min(440px,calc(var(--mid) - 14px))}
+
+/* 1.7 맞은 방향 */
+.edge0{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:0}

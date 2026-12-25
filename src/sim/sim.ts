@@ -139,7 +139,7 @@ export class Sim {
     if (u.kind === 'actor') { const a = u as Actor, eff0 = Math.min(eff, a.maxHp), n = src?.name ?? (look === 'cut' ? '어긋난 늑대' : '짐승, 번개'), g = (a.log ??= []), q = g.find(x => x.n === n); if (q && this.t - q.t < 12) { q.v += eff0; q.t = this.t; } else { if (q) g.splice(g.indexOf(q), 1); g.push({ n, v: eff0, t: this.t }); } }
     if (src?.lo.char === 11) { for (const g of src.debts ?? []) if (g.uid === u.uid) g.sum += raw; if (skill && look !== 'late') { const c = this.ck; this.ck = null; this.later(1, () => { if (u.alive) this.hit(src, u, raw * 0.22, true, 'late'); }); this.ck = c; } }
     if (src && u.kind === 'actor' && (u as Actor).lo.char === 6 && u.hp > 0 && this.t >= ((u as Actor).breathAt ?? 0)) { const a = u as Actor; a.breathAt = this.t + 12; this.giveShield(a, 45 + a.maxHp * 0.07, 3); }
-    this.ev('dmg', u, { uid: u.uid, v: Math.round(v), src: src?.uid ?? 0, look, sk: skill ? 1 : 0 });
+    this.ev('dmg', u, { uid: u.uid, v: Math.round(v), src: src?.uid ?? 0, look, sk: skill ? 1 : 0, ko: u.hp <= 0 ? 1 : 0, ab: v > 0 && eff <= 0 ? 1 : 0 });
     if (u.kind === 'actor') { const a = u as Actor; if (a.lo.core === 1 && a.hp < a.maxHp * 0.35 && a.hp > 0 && this.t > a.standAt + 60) { a.standAt = this.t; this.giveShield(a, 60 + a.maxHp * 0.14, 4); } }
     if (u.kind === 'actor' && u.hp > 0 && u.hp < u.maxHp * 0.3) { const a = u as Actor; if (hasCard(a, 9) && this.t > (a.lastBreath ?? -99) + 70) { a.lastBreath = this.t; this.giveShield(a, 50 + a.maxHp * 0.16, 4); } }
     if (u.hp <= 0) { if (u.kind === 'actor' && this.goDown(u as Actor, src)) return v; this.kill(u, src); } return v;
