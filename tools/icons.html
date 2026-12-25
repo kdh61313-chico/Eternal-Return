@@ -1,0 +1,4 @@
+<body style="margin:8px;background:#111;color:#ccc;font:12px sans-serif"><style>img{width:96px;height:96px;margin:3px}</style><script type="module">
+import { CHAR_ICON, WEAPON_ICON } from '/src/ui/icons.ts'; const f = +(new URLSearchParams(location.search).get('from') ?? 30);
+document.body.innerHTML += CHAR_ICON.slice(f).map(c => '<span style="display:inline-block;margin-right:14px">' + [...'PQWER'].map(k => c[k]).join('') + '</span>').join('') + '<br>' + WEAPON_ICON.slice(f * 2).join('');
+</script>

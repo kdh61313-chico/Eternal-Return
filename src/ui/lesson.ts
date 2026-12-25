@@ -32,6 +32,6 @@ export class Lesson {
   }
   private done() {
     this.over = true; const c = graduate(); play('epic', 0.8); this.el.classList.add('fin');
-    this.el.replaceChildren(h('div.lx', {}, h('h3', {}, '첫 수업을 마쳤습니다'), h('p', {}, '생존에서는 구역이 차례로 멈춥니다. 지도에서 멈출 곳을 확인하고, 루트를 따라 장비를 만들며 마지막 구역까지 살아남으세요.'), c ? h('p.gain', {}, `동전 ${c}개를 받았습니다`) : null), h('div.two', {}, h('button.main', { onclick: () => this.leave() }, '첫 판 하러 가기'), h('button', { onclick: () => this.el.remove() }, '더 연습하기')));
+    this.el.replaceChildren(h('div.lx', {}, h('h3', {}, '첫 수업을 마쳤습니다'), h('p', {}, '생존에서는 구역이 차례로 멈춥니다. 지도에서 멈출 곳을 확인하고, 루트를 따라 장비를 만들며 마지막 구역까지 살아남으세요.'), c ? h('p.gain', {}, `동전 ${c}개와 초대장 한 장을 받았습니다`) : null), h('div.two', {}, h('button.main', { onclick: () => this.leave() }, '첫 판 하러 가기'), h('button', { onclick: () => this.el.remove() }, '더 연습하기')));
   }
 }

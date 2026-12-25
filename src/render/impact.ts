@@ -1,7 +1,7 @@
 // 타격의 무게와 재질. 무기가 무엇인지, 얼마나 아픈지로 멈춤, 밀림, 화면 반동, 소리의 세기를 함께 정한다.
 /** b 둔기, c 날, s 꿰뚫음, l 빛과 바람, g 유리, p 천과 연기. 순서는 WEAPONS와 같다 */
 export type Mat = 'b' | 'c' | 's' | 'l' | 'g' | 'p';
-const MATS = 'bbssccbclgplbcllggcpppccbbllcsbbcgppgssbbcbbcbssbsbbppclsccc';
+const MATS = 'bbssccbclgplbcllggcpppccbbllcsbbcgppgssbbcbbcbssbsbbppclsccclbbcsbblbsscbclgpccl';
 export const matOf = (w: number, look: string): Mat => look === 'heavy' ? 'b' : look === 'cut' ? 'c' : look === 'light' ? 'l' : ((MATS[w] ?? 'b') as Mat);
 /** 불, 독, 메아리처럼 이어지는 피해. 멈추거나 흔들지 않는다 */
 export const isDot = (look: string) => look === 'burn' || look === 'sting' || look === 'late';

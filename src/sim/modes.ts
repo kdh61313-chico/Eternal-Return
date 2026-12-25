@@ -2,6 +2,7 @@
 import * as D from './data.ts';
 import { CENTER, DISTRICTS, DT, ITEMS } from './data.ts';
 import type { Actor, Beast, Sim, Unit } from './sim.ts';
+import { dealAll } from './extra.ts';
 import { dist, districtAt, districtCenter, type Vec } from './world.ts';
 
 export const POINT = 300, HOP = 60, SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
@@ -25,16 +26,21 @@ export function setupMode(s: Sim) {
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 600; g.wave = 1;
   } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
-  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? [2300, 700, -900, 600, 300, 300, 2000, 900, 700, 300, 300, 400, 600, 500, 600, 1500, 900, 600, 600, 600, 900, 900, 600, 600, 600, 900, 600, 600, 600, 900][s.actors[0].lo.char] : 0); g.until = 12; }
+  if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? 600 : 0); g.until = 12; }
+  if (r === 'night') gates(s);
   const lv = { std: 1, brawl: 9, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, brawl: 1, bells: 1, arena: 2, night: 1, lab: 2 }[r];
   for (const a of s.actors) { levelTo(s, a, lv); gearUp(s, a, g.tier); a.cons[0] = 2; a.cons[9] = 1; if (a.bot) a.fork = s.rng.int(6); home(s, a); fresh(s, a); }
   if (r === 'arena') round(s); if (r === 'lab') for (const k of [-1, 0, 1]) s.spawnBeast(8, s.world.nearestOpen({ x: c.x + k * 5, z: c.z - 9 }));
 }
+/** 다음 파도가 올 길을 미리 정한다. 숨을 고르는 동안 화면과 지도에 표시된다 */
+function gates(s: Sim) { const g = s.gm, n = D.WAVE_GATES[g.wave] ?? 1, a0 = s.rng.range(0, 6.28); g.gates = Array.from({ length: n }, (_, i) => a0 + i * 6.283 / n + s.rng.range(-0.35, 0.35)); }
 const length = (s: Sim, a: Vec, b: Vec) => { let L = 0, q = a; for (const p of s.world.path(a, b)) { L += dist(q, p); q = p; } return L || 999; };
 function home(s: Sim, a: Actor) { const g = s.gm; if (s.rule === 'bells' || s.rule === 'brawl') return put(s, a, g.bells[a.team ? 2 : 0], 5); if (s.rule === 'arena') return put(s, a, { x: g.spot.x + (a.team ? 13 : -13), z: g.spot.z + (a.team ? 3 : -3) }, 2); put(s, a, { x: g.spot.x, z: g.spot.z + 5 }, 3); }
 function round(s: Sim) { const g = s.gm; g.until = s.t + ROUND_TIME; s.projs = []; s.zones = []; for (const a of s.actors) { if (!a.alive) { a.alive = true; a.reviveAt = 0; } home(s, a); fresh(s, a); s.add(a, 'stun', 1, 3); a.st = [{ k: 'stun', v: 1, until: s.t + 3 }]; } s.ring = { ...g.spot, r: 24 }; s.ev('round', g.spot, { all: 1, n: g.round, w: g.wins.slice() }); }
-/** 밤샘 경비 짐승의 세기. [인원 - 1][쉬움, 보통, 어려움]. 인원이 달라도 같은 난이도면 성공률이 비슷하도록 맞춘 값 */
-export const NIGHT_K = [[0.78, 1.04, 1.17, 1.28], [0.67, 0.91, 0.99, 1.09], [0.78, 1.04, 1.13, 1.23]];
+/** 밤샘 경비 짐승의 세기. [인원 - 1][쉬움, 보통, 어려움, 매우 어려움]. 인원이 달라도 같은 난이도면 성공률이 비슷하도록 맞춘 값 */
+/** 혼자 지킬 때 캐릭터마다 짐승의 세기를 달리해 누구로도 비슷하게 어렵게 한다 */
+export const NIGHT_ONE = [0.98, 1.09, 1.45, 1.31, 0.98, 0.92, 0.73, 1.09, 1.24, 1.6, 0.86, 1.41, 1.17, 1.07, 1.02, 0.81, 0.91, 1.12, 0.98, 1.27, 0.89, 1.07, 1.24, 1.14, 1.32, 0.76, 1.18, 1.12, 1.5, 0.74, 1.15, 1.61, 1.19, 0.89, 1.11, 1.3, 1.32, 0.89, 1.3, 0.76];
+export const NIGHT_K = [[0.8, 1.03, 1.13, 1.23], [0.82, 1.1, 1.2, 1.35], [0.88, 1.2, 1.31, 1.45]];
 export function onKill(s: Sim, a: Actor) { if (s.rule === 'bells') { a.reviveAt = s.t + 6 + Math.min(8, s.t / 60); s.gm.score[1 - a.team] += 1; } else if (s.rule === 'brawl') { a.reviveAt = s.t + 5 + Math.min(7, s.t / 60); s.gm.score[1 - a.team] += 2; } else if (s.rule === 'night') a.reviveAt = s.t + 12; else if (s.rule === 'lab') a.reviveAt = s.t + 2; }
 function finish(s: Sim, win: number) { if (s.over) return; s.winner = win; s.over = true; for (const tm of s.teams) { tm.place = tm.id === win ? 1 : 2; tm.alive = tm.id === win; } for (const a of s.actors) a.place = a.team === win ? 1 : 2; s.ev('win', { x: 0, z: 0 }, { all: 1, team: win }); }
 const upgrade = (s: Sim, tier: number) => { if (s.gm.tier >= tier) return; s.gm.tier = tier; for (const a of s.actors) gearUp(s, a, tier); s.ev('gearup', s.gm.spot, { all: 1, tier }); };
@@ -59,8 +65,10 @@ export function modeStep(s: Sim) {
     const up = [0, 1].map(k => s.actors.filter(a => a.alive && a.team === k)); if (g.wave) { if (t >= g.wave) { g.wave = 0; if (Math.max(...g.wins) >= ROUNDS) return finish(s, g.wins[0] > g.wins[1] ? 0 : 1); g.round++; round(s); } return; }
     if (up[0].length && up[1].length && left > 0) return; const hp = up.map(l => l.reduce((q, a) => q + a.hp / a.maxHp, 0)), w = hp[0] === hp[1] ? s.rng.int(2) : hp[0] > hp[1] ? 0 : 1; g.wins[w]++; g.wave = t + 3.5; s.ev('roundend', g.spot, { all: 1, team: w, w: g.wins.slice() });
   } else if (r === 'night') {
-    const live = s.beasts.filter(b => b.alive); if (!live.length && g.until < 0) { if (g.wave >= NIGHT) return finish(s, 0); g.until = t + 14; g.core = Math.min(g.coreMax, g.core + g.coreMax * 0.12); for (const a of s.actors) { if (a.alive) a.hp = a.maxHp; s.xp(a, 260 + g.wave * 60); a.cons[0] = Math.min(5, a.cons[0] + 1); } if (g.wave >= 3) upgrade(s, 2); if (g.wave >= 6) upgrade(s, 3); s.ev('rest', g.spot, { all: 1, n: g.wave }); }
-    if (g.until > 0 && t >= g.until) { const w = D.WAVES[g.wave++]; g.until = -1; g.round = t; s.ev('wave', g.spot, { all: 1, n: g.wave }); const n = s.actors.length; for (const [k, c] of w) for (let i = 0; i < (k > 5 ? 1 : Math.round(c * (0.55 + 0.45 * n - [0, 0, 0.12, 0.3][n]))); i++) { const an = s.rng.range(0, 6.28), p = s.world.nearestOpen({ x: g.spot.x + Math.sin(an) * (22 + i % 3 * 5), z: g.spot.z + Math.cos(an) * (22 + i % 3 * 5) }), b = s.spawnBeast(k, p); const h = (k > 5 ? (k === 7 ? 1.3 : 0.75) : 1.5 + g.wave * 0.42) * (n === 1 ? 0.62 : n === 2 ? 0.85 : 0.98); const K = NIGHT_K[n - 1][s.difficulty] ?? 1; b.hp = b.maxHp = Math.round(b.maxHp * h * K); b.atk *= (k > 5 ? 0.62 : 0.72 + g.wave * 0.1) * (n === 1 ? 0.6 : n === 2 ? 0.8 : 0.88) * K; b.xp *= 0.6; } }
+    const live = s.beasts.filter(b => b.alive); if (!live.length && g.until < 0) { if (g.wave >= NIGHT) return finish(s, 0); g.until = t + 14; g.core = Math.min(g.coreMax, g.core + g.coreMax * 0.12); for (const a of s.actors) { if (a.alive) a.hp = a.maxHp; s.xp(a, 260 + g.wave * 60); a.cons[0] = Math.min(5, a.cons[0] + 1); } if (g.wave >= 3) upgrade(s, 2); if (g.wave >= 6) upgrade(s, 3); gates(s); if (D.NIGHT_CARD.includes(g.wave)) dealAll(s); s.ev('rest', g.spot, { all: 1, n: g.wave }); }
+    if (g.until > 0 && t >= g.until) { const w = D.WAVES[g.wave++]; g.until = -1; g.round = t; s.ev('wave', g.spot, { all: 1, n: g.wave }); const n = s.actors.length; for (const [k, c] of w) for (let i = 0; i < (k === 6 || k === 7 || k === 10 ? 1 : Math.round(c * (0.55 + 0.45 * n - [0, 0, 0.12, 0.3][n]))); i++) { const an = g.gates[i % g.gates.length] + s.rng.range(-0.3, 0.3), p = s.world.nearestOpen({ x: g.spot.x + Math.sin(an) * (22 + i % 3 * 5), z: g.spot.z + Math.cos(an) * (22 + i % 3 * 5) }), b = s.spawnBeast(k, p); const h = (k === 9 ? 1.1 : k === 10 ? 1.25 : k > 5 ? (k === 7 ? 1.3 : 0.75) : 1.5 + g.wave * 0.42) * (n === 1 ? 0.62 : n === 2 ? 0.85 : 0.98); const K = (NIGHT_K[n - 1][s.difficulty] ?? 1) * (n === 1 ? NIGHT_ONE[s.actors[0].lo.char] ?? 1 : 1); b.hp = b.maxHp = Math.round(b.maxHp * h * K); b.atk *= (k > 5 ? 0.62 : 0.72 + g.wave * 0.1) * (n === 1 ? 0.6 : n === 2 ? 0.8 : 0.88) * K; b.xp *= 0.6; } }
+    // 등불이 절반 아래로 내려가면 한 판에 한 번, 크게 타올라 둘레의 짐승을 기절시키고 밀어낸다
+    if (!g.flare && g.core > 0 && g.core < g.coreMax * 0.5) { g.flare = true; g.core += g.coreMax * 0.08; s.ev('lampflare', g.spot, { all: 1, r: 11 }); for (const b of live) if (dist(b, g.spot) < 11) { s.add(b, 'stun', 1, 2.2); const q = dist(b, g.spot) || 1; for (let i = 0; i < 8; i++) if (!s.world.move(b, (b.x - g.spot.x) / q * 0.5, (b.z - g.spot.z) / q * 0.5)) break; } }
     // 길을 잃은 짐승은 등불 가까이로 불러 판이 멈추지 않게 한다
     if (g.until < 0 && t - g.round > 45 && s.tick % 100 === 0) for (const b of live) if (dist(b, g.spot) > 11) { const an = s.rng.range(0, 6.28), p = s.world.nearestOpen({ x: g.spot.x + Math.sin(an) * 8, z: g.spot.z + Math.cos(an) * 8 }); s.ev('blink', b); b.x = p.x; b.z = p.z; }
     if (g.core <= 0) { g.core = 0; finish(s, -1); }
@@ -68,10 +76,10 @@ export function modeStep(s: Sim) {
 }
 /** 밤의 짐승은 등불로 몰려든다. 가까이에서 때린 사람이 있으면 잠시 그쪽을 본다 */
 export function nightBeast(s: Sim, b: Beast, B: { range: number; ms: number }) {
-  const g = s.gm, hero = s.unit(b.target), last = b.hitBy.get(0) ?? -99, tg: Vec & { radius?: number } = hero?.alive && s.t - last < 4 && dist(hero, b) < 9 ? hero : s.actors.find(a => a.alive && dist(a, b) < 3.4) ?? { ...g.spot, radius: 1.6 }, q = dist(b, tg), slow = 1 - s.val(b, 'slow'), lamp = !('hp' in tg), an = Math.atan2(tg.x - b.x, tg.z - b.z);
-  if (b.type > 5) { if (dist(b, g.spot) < 9 && s.tick % 20 === 0) core(s, 22); return s.bossAct(b, tg, q, B.range, B.ms, slow, s.has(b, 'root')); }
+  const g = s.gm, sly = b.type === 0, hero = sly ? undefined : s.unit(b.target), last = b.hitBy.get(0) ?? -99, tg: Vec & { radius?: number } = hero?.alive && s.t - last < 4 && dist(hero, b) < 9 ? hero : (sly ? undefined : s.actors.find(a => a.alive && dist(a, b) < 3.4)) ?? { ...g.spot, radius: 1.6 }, q = dist(b, tg), slow = 1 - s.val(b, 'slow'), lamp = !('hp' in tg), an = Math.atan2(tg.x - b.x, tg.z - b.z);
+  if (b.type === 6 || b.type === 7) { if (dist(b, g.spot) < 9 && s.tick % 20 === 0) core(s, 22); return s.bossAct(b, tg, q, B.range, B.ms, slow, s.has(b, 'root')); }
   b.dir = an; if (q > B.range + (tg.radius ?? 0)) { if (s.has(b, 'root')) return; if (!s.world.move(b, Math.sin(an) * B.ms * slow * DT, Math.cos(an) * B.ms * slow * DT) || s.world.clear(b.x, b.z, tg.x, tg.z, 'walk') === false) { const p = s.world.path(b, tg)[0]; if (p) { const L = dist(p, b) || 1; s.world.move(b, (p.x - b.x) / L * B.ms * slow * DT, (p.z - b.z) / L * B.ms * slow * DT); } } return; }
-  if (s.t < b.atkAt) return; b.atkAt = s.t + 1.5; s.ev('swing', b, { uid: b.uid, tu: 0 }); if (lamp) core(s, b.atk * 0.9); else s.later(0.2, () => { const u = tg as Unit; if (b.alive && u.alive && dist(b, u) < B.range + 1.6) s.hit(null, u, b.atk, false); });
+  if (s.t < b.atkAt) return; b.atkAt = s.t + (b.type === 10 ? 2.2 : 1.5); s.ev('swing', b, { uid: b.uid, bt: b.type, tu: 0 }); if (b.type === 10) { const p = { x: b.x + Math.sin(an) * 2.4, z: b.z + Math.cos(an) * 2.4 }; s.tele(null, 'circle', p, 0, 0, 3.6, 0.8); s.later(0.8, () => { if (!b.alive) return; s.ev('slam', p, { r: 3.6 }); if (lamp) core(s, b.atk * 1.3); for (const u of s.actors) if (u.alive && dist(u, p) < 3.6 + u.radius) s.hit(null, u, b.atk * 1.4, true, 'heavy'); }); } else if (lamp) core(s, b.atk * 0.9); else s.later(0.2, () => { const u = tg as Unit; if (b.alive && u.alive && dist(b, u) < B.range + 1.6) s.hit(null, u, b.atk, false); });
 }
 function core(s: Sim, v: number) { s.gm.core -= v; if (s.tick % 4 === 0) s.ev('lamp', s.gm.spot, {}); }
 /** 연습장 단추: 0 대기시간 초기화, 1 레벨, 2 장비 등급, 3 상대 부르기, 4 체력 회복 */

@@ -52,13 +52,15 @@ function happenStep(s: Sim) {
 }
 const d2 = (s: Sim, d: number) => s.world.nearestOpen(d === CENTER ? { x: 0, z: 13 } : districtCenter(d));
 
-function deal(s: Sim, a: Actor) { const have = a.cards ?? [], out = [0, 1, 2].map(k => s.xr.pick(CARDS.map((c, i) => ({ c, i })).filter(q => q.c.kind === k && !have.includes(q.i))).i); a.offer = s.xr.shuffle(out); a.offerAt = s.t + (s.rule === 'brawl' ? 30 : 60); }
+function deal(s: Sim, a: Actor) { const have = a.cards ?? [], out = [0, 1, 2].map(k => s.xr.pick(CARDS.map((c, i) => ({ c, i })).filter(q => q.c.kind === k && !have.includes(q.i))).i); a.offer = s.xr.shuffle(out); a.offerAt = s.t + (s.rule === 'brawl' ? 30 : s.rule === 'night' ? 40 : 60); }
+/** 모두에게 카드 세 장을 내민다 */
+export function dealAll(s: Sim) { for (const a of s.actors) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: 1 }); }
 export function takeCard(s: Sim, a: Actor, i: number) { const id = a.offer?.[i]; if (id === undefined) return; a.offer = null; (a.cards ??= []).push(id); if (id === 15) a.cons[0] = Math.min(5, a.cons[0] + 2); s.recalc(a); s.ev('card', a, { uid: a.uid, id }); }
 /** 봇은 역할에 맞는 카드를 더 자주 고른다 */
 const taste = (s: Sim, a: Actor) => { const c = D.CHARS[a.lo.char], tank = c.hp > 900 || /탱|지원/.test(c.role); return a.offer!.map((id, i) => ({ i, v: s.xr.next() + (CARDS[id].kind === (tank ? 1 : 0) ? 0.6 : 0) - (id === 4 && tank ? 1 : 0) })).sort((x, y) => y.v - x.v)[0].i; };
 export function extraStep(s: Sim) {
   const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
-  if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
+  if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
   if (s.tick % 20) return; for (const a of s.actors) if (a.alive && !a.down && hasCard(a, 11) && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.014);
   if (s.rule !== 'std') return; happenStep(s); payTasks(s); for (const a of s.actors) if (a.alive && !a.down) { const d = districtAt(a.x, a.z), b = s.tasks[a.team]?.some(t => !t.done && t.k === 'visit' && t.ds!.includes(d)); if (b && dist(a, districtCenter(d)) < 22) taskHit(s, a, 'visit', d); }
   if (s.taskN === 0 && s.t >= 600 * k) { s.taskN = 1; const q = s.xr.pick(['kill', 'den'] as TaskKind[]); for (const l of s.tasks) l.push(newTask(s, q)); s.ev('tasknew', { x: 0, z: 0 }, { all: 1, k: q }); }
