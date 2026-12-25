@@ -2,7 +2,7 @@ import * as D from './data.ts';
 import { CENTER, CHARS, DISTRICTS, ITEMS, type Key } from './data.ts';
 import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { modeGoal } from './modes.ts';
-import { dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
+import { surfOf, dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
 
 export interface Brain { lampAt?: number; pickAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
@@ -32,11 +32,11 @@ export function think(s: Sim, a: Actor) {
   const T = s.T.freeze[s.phase], locked = T !== undefined && s.t > T - s.T.lock - 2, rank = s.cands.slice().sort((x, y) => (s.wind.get(y) ?? 0) - (s.wind.get(x) ?? 0)), clearWin = rank.length > 1 && (s.wind.get(rank[0]) ?? 0) > (s.wind.get(rank[1]) ?? 0);
   const doomed = (d: number) => s.frozen[d] || (locked && s.cands.includes(d) && !(clearWin && rank[0] === d));
   const here = districtAt(a.x, a.z), chestRun = a.channel?.what === 'chest' && a.gauge < 70;
-  if (s.ring) { const r = Math.hypot(a.x - s.ring.x, a.z - s.ring.z); if (r > Math.max(0, s.ring.r - 5) && !(near.length && r < s.ring.r - 1)) { use(s, a, near[0]); return go(s.ring, '링'); } }
-  else if (doomed(here) && !chestRun && !(a.gauge < 25 && b.goal === '보물' && a.path.length)) { const opts = [...Array(13).keys()].filter(d => !doomed(d)).sort((x, y) => dist(a, districtCenter(x)) - dist(a, districtCenter(y))); if (opts.length) { use(s, a, near[0], true); const c = districtCenter(opts[0]), q = opts[0] === CENTER ? { x: 0, z: 13 } : c; return go(q, '대피'); } if (s.cands.length) { const o = rank[0]; return go(o === CENTER ? { x: 0, z: 13 } : districtCenter(o), '대피'); } }
+  if (s.ring) { const q = surfOf(a), r = Math.hypot(q.x - s.ring.x, q.z - s.ring.z); if (r > Math.max(0, s.ring.r - 5) && !(near.length && r < s.ring.r - 1)) { use(s, a, near[0]); return go(s.ring, '링'); } }
+  else if (doomed(here) && !chestRun && !(a.gauge < 25 && b.goal === '보물' && a.path.length)) { const opts = [...Array(13).keys()].filter(d => !doomed(d)).sort((x, y) => dist(surfOf(a), districtCenter(x)) - dist(surfOf(a), districtCenter(y))); if (opts.length) { use(s, a, near[0], true); const c = districtCenter(opts[0]), q = opts[0] === CENTER ? { x: 0, z: 13 } : c; return go(q, '대피'); } if (s.cands.length) { const o = rank[0]; return go(o === CENTER ? { x: 0, z: 13 } : districtCenter(o), '대피'); } }
   // 쓰러진 팀원: 적이 멀거나 우리가 더 많으면 일으킨다
   const fallen = mates.filter(m => m.down).sort((x, y) => dist(x, a) - dist(y, a))[0], threat = near.filter(f => !f.down && dist(f, fallen ?? a) < 11).length;
-  if (fallen && dist(fallen, a) < 34 && !fallen.helper && threat <= (a.hp > a.maxHp * 0.5 ? 0 : -1) + (mates.some(m => !m.down && dist(m, a) < 14) ? 1 : 0)) { b.goal = '구조'; if (a.channel?.what !== 'rescue') s.command(a, { c: 'rescue', uid: fallen.uid }); return; }
+  if (fallen && s.world.way(a, fallen) < 34 && !fallen.helper && threat <= (a.hp > a.maxHp * 0.5 ? 0 : -1) + (mates.some(m => !m.down && dist(m, a) < 14) ? 1 : 0)) { b.goal = '구조'; if (a.channel?.what !== 'rescue') s.command(a, { c: 'rescue', uid: fallen.uid }); return; }
   if (a.channel?.what === 'rescue' && !threat) return;
   // 전투 판단
   if (near.length) {
@@ -62,7 +62,7 @@ export function think(s: Sim, a: Actor) {
   // 신호와 아군 따라가기
   if (b.ping && b.ping.until > s.t) { if (b.ping.p === 1) return go(leader ?? districtCenter(here), '후퇴'); if (![4, 5, 6, 10, 11].includes(b.ping.p) && dist(a, b.ping) > 4) return go(b.ping, '신호', b.ping.p === 0 || b.ping.p === 8 || b.ping.p === 9); }
   // 시계탑: 부활, 구매, 태엽 감기
-  const dead = s.size > 1 && s.t < s.T.revive - 5 ? s.actors.find(x => x.team === a.team && !x.alive) : undefined, tower = s.world.stations.filter(q => q.kind === 'tower' && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0], need = s.need(a), T1 = s.nearStation(a, 'tower') >= 0, shop = s.nearShop(a) >= 0, stall = s.world.stations.filter(q => (q.kind === 'tower' || q.kind === 'stall') && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0];
+  const dead = s.size > 1 && s.t < s.T.revive - 5 ? s.actors.find(x => x.team === a.team && !x.alive) : undefined, tower = s.world.stations.filter(q => q.kind === 'tower' && !doomed(q.d)).sort((x, y) => dist(x, surfOf(a)) - dist(y, surfOf(a)))[0], need = s.need(a), T1 = s.nearStation(a, 'tower') >= 0, shop = s.nearShop(a) >= 0, stall = s.world.stations.filter(q => (q.kind === 'tower' || q.kind === 'stall') && !doomed(q.d)).sort((x, y) => dist(x, a) - dist(y, a))[0];
   // 가까운 파수등은 지나가는 길에 켠다
   if (calm && !leader && s.t > 60 && s.t > (b.lampAt ?? 0)) { b.lampAt = s.t + 6; const i = s.world.stations.findIndex((q, n) => q.kind === 'watch' && dist(q, a) < 9 && s.stationCd[n] <= s.t && !s.zones.some(z => z.st === n && z.team === a.team)); if (i >= 0 && s.rng.next() < 0.3) return s.command(a, { c: 'use', kind: 'station', id: i }); }
   if (shop && calm) {
@@ -75,7 +75,7 @@ export function think(s: Sim, a: Actor) {
   if (tower && !leader && dist(a, tower) < 45 && ((b.style === 2 && s.windOpen() && a.sec > 45 && (s.windBy.get(`${s.phase}:${a.team}`) ?? 0) < 60))) return go(tower, '시계탑');
   if (leader && dist(a, leader) > 15) return go(leader, '합류');
   const anchor: Vec = leader ?? (mates.length && a.uid > mates[0].uid ? mates[0] : a), leash = leader ? 17 : mates.length && anchor !== a ? 30 : 1e9;
-  if (anchor !== a && !leader && dist(a, anchor) > 42) return go(anchor, '합류');
+  if (anchor !== a && !leader && s.world.way(a, anchor) > 42) return go(anchor, '합류');
   // 바닥 가방과 상자
   const loot = s.zones.filter(z => (z.look === 'bag' && z.items!.length && !z.used) && dist(z, a) < 24 && !doomed(districtAt(z.x, z.z)))[0]; if (loot) return use2(s, a, 100000 + loot.id, '가방');
   if (b.style !== 0 || a.lo.core === 5) { const ch = s.zones.find(z => z.look === 'chest' && dist(z, a) < 30 && a.gauge < 8 && !s.ring); if (ch && calm && a.hp > a.maxHp * 0.6) { b.goal = '보물'; return use2(s, a, 100000 + ch.id, '보물'); } }
@@ -88,20 +88,20 @@ export function think(s: Sim, a: Actor) {
   // 파밍
   const wants = [...need.keys()].filter(m => m < 20);
   if (wants.length && s.t < s.T.shrink) {
-    let best = -1, bs = 1e9; s.world.boxes.forEach((x, i) => { if (doomed(x.d) || (locked === false && T !== undefined && s.cands.includes(x.d) && s.t > T - s.T.lock - 15)) return; if ((b.empty.get(i) ?? 0) > s.t || !DISTRICTS[x.d].mats.some(m => need.has(m))) return; if (leash < 1e9 && Math.hypot(x.x - anchor.x, x.z - anchor.z) > leash) return; const k = DISTRICTS[x.d].mats.filter(m => need.has(m)).length, c = dist(x, a) + (x.d === here ? 0 : 26 - k * 5); if (c < bs) { bs = c; best = i; } });
+    let best = -1, bs = 1e9; s.world.boxes.forEach((x, i) => { if (doomed(x.d) || (locked === false && T !== undefined && s.cands.includes(x.d) && s.t > T - s.T.lock - 15)) return; if ((b.empty.get(i) ?? 0) > s.t || !DISTRICTS[x.d].mats.some(m => need.has(m))) return; if (leash < 1e9 && s.world.way(anchor, x) > leash) return; const k = DISTRICTS[x.d].mats.filter(m => need.has(m)).length, c = s.world.way(a, x) + (x.d === here ? 0 : 26 - k * 5); if (c < bs) { bs = c; best = i; } });
     if (best >= 0) { const x = s.world.boxes[best]; if (dist(x, a) < 5 && (!s.boxes[best].items.length || (s.boxes[best].opened && !s.boxes[best].items.some(m => need.has(m))))) { b.empty.set(best, s.t + 60); return; } if (dist(x, a) < 2.2) b.empty.set(best, s.t + 60); const camp = hunt(s, a, 11); if (camp && a.hp > a.maxHp * 0.5) return attack(s, a, camp); return use2(s, a, best, '파밍'); }
   }
   const camp = hunt(s, a, leader ? 16 : 60, leader ?? undefined); if (camp && a.hp > a.maxHp * 0.45 && !doomed(districtAt(camp.x, camp.z))) return attack(s, a, camp);
   if (leader) { if (dist(a, leader) > 6) return go(leader, '따라가기'); return; }
   if (s.final >= 0 && !a.shield) { const pad = s.zones.find(z => z.look === 'pad' && s.t >= z.ready! - 1 && s.safe(z.x, z.z) && dist(z, a) < 30); if (pad) return go(pad, '쉬는 종'); }
-  if (!b.roam || s.t > b.roamAt || dist(a, b.roam) < 4 || doomed(districtAt(b.roam.x, b.roam.z))) { const o = [...Array(13).keys()].filter(d => !doomed(d)); const close = o.filter(d => dist(districtCenter(d), a) < 100); const d = s.final >= 0 ? s.final : s.rng.pick(close.length ? close : o.length ? o : [CENTER]); const c = d === CENTER ? { x: 0, z: 13 } : districtCenter(d); b.roam = { x: c.x + s.rng.range(-14, 14), z: c.z + s.rng.range(-14, 14) }; b.roamAt = s.t + 40; }
+  if (!b.roam || s.t > b.roamAt || dist(a, b.roam) < 4 || doomed(districtAt(b.roam.x, b.roam.z))) { const o = [...Array(13).keys()].filter(d => !doomed(d)); const close = o.filter(d => dist(districtCenter(d), surfOf(a)) < 100); const d = s.final >= 0 ? s.final : s.rng.pick(close.length ? close : o.length ? o : [CENTER]); const c = d === CENTER ? { x: 0, z: 13 } : districtCenter(d); b.roam = { x: c.x + s.rng.range(-14, 14), z: c.z + s.rng.range(-14, 14) }; b.roamAt = s.t + 40; }
   go(b.roam, '순찰', true);
 }
 const score = (s: Sim, a: Actor, d: number, need: Map<number, number>) => DISTRICTS[d].mats.filter(m => need.has(m)).length * 10 - dist(a, districtCenter(d)) * 0.15;
-function hunt(s: Sim, a: Actor, r: number, from?: Vec) { let best: Beast | undefined, bd = r; for (const x of s.beasts) if (x.alive && (x.type < (a.level < 4 ? 2 : 3) || (x.type === 9 && a.level >= (s.size > 1 ? 8 : 10)) || (x.type === 10 && a.level >= (s.size > 1 ? 10 : 12)))) { const q = dist(x, from ?? a); if (q < bd) { bd = q; best = x; } } return best; }
+function hunt(s: Sim, a: Actor, r: number, from?: Vec) { let best: Beast | undefined, bd = r; for (const x of s.beasts) if (x.alive && (x.type < (a.level < 4 ? 2 : 3) || (x.type === 9 && a.level >= (s.size > 1 ? 8 : 10)) || (x.type === 10 && a.level >= (s.size > 1 ? 10 : 12)))) { const q = s.world.way(from ?? a, x); if (q < bd) { bd = q; best = x; } } return best; }
 function attack(s: Sim, a: Actor, u: Unit) { a.bot!.goal = '사냥'; if (s.vis[a.team].has(u.uid)) { use(s, a, u); if (a.order.t !== 'atk' || a.order.uid !== u.uid) s.command(a, { c: 'atk', uid: u.uid }); } else if (dist(a, u) > 3) { if (a.order.t !== 'move' || !a.path.length) s.command(a, { c: 'move', x: u.x, z: u.z }); } }
 function use2(s: Sim, a: Actor, id: number, goal: string) { a.bot!.goal = goal; if (a.order.t === 'use' && a.order.id === id && (a.path.length || a.channel)) return; s.command(a, { c: 'use', kind: 'box', id }); }
-function flee(s: Sim, a: Actor, t: Unit, go: (p: Vec, g: string) => void) { let best: Vec | null = null, bs = -1e9; for (let i = 0; i < 10; i++) { const an = i * 0.628, p = s.world.nearestOpen({ x: a.x + Math.sin(an) * 20, z: a.z + Math.cos(an) * 20 }); let q = dist(p, t) - (s.safe(p.x, p.z) ? 0 : 30) - (s.world.clear(a.x, a.z, p.x, p.z, 'walk') ? 0 : 5); if (a.bot!.roam) q -= dist(p, a.bot!.roam) * 0.05; if (q > bs) { bs = q; best = p; } } if (best) go(best, '후퇴'); }
+function flee(s: Sim, a: Actor, t: Unit, go: (p: Vec, g: string) => void) { const f = s.world.floorAt(a.x, a.z); if (f >= 0) { const l = s.world.links.filter(l => l.from === f && dist(l, a) < dist(l, t) + 2).sort((p, q) => dist(p, a) - dist(q, a))[0]; if (l) return go({ x: l.tx, z: l.tz }, '빠져나가기'); } let best: Vec | null = null, bs = -1e9; for (let i = 0; i < 10; i++) { const an = i * 0.628, p = s.world.nearestOpen({ x: a.x + Math.sin(an) * 20, z: a.z + Math.cos(an) * 20 }); let q = dist(p, t) - (s.safe(p.x, p.z) ? 0 : 30) - (s.world.clear(a.x, a.z, p.x, p.z, 'walk') ? 0 : 5); if (a.bot!.roam) q -= dist(p, a.bot!.roam) * 0.05; if (q > bs) { bs = q; best = p; } } if (best) go(best, '후퇴'); }
 
 /** 스킬 사용. 조준 오차는 난이도에 따라 다르다 */
 function use(s: Sim, a: Actor, u: Unit | undefined, escape = false) {

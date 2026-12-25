@@ -1,4 +1,4 @@
-import { CENTER, R_MAP, STALLS, TOWERS, TRAMS, POTS, WEIRS, HALLS, HALL_AT, STREET } from './data.ts'; import { landAt, offRoad, roads, SITES, zoneAt } from './layout.ts';
+import { CENTER, R_MAP, STALLS, TOWERS, TRAMS, POTS, WEIRS, HALLS, HALL_AT, STREET, FLOORS, FLOOR_AT } from './data.ts'; import { annex, FLOOR_Z, surfOf, landAt, offRoad, roads, SITES, zoneAt } from './layout.ts';
 
 export class Rng { s: number; constructor(seed: number) { this.s = seed >>> 0 || 1; }
   next() { let t = (this.s += 0x6d2b79f5); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
@@ -7,29 +7,33 @@ export class Rng { s: number; constructor(seed: number) { this.s = seed >>> 0 ||
   pick<T>(a: readonly T[]): T { return a[this.int(a.length)]; }
   shuffle<T>(a: T[]) { for (let i = a.length - 1; i > 0; i--) { const j = this.int(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; } }
 
-export interface Vec { x: number; z: number }
+/** hop 은 계단이나 창문을 지나 닿는 자리(links 번호) */
+export interface Vec { x: number; z: number; hop?: number }
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
 export interface Block { x: number; z: number; w: number; h: number; rot: number; tall: number; kind: 'house' | 'wall' | 'glass' | 'prop' | 'room' | 'furn'; d: number; id: number }
 export interface Spot extends Vec { d: number }
 /** 보관함. k 는 CHESTS 번호, face 는 앞면이 보는 쪽(0 남 1 동 2 북 3 서), hall 은 들어 있는 건물 */
-export interface ChestSpot extends Spot { k: number; face: number; hall: number }
+export interface ChestSpot extends Spot { k: number; face: number; hall: number; fl: number }
 /** 들어갈 수 있는 건물. x0, z0 는 북서쪽 벽 칸의 중심. doors 는 문이 난 자리 */
-export interface HallAt extends Spot { id: number; type: number; w: number; h: number; x0: number; z0: number; doors: { x: number; z: number; side: number }[]; furn: { x: number; z: number; w: number; h: number }[]; wall: number }
+export interface HallAt extends Spot { id: number; type: number; w: number; h: number; x0: number; z0: number; doors: { x: number; z: number; side: number }[]; furn: { x: number; z: number; w: number; h: number }[]; wall: number; stairs: { x: number; z: number; face: number }[] }
+export interface FloorAt extends Spot { id: number; def: number; hall: number; lv: number; w: number; h: number; x0: number; z0: number; furn: { x: number; z: number; w: number; h: number }[] }
+/** 층을 잇는 곳. up/down 은 1층에서 오르내리는 계단, back 은 돌아가는 계단, jump 는 2층 창문, hatch 는 지하 뚜껑문(둘은 나가기만 한다) */
+export interface Link extends Vec { id: number; kind: 'up' | 'down' | 'back' | 'jump' | 'hatch'; tx: number; tz: number; from: number; to: number; hall: number; face: number }
 export interface Bush extends Vec { r: number; d: number }
 export interface Station extends Vec { d: number; kind: 'tower' | 'tram' | 'bell' | 'scope' | 'decoy' | 'stall' | 'watch' | 'pot' | 'weir' }
 
 /** 각도 0 = 12시 방향(화면 위쪽, -z), 시계 방향 */
 export const polar = (deg: number, r: number): Vec => ({ x: Math.sin(deg * Math.PI / 180) * r, z: -Math.cos(deg * Math.PI / 180) * r });
-export const districtAt = zoneAt, districtCenter = (d: number): Vec => ({ ...SITES[d] }); export { landAt, offRoad };
+export const districtAt = zoneAt, districtCenter = (d: number): Vec => ({ ...SITES[d] }); export { landAt, offRoad, surfOf };
 
-const CELL = 1.5, N = Math.ceil(R_MAP * 2 / CELL) + 4, OFF = N * CELL / 2;
+const CELL = 1.5, N = Math.ceil(R_MAP * 2 / CELL) + 4, OFF = N * CELL / 2, ROWS = 5, SX = 51, SZ = 42, NZ = Math.ceil((FLOOR_Z + ROWS * SZ + OFF) / CELL) + 3, NN = N * NZ;
 export class World {
-  blocks: Block[] = []; bushes: Bush[] = []; boxes: ChestSpot[] = []; halls: HallAt[] = []; camps: (Spot & { kind: number })[] = []; stations: Station[] = []; objectives: Spot[] = [];
-  walk = new Uint8Array(N * N); // 1 = 이동 불가
-  see = new Uint8Array(N * N);  // 1 = 시야와 투사체를 막음, 2 = 유리(투사체만)
+  blocks: Block[] = []; bushes: Bush[] = []; boxes: ChestSpot[] = []; halls: HallAt[] = []; floors: FloorAt[] = []; links: Link[] = []; camps: (Spot & { kind: number })[] = []; stations: Station[] = []; objectives: Spot[] = [];
+  walk = new Uint8Array(NN); // 1 = 이동 불가
+  see = new Uint8Array(NN);  // 1 = 시야와 투사체를 막음, 2 = 유리(투사체만)
   glassGone = new Set<number>();
-  private g = new Float32Array(N * N); private from = new Int32Array(N * N); private stamp = new Uint32Array(N * N); private closed = new Uint32Array(N * N); private run = 0;
-  constructor() { this.generate(); this.raster(); this.fixReach(); }
+  private g = new Float32Array(NN); private from = new Int32Array(NN); private stamp = new Uint32Array(NN); private closed = new Uint32Array(NN); private run = 0;
+  constructor() { annex.length = 0; this.generate(); this.raster(); this.fixReach(); this.exits(); }
 
   private generate() {
     const r = new Rng(20260401);
@@ -49,6 +53,7 @@ export class World {
     // 광장을 두르는 낮은 울타리
     for (let i = 0; i < 36; i++) { const deg = i * 10 + 5, p = polar(deg, 34.5); if (offRoad(p.x, p.z) > 7.5 && landAt(p.x, p.z) > 3 && i % 3) add({ ...p, w: 5.4, h: 1.2, rot: -deg * Math.PI / 180, tall: 2.8, kind: 'wall', d: CENTER }); }
     for (let d = 0; d < 12; d++) for (const type of HALL_AT[d]) this.hall(r, d, type, free, reserve);
+    for (const q of this.halls) for (const def of FLOOR_AT[q.type]) this.floor(q, def);
     // 구역마다 다른 건물 크기와 밀도 [거리 쪽 확률, 안쪽 채수]
     const FEEL: [number, number][] = [[0.6, 7], [0.3, 11], [0.5, 8], [0.88, 19], [0.6, 8], [0.62, 9], [0.55, 8], [0.7, 11], [0.55, 9], [0.32, 6], [0.4, 6], [0.66, 9], [0, 0]];
     const okHouse = (x: number, z: number, w: number, h: number, rot: number, pad: number) => { const c = Math.cos(rot), s = Math.sin(rot); for (const a of [-1, 0, 1]) for (const b of [-1, 0, 1]) { const u = a * (w / 2), v = b * (h / 2), px = x + u * c + v * s, pz = z - u * s + v * c; if (landAt(px, pz) < 3.4 || offRoad(px, pz) < 5.5) return false; } return free(x, z, Math.hypot(w, h) / 2 * 0.86 + pad); };
@@ -63,7 +68,7 @@ export class World {
     const scatter = (d: number, rad: number, pad: number, road = 0): Vec | null => { for (let t = 0; t < 500; t++) {
       const o = d === CENTER ? polar(r.range(0, 360), r.range(11, 32)) : polar(r.range(0, 360), Math.sqrt(r.next()) * 52), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z };
       if (districtAt(p.x, p.z) === d && landAt(p.x, p.z) > rad + 1.6 && offRoad(p.x, p.z) > Math.max(road, 0) && free(p.x, p.z, rad)) { reserve.push({ ...p, r: pad }); return p; } } return null; };
-    for (let d = 0; d < 13; d++) for (let i = 0; i < (d === CENTER ? 8 : 9); i++) { const p = scatter(d, 1.4, 2.2); if (p) this.boxes.push({ ...p, d, k: STREET[d][i % STREET[d].length], face: r.int(4), hall: -1 }); }
+    for (let d = 0; d < 13; d++) for (let i = 0; i < (d === CENTER ? 8 : 9); i++) { const p = scatter(d, 1.4, 2.2); if (p) this.boxes.push({ ...p, d, k: STREET[d][i % STREET[d].length], face: r.int(4), hall: -1, fl: -1 }); }
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === CENTER ? 2 : 4); i++) { const p = scatter(d, 2.2, 4); if (p) this.camps.push({ ...p, d, kind: i === 3 ? 2 : i % 2 }); }
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === 9 ? 10 : d === 3 ? 7 : 5); i++) { const p = scatter(d, 1.6, 2.6, 5.4); if (p) this.bushes.push({ ...p, r: r.range(1.9, 2.8), d }); }
   }
@@ -74,7 +79,7 @@ export class World {
       const sm = Math.floor(t / 2400), H = sm ? { ...H0, w: H0.w - sm, h: H0.h - sm + (H0.h < 10 && sm > 1 ? 1 : 0), room: H0.w - sm < 11 ? 0 : H0.room } : H0, W = H.w, D = H.h;
       const o = polar(r.range(0, 360), r.range(13, 56)), i0 = Math.floor((SITES[d].x + o.x + OFF) / S), j0 = Math.floor((SITES[d].z + o.z + OFF) / S), x0 = (i0 + 0.5) * S - OFF, z0 = (j0 + 0.5) * S - OFF, w = (W - 1) * S, h = (D - 1) * S, x = x0 + w / 2, z = z0 + h / 2;
       let ok = districtAt(x, z) === d && free(x, z, Math.hypot(w, h) / 2 - 1.2); for (let a = 0; a <= 4 && ok; a++) for (let b = 0; b <= 4 && ok; b++) { const px = x0 - 1.6 + (w + 3.2) * a / 4, pz = z0 - 1.6 + (h + 3.2) * b / 4; if (landAt(px, pz) < 2.6 || offRoad(px, pz) < (sm ? 4.7 : 5.2) || districtAt(px, pz) !== d) ok = false; } if (!ok) continue;
-      const id = this.halls.length, hall: HallAt = { id, type, d, x, z, w, h, x0, z0, doors: [], furn: [], wall: H.room }, put = (cx: number, cz: number, bw: number, bh: number, kind: Block['kind'], tall: number) => this.blocks.push({ x: cx, z: cz, w: bw, h: bh, rot: 0, tall, kind, d, id: this.blocks.length });
+      const id = this.halls.length, hall: HallAt = { id, type, d, x, z, w, h, x0, z0, doors: [], furn: [], wall: H.room, stairs: [] }, put = (cx: number, cz: number, bw: number, bh: number, kind: Block['kind'], tall: number) => this.blocks.push({ x: cx, z: cz, w: bw, h: bh, rot: 0, tall, kind, d, id: this.blocks.length });
       // 앞문은 남쪽(화면 앞), 뒷문은 북쪽이나 옆. 두 칸짜리 문이라 여럿이 드나든다
       const front = 2 + r.int(W - 5), side = r.int(3), back = side === 0 ? 2 + r.int(W - 5) : 2 + r.int(D - 5), gaps: [number, number][] = [[0, front], [side === 0 ? 2 : side === 1 ? 1 : 3, back]];
       if (H.room && gaps[0][1] <= H.room && gaps[0][1] + 1 >= H.room) gaps[0][1] = H.room - 3; if (H.room && side === 0 && gaps[1][1] <= H.room && gaps[1][1] + 1 >= H.room) gaps[1][1] = H.room + 1 < W - 2 ? H.room + 1 : H.room - 3;
@@ -85,20 +90,53 @@ export class World {
       // 보관함은 벽에 붙인다. 문 앞과 모서리는 비운다
       const slots: { x: number; z: number; f: number }[] = [], door = (px: number, pz: number) => hall.doors.some(q => Math.hypot(q.x - px, q.z - pz) < 2.9);
       for (let i = 1; i < W - 1; i++) if (!H.room || Math.abs(i - H.room) > 0) for (const [j, f, oz] of [[1, 0, -0.42], [1, 0, -0.42], [D - 2, 2, 0.42]] as const) slots.push({ x: x0 + i * S, z: z0 + j * S + oz, f }); for (let j = 2; j < D - 2; j++) for (const [i, f, ox] of [[1, 1, -0.42], [W - 2, 3, 0.42]] as const) slots.push({ x: x0 + i * S + ox, z: z0 + j * S, f });
-      const used: Vec[] = []; r.shuffle(slots); for (const k of H.box) { const q = slots.find(q => !door(q.x, q.z) && used.every(u => dist(u, q) > 2.6)); if (!q) continue; used.push(q); this.boxes.push({ x: q.x, z: q.z, d, k, face: q.f, hall: id }); }
+      const used: Vec[] = []; r.shuffle(slots); for (const _ of FLOOR_AT[type]) { void _; const q = slots.find(q => !door(q.x, q.z) && hall.stairs.every(u => dist(u, q) > 4.5) && Math.abs(q.x - x0) > 2.4 && Math.abs(q.x - x0 - w) > 2.4 && q.f === 0 && (!H.room || Math.abs(q.x - x0 - H.room * S) > 2.4)) ?? slots.find(q => !door(q.x, q.z) && hall.stairs.every(u => dist(u, q) > 4)); if (q) hall.stairs.push({ x: q.x, z: q.z, face: q.f }); }
+      for (const k of H.box) { const q = slots.find(q => !door(q.x, q.z) && used.every(u => dist(u, q) > 2.6) && hall.stairs.every(u => dist(u, q) > 2.9)); if (!q) continue; used.push(q); this.boxes.push({ x: q.x, z: q.z, d, k, face: q.f, hall: id, fl: -1 }); }
       // 가구는 방 한가운데에 놓아 엄폐물이 된다
       for (const [a, b] of H.room ? [[1, H.room - 1], [H.room + 1, W - 2]] : [[1, W - 2]]) { const n = b - a + 1; if (n < 4) continue; const fw = Math.min(n - 3, n > 7 ? 2 : 2), fh = D > 9 ? 2 : 1, list = n > 7 ? [a + 2, b - 1 - fw] : [Math.floor((a + b - fw + 1) / 2)]; for (const c of list) { const fx = x0 + (c + (fw - 1) / 2) * S, fz = z0 + (D - 1) / 2 * S; hall.furn.push({ x: fx, z: fz, w: fw * S - 0.5, h: fh * S - 0.4 }); put(fx, fz, fw * S - 0.5, fh * S - 0.4, 'furn', 1.1); } }
       this.halls.push(hall); reserve.push({ x, z, r: Math.hypot(w, h) / 2 + 0.6 }); return;
     }
   }
+  /** 2층이나 지하 한 층. 1층과 같은 크기이고 방을 나누는 방식이 다섯 가지다 */
+  private floor(q: HallAt, def: number) {
+    const st = q.stairs[FLOOR_AT[q.type].indexOf(def)]; if (!st) return; const F = FLOORS[def], S = CELL, id = this.floors.length, r = new Rng(9100 + id * 37), W = Math.round(q.w / S) + 1, D = Math.round(q.h / S) + 1;
+    const i0 = Math.round(((id % 6 - 2.5) * SX - q.w / 2 + OFF) / S), j0 = Math.round((FLOOR_Z + 21 + Math.floor(id / 6) * SZ - q.h / 2 + OFF) / S), x0 = (i0 + 0.5) * S - OFF, z0 = (j0 + 0.5) * S - OFF, x = x0 + q.w / 2, z = z0 + q.h / 2;
+    const fl: FloorAt = { id, def, hall: q.id, d: q.d, lv: F.lv, x, z, w: q.w, h: q.h, x0, z0, furn: [] }; annex.push({ x, z, w: q.w, h: q.h, d: q.d, sx: q.x, sz: q.z });
+    const used = new Set<number>(), put = (a: number, b: number, c: number, e: number, kind: Block['kind']) => { if (c < a || e < b) return; const fw = (c - a + 1) * S, fh = (e - b + 1) * S, thin = kind === 'room'; this.blocks.push({ x: x0 + (a + c) / 2 * S, z: z0 + (b + e) / 2 * S, w: thin && c === a ? 0.5 : fw - (thin ? 0 : 0.5), h: thin && e === b && c !== a ? 0.5 : fh - (thin ? 0 : 0.4), rot: 0, tall: thin ? 3.2 : 1.1, kind, d: q.d, id: this.blocks.length }); for (let i = a; i <= c; i++) for (let j = b; j <= e; j++) used.add(j * 100 + i); if (kind === 'furn') fl.furn.push({ x: x0 + (a + c) / 2 * S, z: z0 + (b + e) / 2 * S, w: fw - 0.5, h: fh - 0.4 }); };
+    put(0, 0, W - 1, 0, 'room'); put(0, D - 1, W - 1, D - 1, 'room'); put(0, 1, 0, D - 2, 'room'); put(W - 1, 1, W - 1, D - 2, 'room'); const mid = Math.floor(W / 2);
+    // 벽 한 줄에 두 칸짜리 틈을 낸다
+    const colW = (c: number, a: number, b: number, g: number) => { put(c, a, c, g - 1, 'room'); put(c, g + 2, c, b, 'room'); }, rowW = (c: number, a: number, b: number, g: number) => { put(a, c, g - 1, c, 'room'); put(g + 2, c, b, c, 'room'); };
+    if (F.lay === 'rooms') { const c = D - 4; put(mid, 1, mid, c, 'room'); rowW(c, 1, mid - 1, 1 + r.int(mid - 2)); rowW(c, mid + 1, W - 2, mid + 1 + r.int(W - mid - 3)); put(mid - 3, 2, mid - 2, 2, 'furn'); put(mid + 3, 2, mid + 4 < W - 2 ? mid + 4 : mid + 3, 2, 'furn'); }
+    if (F.lay === 'cross') { const c = Math.floor(D / 2); colW(mid, 1, D - 2, r.int(2) ? 1 : D - 3); rowW(c, 1, mid - 1, 1 + r.int(mid - 2)); put(mid + 2, c, mid + 3, c, 'furn'); }
+    if (F.lay === 'pillar') { for (const a of [3, W - 4]) for (const b of [2, D - 3]) put(a, b, a, b, 'room'); put(mid - 1, Math.floor(D / 2), mid, Math.floor(D / 2), 'furn'); }
+    if (F.lay === 'aisle') for (let a = 3; a < W - 2; a += 3) put(a, 2, a, D - 4 + (a % 2), 'furn');
+    if (F.lay === 'wind') { const a = Math.floor(W / 3), b = Math.floor(W * 2 / 3); colW(a, 1, D - 2, 1); colW(b, 1, D - 2, D - 3); }
+    const slots: { i: number; j: number; x: number; z: number; f: number }[] = []; for (let i = 1; i < W - 1; i++) for (const [j, f, o] of [[1, 0, -0.42], [D - 2, 2, 0.42]]) slots.push({ i, j, x: x0 + i * S, z: z0 + j * S + o, f }); for (let j = 2; j < D - 2; j++) for (const [i, f, o] of [[1, 1, -0.42], [W - 2, 3, 0.42]]) slots.push({ i, j, x: x0 + i * S + o, z: z0 + j * S, f });
+    const ok = r.shuffle(slots.filter(s => !used.has(s.j * 100 + s.i))), room = (s: typeof ok[0]) => s.f % 2 === 0 && s.i > 1 && s.i < W - 2 && !used.has(s.j * 100 + s.i - 1) && !used.has(s.j * 100 + s.i + 1), a = ok.find(s => s.f === 0 && room(s)) ?? ok.find(room) ?? ok[0], far = ok.filter(s => s !== a && room(s)).sort((u, v) => dist(v, a) - dist(u, a)), b = far.find(s => s.f === 0 && dist(s, a) > 5) ?? far[0] ?? ok[1];
+    const link = (kind: Link['kind'], p: Vec, to: Vec, from: number, dest: number, face: number) => this.links.push({ id: this.links.length, kind, x: p.x, z: p.z, tx: to.x, tz: to.z, from, to: dest, hall: q.id, face });
+    link(F.lv > 0 ? 'up' : 'down', st, a, -1, id, st.face); link('back', a, st, id, -1, a.f); link(F.lv > 0 ? 'jump' : 'hatch', b, st, id, -1, b.f);
+    const taken: Vec[] = []; for (const k of F.box) { const s = ok.find(s => dist(s, a) > 2.9 && dist(s, b) > 2.9 && taken.every(u => dist(u, s) > 2.5)); if (!s) break; taken.push(s); this.boxes.push({ x: s.x, z: s.z, d: q.d, k, face: s.f, hall: -1, fl: id }); }
+    for (let n = 0; n < F.rats; n++) { const s = ok.filter(s => dist(s, a) > 5).pop() ?? ok[0]; this.camps.push({ x: s.x + (s.f === 1 ? 1.2 : s.f === 3 ? -1.2 : 0) + n * 0.8, z: s.z + (s.f === 0 ? 1.2 : s.f === 2 ? -1.2 : 0), d: q.d, kind: 0 }); }
+    this.floors.push(fl);
+  }
+  /** 창문에서 뛰어내리는 자리와 지하 뚜껑문이 열리는 자리를 정한다 */
+  private exits() {
+    for (const l of this.links) { if (l.kind !== 'jump' && l.kind !== 'hatch') { const o = this.nearestOpen({ x: l.tx, z: l.tz }); l.tx = o.x; l.tz = o.z; continue; }
+      const q = this.halls[l.hall], r = new Rng(500 + l.id); let best: Vec = q.doors[0], bv = -1; for (let i = 0; i < 90; i++) { const a = r.range(0, 6.283), R = l.kind === 'jump' ? 3 : r.range(8, 20), p = { x: q.x + Math.sin(a) * (q.w / 2 + R), z: q.z + Math.cos(a) * (q.h / 2 + R) }; if (districtAt(p.x, p.z) !== q.d || landAt(p.x, p.z) < 2 || this.hallAt(p.x, p.z, 1) >= 0 || !this.openAt(p.x, p.z) || this.stations.some(s => dist(s, p) < 4)) continue; const v = Math.min(...q.doors.map(g => dist(g, p))); if (v > bv) { bv = v; best = p; } } const o = this.nearestOpen(best); l.tx = o.x; l.tz = o.z; }
+  }
+  /** 지금 있는 층. 땅 위면 -1 */
+  floorAt(x: number, z: number) { if (z < FLOOR_Z) return -1; let b = -1, bd = 1e9; for (const f of this.floors) { const v = Math.max(Math.abs(f.x - x), Math.abs(f.z - z)); if (v < bd) { bd = v; b = f.id; } } return b; }
+  /** 걸어서 가는 거리 어림. 층이 다르면 건물까지의 거리에 계단을 더한다 */
+  way(a: Vec, b: Vec) { const p = this.floorAt(a.x, a.z), q = this.floorAt(b.x, b.z); if (p === q) return dist(a, b); return dist(p < 0 ? a : surfOf(a), q < 0 ? b : surfOf(b)) + (p < 0 ? 0 : 7) + (q < 0 ? 0 : 7); }
   /** 지금 서 있는 건물. 없으면 -1 */
   hallAt(x: number, z: number, pad = 0) { for (const q of this.halls) if (Math.abs(x - q.x) < q.w / 2 + pad && Math.abs(z - q.z) < q.h / 2 + pad) return q.id; return -1; }
-  idx(x: number, z: number) { const i = Math.floor((x + OFF) / CELL), j = Math.floor((z + OFF) / CELL); return i < 0 || j < 0 || i >= N || j >= N ? -1 : j * N + i; }
+  idx(x: number, z: number) { const i = Math.floor((x + OFF) / CELL), j = Math.floor((z + OFF) / CELL); return i < 0 || j < 0 || i >= N || j >= NZ ? -1 : j * N + i; }
   private cx(i: number) { return (i % N + 0.5) * CELL - OFF; } private cz(i: number) { return (Math.floor(i / N) + 0.5) * CELL - OFF; }
   inBlock(b: Block, x: number, z: number, pad: number) { const c = Math.cos(b.rot), s = Math.sin(b.rot), dx = x - b.x, dz = z - b.z; return Math.abs(dx * c - dz * s) < b.w / 2 + pad && Math.abs(dx * s + dz * c) < b.h / 2 + pad; }
   raster() {
     this.walk.fill(0); this.see.fill(0);
     for (let i = 0; i < N * N; i++) if (landAt(this.cx(i), this.cz(i)) < 0.9) this.walk[i] = 1;
+    this.walk.fill(1, N * N); this.see.fill(1, N * N); for (const f of this.floors) for (let z = f.z0; z < f.z0 + f.h + 0.1; z += CELL) for (let x = f.x0; x < f.x0 + f.w + 0.1; x += CELL) { const i = this.idx(x, z); this.walk[i] = this.see[i] = 0; }
     for (const b of this.blocks) { if (this.glassGone.has(b.id)) continue;
       const rad = Math.hypot(b.w, b.h) / 2 + 2;
       for (let z = b.z - rad; z <= b.z + rad; z += CELL) for (let x = b.x - rad; x <= b.x + rad; x += CELL) { const i = this.idx(x, z); if (i < 0) continue; const px = this.cx(i), pz = this.cz(i);
@@ -107,15 +145,15 @@ export class World {
   }
   /** 막힌 주머니 공간을 이동 불가로 바꾸고, 그 안의 상자·야영지를 제거한다 */
   private fixReach() {
-    const seen = new Uint8Array(N * N), q = [this.idx(0, 13)]; seen[q[0]] = 1;
-    while (q.length) { const c = q.pop()!; for (const o of [1, -1, N, -N]) { const n = c + o; if (n >= 0 && n < N * N && !seen[n] && !this.walk[n]) { seen[n] = 1; q.push(n); } } }
+    const seen = new Uint8Array(NN), q = [this.idx(0, 13), ...this.links.filter(l => l.kind === 'back').map(l => this.idx(l.x, l.z))]; for (const i of q) seen[i] = 1;
+    while (q.length) { const c = q.pop()!; for (const o of [1, -1, N, -N]) { const n = c + o; if (n >= 0 && n < NN && !seen[n] && !this.walk[n]) { seen[n] = 1; q.push(n); } } }
     const ok = (p: Vec) => seen[this.idx(p.x, p.z)] === 1 && !this.walk[this.idx(p.x, p.z)];
     this.boxes = this.boxes.filter(b => ok(b)); this.camps = this.camps.filter(ok);
     this.reach = seen;
   }
   reach!: Uint8Array;
   blocked(x: number, z: number) { const i = this.idx(x, z); return i < 0 || this.walk[i] === 1; }
-  nearestOpen(p: Vec): Vec { if (this.openAt(p.x, p.z)) return p; for (let r = 1; r < 24; r += 1) for (let a = 0; a < 16; a++) { const x = p.x + Math.cos(a * Math.PI / 8) * r, z = p.z + Math.sin(a * Math.PI / 8) * r; if (this.openAt(x, z)) return { x, z }; } return { x: 0, z: 13 }; }
+  nearestOpen(p: Vec): Vec { if (this.openAt(p.x, p.z)) return p; for (let r = 1; r < 24; r += 1) for (let a = 0; a < 16; a++) { const x = p.x + Math.cos(a * Math.PI / 8) * r, z = p.z + Math.sin(a * Math.PI / 8) * r; if (this.openAt(x, z)) return { x, z }; } const f = this.floorAt(p.x, p.z), l = f < 0 ? null : this.links.find(q => q.from === f); return l ? { x: l.x, z: l.z } : { x: 0, z: 13 }; }
   private openAt(x: number, z: number) { const i = this.idx(x, z); return i >= 0 && !this.walk[i] && this.reach[i] === 1; }
   /** 선분 검사. mode: walk=이동, see=시야, shot=투사체 */
   clear(ax: number, az: number, bx: number, bz: number, mode: 'walk' | 'see' | 'shot') {
@@ -133,7 +171,15 @@ export class World {
     if (this.blocked(p.x, p.z)) { const o = this.nearestOpen(p); p.x = o.x; p.z = o.z; }
     return false;
   }
-  path(a: Vec, b0: Vec, avoid?: (d: number) => boolean): Vec[] {
+  /** 층이 다르면 계단까지, 계단 너머부터 목적지까지를 이어 붙인다 */
+  path(a: Vec, b: Vec, avoid?: (d: number) => boolean): Vec[] {
+    const p = this.floorAt(a.x, a.z), q = this.floorAt(b.x, b.z); if (p === q) return this.leg(a, b, avoid); const out: Vec[] = []; let cur = a;
+    if (p >= 0) { const end = q < 0 ? b : surfOf(b), l = this.links.filter(l => l.from === p).sort((u, v) => dist(a, u) + dist({ x: u.tx, z: u.tz }, end) - dist(a, v) - dist({ x: v.tx, z: v.tz }, end))[0]; out.push(...this.through(a, l)); cur = { x: l.tx, z: l.tz }; }
+    if (q >= 0) { const l = this.links.find(l => l.to === q)!; out.push(...this.leg(cur, l, avoid), { x: l.tx, z: l.tz, hop: l.id }); cur = { x: l.tx, z: l.tz }; }
+    return [...out, ...this.leg(cur, b, avoid)];
+  }
+  through(a: Vec, l: Link): Vec[] { return [...this.leg(a, l), { x: l.tx, z: l.tz, hop: l.id }]; }
+  private leg(a: Vec, b0: Vec, avoid?: (d: number) => boolean): Vec[] {
     const b = this.nearestOpen(b0); if (this.clear(a.x, a.z, b.x, b.z, 'walk') && !avoid) return [b];
     const S = this.idx(a.x, a.z), T = this.idx(b.x, b.z); if (S < 0 || T < 0) return [b]; if (S === T) return [b];
     const run = ++this.run, { g, from, stamp, closed, walk } = this, tx = T % N, tz = Math.floor(T / N);
@@ -143,7 +189,7 @@ export class World {
     const H = (n: number) => { const dx = Math.abs(n % N - tx), dz = Math.abs(Math.floor(n / N) - tz); return (dx > dz ? dx + 0.414 * dz : dz + 0.414 * dx) * 1.05; };
     g[S] = 0; from[S] = -1; stamp[S] = run; push(S, H(S)); let found = false, it = 0;
     while (heap.length && it++ < 30000) { const c = pop(); if (c === T) { found = true; break; } if (closed[c] === run) continue; closed[c] = run;
-      for (let k = 0; k < 8; k++) { const ox = [1, -1, 0, 0, 1, 1, -1, -1][k], oz = [0, 0, 1, -1, 1, -1, 1, -1][k], n = c + ox + oz * N; if (n < 0 || n >= N * N || (walk[n] && c !== S) || walk[n]) continue;
+      for (let k = 0; k < 8; k++) { const ox = [1, -1, 0, 0, 1, 1, -1, -1][k], oz = [0, 0, 1, -1, 1, -1, 1, -1][k], n = c + ox + oz * N; if (n < 0 || n >= NN || (walk[n] && c !== S) || walk[n]) continue;
         if (k > 3 && (walk[c + ox] || walk[c + oz * N])) continue;
         let w = k > 3 ? 1.414 : 1; if (avoid && avoid(districtAt(this.cx(n), this.cz(n)))) w *= 4;
         const v = g[c] + w; if (stamp[n] !== run || v < g[n]) { stamp[n] = run; g[n] = v; from[n] = c; push(n, v + H(n)); } } }

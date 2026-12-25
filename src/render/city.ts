@@ -69,16 +69,16 @@ float wob = (noise(vP * vec2(1.2, 3.4)) - 0.5) * 0.7; for (int i = 0; i < 20; i+
 }
 
 /** 화면에서 캐릭터를 가리는 부분만 점점이 지우는 재질 */
-export const cut = { ...GEO, uEye: { value: new T.Vector3() }, uRes: { value: new T.Vector2(1, 1) }, uFz: { value: new Array(13).fill(0) as number[] } };
+export const cut = { ...GEO, uEye: { value: new T.Vector3() }, uRes: { value: new T.Vector2(1, 1) }, uFz: { value: new Array(13).fill(0) as number[] }, uFl: { value: 0 } };
 const mats = new Map<T.Texture | null | string, T.MeshToonMaterial>();
 /** vivid: 구역의 상징물. 색을 살리고 기와 무늬를 넣지 않는다 */
 export function cityMat(map: T.Texture | null, vivid = false): T.MeshToonMaterial {
   const id = vivid ? 'vivid' : map; let m = mats.get(id); if (m) return m; m = new T.MeshToonMaterial({ map, gradientMap: toon.gradientMap, vertexColors: !map }); mats.set(id, m); if (vivid) m.customProgramCacheKey = () => 'vivid';
   m.onBeforeCompile = s => { Object.assign(s.uniforms, cut); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWp = (modelMatrix * wq).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uEye; uniform vec2 uRes; uniform float uFz[13]; uniform sampler2D uZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uEye; uniform float uFl; uniform vec2 uRes; uniform float uFz[13]; uniform sampler2D uZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 vec2 sp = gl_FragCoord.xy / uRes - uEye.xy; sp.x *= uRes.x / uRes.y; float hole = 1.0 - smoothstep(0.075, 0.15, length(sp * vec2(1.0, 0.85)));
 if (vWp.y > 0.5 && gl_FragCoord.z < uEye.z) { float d = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (d < hole * 0.86) discard; }`)
-      .replace('#include <opaque_fragment>', `int wi = int(texture2D(uZ, (vWp.xz + ${FO}.0) / ${FS}.0).r * 255.0 + 0.5); float fz = uFz[wi > 12 ? 0 : wi];
+      .replace('#include <opaque_fragment>', `int wi = int(texture2D(uZ, (vWp.xz + ${FO}.0) / ${FS}.0).r * 255.0 + 0.5); float fz = vWp.z > 174.0 ? uFl : uFz[wi > 12 ? 0 : wi];
 float lum = dot(outgoingLight, vec3(0.3, 0.56, 0.14)); outgoingLight = mix(vec3(lum), outgoingLight, ${vivid ? '0.82' : '0.3'}) * ${vivid ? 'vec3(0.74, 0.76, 0.84)' : 'vec3(0.6, 0.68, 0.82)'}; outgoingLight *= mix(0.6, 1.0, smoothstep(0.0, 2.6, vWp.y));
 // 지붕: 젖은 기와와 고인 물. 위를 보는 면만 어둡게 하고 이음매를 긋는다
 vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y > ${vivid ? '99.0' : '2.4'}) { vec2 q = vWp.xz * vec2(0.9, 1.5); q.x += mod(floor(q.y), 2.0) * 0.5; vec2 e = abs(fract(q) - 0.5); float seam = smoothstep(0.44, 0.49, max(e.x, e.y)), id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), wet = smoothstep(0.1, 0.75, sin(vWp.x * 0.7 + sin(vWp.z * 0.9) * 1.6) * 0.5 + 0.5); outgoingLight = mix(outgoingLight * vec3(0.3, 0.35, 0.44), vec3(0.06, 0.085, 0.12), wet * 0.45) * (0.82 + id * 0.36) * (1.0 - seam * 0.45); } if (fz > 0.0) { float g = dot(outgoingLight, vec3(0.34, 0.5, 0.16)); outgoingLight = mix(outgoingLight, vec3(0.62, 0.58, 0.86) * (g * 1.1 + 0.06) + vec3(0.12, 0.1, 0.2) * smoothstep(0.0, 4.0, vWp.y), 0.8 * fz); }

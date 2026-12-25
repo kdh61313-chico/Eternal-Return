@@ -28,8 +28,13 @@ for (let j = 0; j < FS; j++) for (let i = 0; i < FS; i++) { const x = i + 0.5 - 
   const wx = x + Math.sin(z * 0.09) * 5 + Math.sin(z * 0.21 + 1) * 2, wz = z + Math.sin(x * 0.08 + 2) * 5 + Math.sin(x * 0.19) * 2; let best = 0, bd = 1e9; for (let d = 0; d < 12; d++) { const v = Math.hypot(wx - SITES[d].x, wz - SITES[d].z); if (v < bd) { bd = v; best = d; } } dist_[k] = Math.hypot(x, z) < R_C ? 12 : best; }
 const at = (x: number, z: number) => { const i = Math.floor(x + FO), j = Math.floor(z + FO); return i < 0 || j < 0 || i >= FS || j >= FS ? -1 : j * FS + i; };
 const lerp = (f: Float32Array, x: number, z: number, out: number) => { const u = x + FO - 0.5, v = z + FO - 0.5, i = Math.floor(u), j = Math.floor(v); if (i < 0 || j < 0 || i >= FS - 1 || j >= FS - 1) return out; const a = u - i, b = v - j, k = j * FS + i; return (f[k] * (1 - a) + f[k + 1] * a) * (1 - b) + (f[k + FS] * (1 - a) + f[k + FS + 1] * a) * b; };
-export const landAt = (x: number, z: number) => lerp(land, x, z, -99), offRoad = (x: number, z: number) => lerp(road, x, z, 99), onBridge = (x: number, z: number) => { const k = at(x, z); return k >= 0 && bridge[k] === 1; };
-export const zoneAt = (x: number, z: number) => { const k = at(x, z); return k < 0 ? 12 : dist_[k]; };
+/** 위층과 지하는 도시 남쪽 바깥에 따로 놓인 방이다. 규칙은 이어진 건물의 구역을 따른다 */
+export const FLOOR_Z = 176; export interface Annex { x: number; z: number; w: number; h: number; d: number; sx: number; sz: number } export const annex: Annex[] = [];
+const annexAt = (x: number, z: number) => { let b: Annex | null = null, bd = 1e9; for (const q of annex) { const v = Math.max(Math.abs(q.x - x), Math.abs(q.z - z)); if (v < bd) { bd = v; b = q; } } return b; };
+/** 지도에서의 자리. 층 안이면 그 건물의 자리 */
+export const surfOf = (p: Pt): Pt => { if (p.z < FLOOR_Z) return p; const q = annexAt(p.x, p.z); return q ? { x: q.sx + (p.x - q.x) * 0.5, z: q.sz + (p.z - q.z) * 0.5 } : p; };
+export const landAt = (x: number, z: number) => z > FLOOR_Z ? 50 : lerp(land, x, z, -99), offRoad = (x: number, z: number) => lerp(road, x, z, 99), onBridge = (x: number, z: number) => { const k = at(x, z); return k >= 0 && bridge[k] === 1; };
+export const zoneAt = (x: number, z: number) => { if (z > FLOOR_Z) return annexAt(x, z)?.d ?? 12; const k = at(x, z); return k < 0 ? 12 : dist_[k]; };
 export const fields = { land, road, zone: dist_ };
 export const roadBetween = (a: number, b: number): Pt[] => { const r = roads.find(q => (q.a === a && q.b === b) || (q.a === b && q.b === a)); return r ? r.a === a ? r.pts : r.pts.slice().reverse() : [SITES[a], SITES[b]]; };
 /** 구역 사이의 가장 짧은 길. 멈춘 구역은 되도록 피한다 */

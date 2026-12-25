@@ -387,3 +387,8 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 .mob .loot.box10{width:min(370px,50vw);padding:4px 6px 6px}.mob .box10 .lh{margin-bottom:3px}.mob .box10 .lh button{min-height:26px}.mob .lc{height:38px}.mob .lc img{width:23px;height:23px}.mob .lc i{font-size:9.5px}
 /* 추천 루트 네 개 */
 .rst{grid-template-columns:repeat(4,minmax(0,1fr))}.rtc{padding:6px 11px;gap:1px 12px}.routes{gap:5px}
+
+/* 층을 옮길 때 짧게 어두워졌다 밝아진다 */
+.cutx { position: absolute; inset: 0; background: #05080c; opacity: 0; pointer-events: none; z-index: 3; }
+.cutx.go { animation: cutx .42s ease-out; }
+@keyframes cutx { 0% { opacity: 1; } 100% { opacity: 0; } }

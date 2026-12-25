@@ -180,6 +180,18 @@ export const HALLS: Hall[] = [
   H('양장점', 10, 9, 0, [3, 3, 2, 13, 15], 'gable', 0x7c6490, 0x4a3a60, 0x86705c, 'loom'), H('여관', 12, 9, 6, [3, 8, 8, 2, 14, 1], 'gable', 0x94805c, 0x57643c, 0x7e5e42, 'bed'), H('관측실', 10, 10, 0, [13, 6, 2, 12, 5], 'dome', 0x5c6890, 0x8a94c0, 0x545a70, 'scope'),
   H('분장실', 11, 9, 6, [3, 3, 13, 2, 8], 'barrel', 0x8c4c50, 0x4c2a34, 0x6c4a42, 'loom'), H('온실 쉼터', 10, 9, 0, [14, 5, 11, 0, 2], 'barrel', 0x7ea088, 0xa8d8c0, 0x7a8468, 'table'),
 ];
+/** 위층과 지하. lv 1 은 2층, -1 은 지하. lay 는 방을 나누는 방식 */
+export interface FloorDef { name: string; lv: 1 | -1; lay: 'rooms' | 'cross' | 'pillar' | 'aisle' | 'wind'; box: number[]; wall: number; floor: number; look: Hall['look']; lamp: number; rats: number }
+const F = (name: string, lv: 1 | -1, lay: FloorDef['lay'], box: number[], wall: number, floor: number, look: Hall['look'], lamp: number, rats = 0): FloorDef => ({ name, lv, lay, box, wall, floor, look, lamp, rats });
+export const FLOORS: FloorDef[] = [
+  F('숙직실', 1, 'rooms', [1, 3, 2, 14, 12], 0x7c8894, 0x7c6448, 'bed', 0xffcf90), F('분류실', 1, 'aisle', [7, 7, 8, 15, 6], 0x946450, 0x84705a, 'shelf', 0xffc88a), F('약재 저장고', -1, 'wind', [11, 11, 4, 13, 0], 0x5c7468, 0x5a5f58, 'shelf', 0xa8f0c0),
+  F('술 저장고', -1, 'aisle', [0, 14, 4, 0, 12], 0x745444, 0x54463c, 'crate', 0xffa860, 1), F('정비 통로', -1, 'wind', [5, 5, 1, 0, 12], 0x5a6468, 0x46494c, 'crate', 0xffb870, 2), F('고서 서고', 1, 'aisle', [6, 6, 6, 13, 2], 0x6c4c40, 0x6c4a38, 'shelf', 0xffc478),
+  F('밀수 창고', -1, 'pillar', [0, 8, 5, 12, 1], 0x4c5c64, 0x4a4e4e, 'crate', 0xff9c60, 2), F('재고 다락', 1, 'cross', [0, 9, 2, 14, 8], 0x8c6458, 0x7c6c58, 'crate', 0xffd090), F('지하 재고실', -1, 'cross', [4, 0, 15, 5, 12], 0x585c6c, 0x4c4c50, 'shelf', 0xa8c8ff, 1),
+  F('보일러실', -1, 'pillar', [5, 1, 10, 5, 12], 0x6a5850, 0x504a48, 'crate', 0xff8a4c, 1), F('재단실', 1, 'cross', [3, 3, 2, 13, 15], 0x7c6494, 0x76645a, 'loom', 0xffd0e0), F('객실 층', 1, 'rooms', [8, 3, 8, 2, 14, 1], 0x94805c, 0x74563e, 'bed', 0xffcc88),
+  F('여관 식료 창고', -1, 'aisle', [4, 4, 14, 0, 12], 0x64584c, 0x4c463e, 'crate', 0xffb070, 1), F('별 지도실', 1, 'pillar', [6, 13, 2, 12, 6], 0x505c88, 0x484e64, 'scope', 0xa8b8ff), F('의상 창고', 1, 'wind', [3, 3, 3, 8, 13], 0x844850, 0x644640, 'loom', 0xffb0a8), F('뿌리 저장고', -1, 'cross', [14, 11, 0, 4, 5], 0x5c6c50, 0x504c3c, 'table', 0xc8f090, 2),
+];
+/** 건물 종류마다 딸린 층(FLOORS 번호) */
+export const FLOOR_AT: number[][] = [[0], [1], [2], [3], [4], [5], [6], [7, 8], [9], [10], [11, 12], [13], [14], [15]];
 /** 구역마다 서는 건물 */
 export const HALL_AT: number[][] = [[0, 1], [13, 2], [4, 0], [5, 6], [6, 3], [3, 7], [8, 2], [9, 6], [4, 6], [10, 13], [11, 5], [12, 10], []];
 
