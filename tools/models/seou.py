@@ -70,4 +70,4 @@ fine(M, 61, n=18); S([(-.01, HB + .28, -.02), (-.03, HB + .315, -.01), (-.07, HB
 P0 = V(-.108, HB + .165, .04); M.add(tube([P0 + V(.004, -.02, .06), P0 + V(-.012, .05, -.09)], .003, 5, GOLD, 'head'), sub=0); M.add(boxp(P0 + V(-.01, .035, -.06), (.004, .036, .085), LACE, 'head', rot('x', .42)), sub=0, bevel=.0015); M.add(boxp(P0 + V(-.0105, .046, -.085), (.0055, .03, .03), RED, 'head', rot('x', .42)), sub=0)
 c = V(.088, HB + .2, .086); q = rot('y', .8); M.add(boxp(c, (.036, .042, .005), LACE, 'head', q), sub=0); M.add(boxp(c + q @ V(0, 0, .003), (.025, .03, .004), RED, 'head', q), sub=0)
 for k in (1, -1): stud(M, (k * .097, HB + .06, .004), (k, 0, .2), 'head', RED, .008)
-headscale(M, .012); M.write(OUT + ('seou_lo.glb' if LOD else 'seou.glb'), C)
+headscale(M, .012); M.write(OUT + ('seou_lo.glb' if LOD else 'seou.glb'), C, KIND)

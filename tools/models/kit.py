@@ -50,15 +50,40 @@ def build(p, sub=1, solid=0.0, inner=None, bevel=0.0, sharp=0, offset=-1):
             u = uvl[t.loops[k]].uv[:] if uvl else (0, 0); out.append((nv[vi], n, vn[vi], mats[t.material_index], u))
     e.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.meshes.remove(m); return out
 class Model:
-    def __init__(s, bones): s.bones = bones; s.names = [b[0] for b in bones]; s.rows = {}; s.idx = []; s.slot = False
+    def __init__(s, bones): s.bones = bones; s.names = [b[0] for b in bones]; s.rows = {}; s.idx = []; s.slot = False; s.part = 0
     def add(s, p, sm=0.0, **k):
+        s.part += 1
         for v, n, sn, mat, u in build(p, **k):
             w = p.w(v) if callable(p.w) else {p.w: 1}; w = sorted(w.items(), key=lambda x: -x[1])[:4]; t = sum(x[1] for x in w); j = [s.names.index(x[0]) for x in w] + [0] * (4 - len(w)); q = [int(round(x[1] / t * 255)) for x in w] + [0] * (4 - len(w)); q[0] += 255 - sum(q)
             key = (tuple(np.round(v, 5)), tuple(np.round(n, 2)), mat, tuple(np.round(u, 4))); i = s.rows.get(key)
-            if i is None: i = s.rows[key] = len(s.rows), (v.copy(), n, sn, mat, u, j, q)
+            if i is None: i = s.rows[key] = len(s.rows), (v.copy(), n, sn, mat, u, j, q, s.part)
             s.idx.append(i[0])
-    def write(s, path, colors):
-        R = [r[1] for r in s.rows.values()]; n = len(R); buf = b''; views = []; acc = []
+    def shade(s, R):
+        """가까운 면에 가려지는 정도(0~1). 팔은 팔끼리, 나머지는 나머지끼리 본다. 서 있는 자세의 팔이 몸에 그늘을 남기지 않게 한다"""
+        from mathutils.bvhtree import BVHTree
+        arm = [s.names[r[5][0]][:3] in ('arm', 'for', 'han') for r in R]; P = [tuple(r[0]) for r in R]; T = np.array(s.idx).reshape(-1, 3); tr = [BVHTree.FromPolygons(P, [tuple(map(int, t)) for t in T if arm[t[0]] == g] or [(0, 0, 0)]) for g in (False, True)]
+        D = []; N = 14
+        for i in range(N): z = 1 - (i + .5) / N * .92; q = i * 2.39996; h = math.sqrt(1 - z * z); D.append((math.cos(q) * h, math.sin(q) * h, z))
+        o = np.ones(len(R)); memo = {}
+        for i, r in enumerate(R):
+            n = r[1] / (np.linalg.norm(r[1]) + 1e-9); key = (tuple(np.round(r[0], 3)), tuple(np.round(n, 1)), arm[i])
+            if key not in memo:
+                a = np.cross(n, (0, 1, .02) if abs(n[1]) < .9 else (1, 0, 0)); a /= np.linalg.norm(a); b = np.cross(n, a); p = r[0] + n * .004; c = 0.0; m = 0.0
+                for x, y, z in D:
+                    h = tr[arm[i]].ray_cast(tuple(p), tuple(a * x + b * y + n * z), .11); m += z
+                    if h[0] is not None: c += z * (1 - h[3] / .11) ** .6
+                memo[key] = 1 - c / m
+            o[i] = memo[key]
+        return o
+    def write(s, path, colors, kinds=None):
+        """색의 알파에는 반짝임 + 2 x 재질(0 천, 1 머리카락, 2 가죽, 3 금속, 4 피부)을 넣는다"""
+        R = [r[1] for r in s.rows.values()]; n = len(R); ao = s.shade(R) if kinds else np.ones(n)
+        def tint(i):
+            r = R[i]; k = kinds.get(r[3], 0) if kinds else 0; q = 1 - (1 - ao[i]) * (.42 if k == 4 else .72); y = r[0][1]; rd = math.sin(r[7] * 12.9898) * 43758.5453 % 1; f = 1.0
+            if k == 1: f = (.93 + .15 * rd) * (.86 + .2 * ss(1.95, 1.62, y) if y > 1.5 else 1.06)
+            elif k == 0: f = .97 + .06 * rd
+            c = lin(colors[r[3]][0]); w = (1, 1, 1) if q > .999 else (q ** .82, q ** 1.08, q ** 1.0); return [min(1, x * f * z) for x, z in zip(c, w)]
+        buf = b''; views = []; acc = []
         def put(a, ct, ty, norm=False, mm=False, target=34962):
             nonlocal buf
             while len(buf) % 4: buf += b'\0'
@@ -69,7 +94,7 @@ class Model:
         n4 = lambda i: np.array([[*np.round(r[i] / (np.linalg.norm(r[i]) + 1e-9) * 127), 0] for r in R], np.int8)
         def lin(c): return [((x / 255 / 12.92) if x / 255 <= .04045 else ((x / 255 + .055) / 1.055) ** 2.4) for x in ((c >> 16) & 255, (c >> 8) & 255, c & 255)]
         at = {'POSITION': put(np.array([r[0] for r in R], np.float32), 5126, 'VEC3', mm=True), 'NORMAL': put(np.array([r[1] / (np.linalg.norm(r[1]) + 1e-9) for r in R], np.float32), 5126, 'VEC3'), '_SN': put(n4(2), 5120, 'VEC4', True),
-              'COLOR_0': put(np.array([[*[round(q * 65535) for q in lin(colors[r[3]][0])], round(colors[r[3]][1] * 8191)] for r in R], np.uint16), 5123, 'VEC4', True), 'TEXCOORD_0': put(np.array([(r[3], 0) if s.slot else r[4] for r in R], np.float32), 5126, 'VEC2'),
+              'COLOR_0': put(np.array([[*[round(q * 65535) for q in tint(i)], round((min(1.9, colors[r[3]][1]) + .04 + 2 * (kinds.get(r[3], 0) if kinds else 0)) * 6553 if kinds else colors[r[3]][1] * 6553)] for i, r in enumerate(R)], np.uint16), 5123, 'VEC4', True), 'TEXCOORD_0': put(np.array([(r[3], 0) if s.slot else r[4] for r in R], np.float32), 5126, 'VEC2'),
               'JOINTS_0': put(np.array([r[5] for r in R], np.uint8), 5121, 'VEC4'), 'WEIGHTS_0': put(np.array([r[6] for r in R], np.uint8), 5121, 'VEC4', True)}
         ix = put(np.array(s.idx, np.uint16 if n < 65536 else np.uint32), 5123 if n < 65536 else 5125, 'SCALAR', target=34963); nodes = []; pos = {b[0]: np.array(b[2], float) for b in s.bones}
         for nm, pa, p in s.bones: nodes.append({'name': nm, 'translation': (pos[nm] - (pos[pa] if pa else 0)).tolist(), **({'children': [s.names.index(c[0]) for c in s.bones if c[1] == nm]} if any(c[1] == nm for c in s.bones) else {})})

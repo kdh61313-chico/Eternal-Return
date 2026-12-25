@@ -15,12 +15,21 @@ export function bake(parts: P[]): T.BufferGeometry {
     const col = new T.Color(c), n = q.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) col.toArray(a, i * 3); q.setAttribute('color', new T.BufferAttribute(a, 3)); return q;
   }))!;
 }
-const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d), sph = (r: number, a = 14, b = 10) => new T.SphereGeometry(r, a, b), cyl = (a: number, b: number, h: number, n = 12) => new T.CylinderGeometry(a, b, h, n), cone = (r: number, h: number, n = 12) => new T.ConeGeometry(r, h, n), tor = (r: number, t: number, arc = Math.PI * 2) => new T.TorusGeometry(r, t, 6, 18, arc), lathe = (pts: [number, number][], n = 14) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
+/** 무기는 손에 들고 가까이 보이므로 더 둥글게 만든다 */
+let seg = 1;
+const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d), sph = (r: number, a = 14 * seg | 0, b = 10 * seg | 0) => new T.SphereGeometry(r, a, b), cyl = (a: number, b: number, h: number, n = 12 * seg | 0) => new T.CylinderGeometry(a, b, h, n), cone = (r: number, h: number, n = 12 * seg | 0) => new T.ConeGeometry(r, h, n), tor = (r: number, t: number, arc = Math.PI * 2) => new T.TorusGeometry(r, t, 6 * seg | 0, 18 * seg | 0, arc), lathe = (pts: [number, number][], n = 14 * seg | 0) => new T.LatheGeometry(pts.map(p => new T.Vector2(...p)), n);
 const PI = Math.PI, BRASS = 0xa8803e, DARK = 0x22323a, SKIN = 0xf6cfa8;
 
 export interface Rig { root: T.Group; body: T.Group; head: T.Group; armL: T.Group; armR: T.Group; legL: T.Group; legR: T.Group; weapon: T.Group; extra?: T.Group; h: number; mats: T.Mesh[] }
 const thin = new T.MeshBasicMaterial({ color: 0x0b1016, side: T.BackSide }); thin.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.013;'); };
 const part = (g: P[], outline = true, fine = false): T.Group => { const o = new T.Group(), geo = bake(g), m = new T.Mesh(geo, toon); m.castShadow = true; o.add(m); if (outline) o.add(new T.Mesh(geo, fine ? thin : ink)); return o; };
+/** 무기 재질: 밝은 회색과 황동색은 하늘을 비추는 금속, 나머지는 은은한 반짝임 */
+const arms = new T.MeshToonMaterial({ vertexColors: true, gradientMap: grad }); arms.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `vec3 vd = normalize(vViewPosition), rf = reflect(-vd, normal); float ndv = clamp(dot(vd, normal), 0.0, 1.0), mx = max(vColor.r, max(vColor.g, vColor.b)), mn = min(vColor.r, min(vColor.g, vColor.b)), sat = (mx - mn) / max(mx, 0.001);
+  float metal = clamp(smoothstep(0.3, 0.5, mx) * (1.0 - smoothstep(0.15, 0.4, sat)) + smoothstep(0.3, 0.42, mx) * step(vColor.b, vColor.g) * step(vColor.g, vColor.r) * smoothstep(0.35, 0.6, sat), 0.0, 1.0); float sky = smoothstep(-0.1, 0.15, rf.y) * 0.55 + smoothstep(0.4, 0.6, rf.y) * 0.5;
+  outgoingLight *= mix(1.0, 0.6 + 0.66 * sky, metal); vec3 hv = normalize(vd + normalize(vec3(-0.45, 0.8, 0.5))); float sp = pow(clamp(dot(normal, hv), 0.0, 1.0), 44.0); outgoingLight += vec3(1.0, 0.96, 0.88) * smoothstep(0.55, 0.85, sp) * mix(0.14, 0.42, metal);
+  outgoingLight += vec3(0.5, 0.7, 0.95) * smoothstep(0.6, 0.86, 1.0 - ndv) * smoothstep(-0.2, 0.7, normal.y + normal.x * 0.4) * 0.35;\n#include <opaque_fragment>`); };
+const line = new T.MeshBasicMaterial({ color: 0x0b1016, side: T.BackSide }); line.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'float kd = distance(cameraPosition, modelMatrix[3].xyz); vec3 transformed = position + normal * clamp(kd * 0.0006, 0.004, 0.022);'); };
+const armsOf = (f: () => P[]): T.Group => { seg = 1.8; let P2: P[]; try { P2 = f(); } finally { seg = 1; } const o = new T.Group(), g = bake(P2), m = new T.Mesh(g, arms); m.castShadow = true; o.add(m, new T.Mesh(g, line)); return o; };
 const cache = new Map<string, T.Group>();
 const once = (k: string, f: () => T.Group) => { let g = cache.get(k); if (!g) cache.set(k, g = f()); return g.clone(); };
 const TC = [0x9aa8aa, 0x4fa8d8, 0xb070e0, 0xffc24a];
@@ -86,7 +95,7 @@ export interface CharRig extends Rig { anim: HeroAnim; bones: Record<string, T.O
 /** 손에 든 무기의 크기와 자리: 총과 석궁은 총신 쪽이 +y */
 const HOLD: [number, number][] = [[1, 0], [0.42, 0], [0.5, 0.06], [0.56, 0.06], [0.6, 0], [0.6, 0.06], [0.78, 0.02], [0.66, 0.04], [0.58, 0.04], [0.27, 0.06], [0.32, -0.13], [0.42, 0.06], [0.72, 0], [0.74, 0.02], [0.3, -0.02], [0.3, -0.02], [0.62, 0.05], [0.34, 0.1], [0.46, 0.04], [0.64, 0.03], [0.34, 0], [0.32, 0], [0.62, 0.02], [0.66, 0.06]];
 export function charRig(ch: number, w: number, tier: number, fine = false, br = 0, dy = 0): CharRig {
-  let held: T.Group | undefined; if (w > 0 && tier >= 0) { held = new T.Group(); const a = once(`w${w}${tier}${br}`, () => part(weaponParts(w, tier, br), true, true)); a.scale.setScalar(HOLD[w][0]); a.position.y = HOLD[w][1]; held.add(a); }
+  let held: T.Group | undefined; if (w > 0 && tier >= 0) { held = new T.Group(); const a = once(`w${w}${tier}${br}`, () => armsOf(() => weaponParts(w, tier, br))); a.scale.setScalar(HOLD[w][0]); a.position.y = HOLD[w][1]; held.add(a); }
   const k = heroRig(ch, w, tier, fine, held, dy), e = new T.Group(); return { root: k.root, body: k.body, head: e, armL: e, armR: e, legL: e, legR: e, weapon: k.weapon as T.Group, h: ch ? 2.98 : 3.05, mats: [], skin: k.mat, anim: k.anim, bones: k.bones, ch };
 }
 /** 한 프레임 움직이기. 비율 조정은 동작을 적용한 뒤에 얹는다 */

@@ -68,4 +68,4 @@ for k in (1, -1):
     for p, m, sb in (([(0, 0), (.035, 0), (.037, .008), (.034, .022), (.027, .024)], BRASS, 0), ([(0, .018), (.027, .02), (.02, .026), (0, .028)], GLOW, 1)): z = lathe(p, 16, axis='z', mat=m, w='head'); z.v = z.v @ q.T + c; M.add(z, sub=sb, sharp=40)
 M.add(tube([(-.013, GY + .004, .142), (0, GY + .008, .147), (.013, GY + .004, .142)], .006, 6, BRASS, 'head', up=Y), sub=0)
 for k in (1, -1): e = V(k * .093, HB + .068, 0); M.add(tube([e + V(0, math.cos(a) * .011 - .008, math.sin(a) * .011) for a in np.linspace(0, 2 * pi, 13)], .0024, 5, GOLD, 'head', up=V(1, 0, 0)), sub=0)
-headscale(M, .012); M.write(OUT + ('igna_lo.glb' if LOD else 'igna.glb'), C)
+headscale(M, .012); M.write(OUT + ('igna_lo.glb' if LOD else 'igna.glb'), C, KIND)

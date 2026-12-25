@@ -69,4 +69,4 @@ P0 = V(.112, HB + .19, .02); stud(M, P0, (1, .1, .2), 'head', BRASS, .012, .02)
 for i in range(3):
     a = i * 2 * pi / 3 + .4; d = V(.25, math.cos(a), math.sin(a)); e = P0 + V(.018, 0, .004) + d * V(.02, .04, .04); M.add(tube([P0 + V(.018, 0, .004), e], .003, 5, GOLD, 'head'), sub=0); M.add(lathe([(0, -.012), (.009, -.008), (.013, .002), (.011, .002), (0, -.006)], 10, e, mat=[RED, GLOW, LACE][i], w='head'), sub=1)
 for k in (1, -1): M.add(lathe([(0, -.012), (.006, -.007), (.0065, -.001), (.003, .008), (0, .016)], 8, V(k * .094, HB + .05, .004), mat=GLOW, w='head'), sub=1)
-headscale(M, .012); M.write(OUT + ('orbel_lo.glb' if LOD else 'orbel.glb'), C)
+headscale(M, .012); M.write(OUT + ('orbel_lo.glb' if LOD else 'orbel.glb'), C, KIND)

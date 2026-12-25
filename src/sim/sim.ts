@@ -1,4 +1,5 @@
 import * as D from './data.ts';
+import { CARDS, extraStep, hasCard, inHappen, setupExtra, takeCard, taskHit, type Happen, type Task } from './extra.ts';
 import type { Key, Loadout, Mode, Stats } from './data.ts';
 import { CENTER, CHARS, DISTRICTS, DT, ITEMS, LEG_GLASS, LEG_HEART, LINES, MAX_LEVEL } from './data.ts';
 import { landAt, TRAM_LINE } from './layout.ts';
@@ -24,7 +25,7 @@ export interface Config { mode: Mode; seed: number; players: PlayerSetup[]; diff
 export type Cmd =
   | { c: 'move' | 'amove'; x: number; z: number } | { c: 'dir'; x: number; z: number } | { c: 'atk'; uid: number } | { c: 'stop' }
   | { c: 'cast'; k: Key; x: number; z: number } | { c: 'use'; kind: UseKind; id: number } | { c: 'take'; m: number }
-  | { c: 'craft'; id: number; tune: number } | { c: 'craftNext' } | { c: 'comp'; i: number } | { c: 'branch'; v: number } | { c: 'make'; i: number } | { c: 'eat'; i: number } | { c: 'break'; slot: number }
+  | { c: 'card'; i: number } | { c: 'craft'; id: number; tune: number } | { c: 'craftNext' } | { c: 'comp'; i: number } | { c: 'branch'; v: number } | { c: 'make'; i: number } | { c: 'eat'; i: number } | { c: 'break'; slot: number }
   | { c: 'line'; slot: number; line: number } | { c: 'tune'; slot: number; v: number } | { c: 'up'; k: 'Q' | 'W' | 'E' | 'R' } | { c: 'buy'; m: number } | { c: 'good'; i: number } | { c: 'takeAll' } | { c: 'autoLoot'; v: boolean } | { c: 'info' } | { c: 'wind'; d: number } | { c: 'tram'; d: number } | { c: 'scope'; d: number }
   | { c: 'revive'; uid: number } | { c: 'rescue'; uid: number } | { c: 'fork'; i: number } | { c: 'reward'; i: number } | { c: 'ping'; p: number; x: number; z: number } | { c: 'give'; m: number; uid: number } | { c: 'autoUp'; v: boolean } | { c: 'lab'; i: number } | { c: 'rest' } | { c: 'order'; m: number } | { c: 'emote'; i: number } | { c: 'spec'; d: number };
 
@@ -47,27 +48,30 @@ export const xpNeed = (l: number) => 140 + l * 50;
 export const VISION = 17;
 
 export class Sim {
+  tasks: Task[][] = []; taskN = 0; happen: Happen | null = null; happenN = 0; cardN = 0; /** 카드, 의뢰, 사건에 쓰는 난수. 싸움의 난수와 섞이지 않게 따로 둔다 */ xr: Rng;
   world = new World(); rng: Rng; t = 0; tick = 0; actors: Actor[] = []; beasts: Beast[] = []; projs: Proj[] = []; zones: Zone[] = []; events: Ev[] = [];
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
   phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
-  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
+  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0, tasks: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
   uid = 1; private jobs: { at: number; fn: () => void }[] = [];
   constructor(public cfg: Config) {
-    this.rng = new Rng(cfg.seed); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast); this.rule = cfg.rule ?? 'std';
+    this.rng = new Rng(cfg.seed); this.xr = new Rng(cfg.seed ^ 0x2c1f); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast); this.rule = cfg.rule ?? 'std';
     const n = Math.max(...cfg.players.map(p => p.team)) + 1;
     for (let i = 0; i < n; i++) { this.teams.push({ id: i, alive: true, place: 0, deadAt: 0, revives: 0 }); this.vis.push(new Set()); }
     this.stationCd = this.world.stations.map(() => 0);
     for (const b of this.world.boxes) this.boxes.push({ items: this.roll(b), at: 0, opened: false });
     if (this.rule === 'std') this.world.camps.forEach((c, i) => this.spawnBeast(c.kind, c, i));
-    for (const p of cfg.players) this.addActor(p);
+    for (const p of cfg.players) this.addActor(p); setupExtra(this);
     if (this.rule !== 'std') { setupMode(this); return; }
     for (const [kind, at] of this.T.objs) this.objs.push({ id: this.objs.length, kind, at, x: 0, z: 0, d: -1, state: 'soon', need: kind === 'rift' ? 20 : kind === 'supply' ? 8 : 5, prog: 0, team: -1, uid: 0, contested: false });
   }
-  /** 보관함 채우기: 구역 재료 셋은 꼭 들어 있고, 나머지 칸은 보관함 종류에 어울리는 물건. 많아야 열 칸 */
-  private roll(b: ChestSpot) { const c = D.CHESTS[b.k], pool = DISTRICTS[b.d].mats, out: number[] = [], n = Math.min(D.LOOT_MAX, c.n[0] + this.rng.int(c.n[1] - c.n[0] + 1)), base = Math.min(3, n);
+  fresh(i: number) { return this.roll(this.world.boxes[i]); }
+  pick(a: Actor, i: number) { this.claim(a, i); }
+  /** 보관함 채우기: 구역 재료 한둘은 꼭 들어 있고, 나머지 칸은 보관함 종류에 어울리는 물건. 많아야 열 칸 */
+  private roll(b: ChestSpot) { const c = D.CHESTS[b.k], pool = DISTRICTS[b.d].mats, out: number[] = [], n = Math.min(D.LOOT_MAX, c.n[0] + this.rng.int(c.n[1] - c.n[0] + 1)), base = Math.min(this.rng.next() < 0.5 ? 1 : 2, n);
     while (out.length < base) { const m = this.rng.pick(pool); if (out.includes(m) || (D.isRareMat(m) && this.rng.next() < 0.45)) continue; out.push(m); }
-    while (out.length < n) { const q = this.rng.next(); out.push(q < c.rare ? D.COMP + this.rng.int(D.COMPS.length) : q < 0.42 && c.cons.length ? D.CONS_AT + this.rng.pick(c.cons) : this.rng.pick(c.fav)); } return out; }
+    while (out.length < n) { const q = this.rng.next(); out.push(q < c.rare * 0.3 ? D.COMP + this.rng.int(D.COMPS.length) : q < 0.42 && c.cons.length ? D.CONS_AT + this.rng.pick(c.cons) : this.rng.next() < 0.5 ? this.rng.pick(c.fav) : this.rng.int(12)); } return out; }
   spawnBeast(type: number, p: Vec, camp = -1): Beast {
     const b = BEAST[type], grow = 1 + this.t / this.T.k / 640, big = isBig(type), hp = Math.round(b.hp * (big ? 0.6 + 0.2 * this.size : type === 5 ? 1 : isWarp(type) ? (0.7 + this.t / this.T.k / 3000) * (0.75 + 0.25 * this.size) : grow));
     const u: Beast = { uid: this.uid++, kind: 'beast', type, team: -1, x: p.x, z: p.z, hp, maxHp: hp, dir: 0, alive: true, st: [], shield: 0, shieldUntil: 0, threads: new Map(), ccAt: -9, radius: b.r, home: { x: p.x, z: p.z }, camp, target: 0, atkAt: 0, reviveAt: 0, atk: b.atk * (big ? 1 : isWarp(type) ? 0.8 + this.t / this.T.k / 3000 : grow), born: this.t, weak: 0, weakAt: 0, owner: 0, endAt: 0, xp: b.xp, sec: b.sec, hitBy: new Map() };
@@ -84,12 +88,16 @@ export class Sim {
     const c = CHARS[a.lo.char], s = D.zeroStats(), L = a.level - 1; s.atk = c.atk + c.atkL * L; s.hp = c.hp + c.hpL * L; s.def = c.def + c.defL * L; s.as = 0; s.ms = c.ms;
     const add = (o: Partial<Stats>) => { for (const k in o) s[k as keyof Stats] += o[k as keyof Stats]!; };
     for (const e of a.equip) if (e) { const it = ITEMS[e.id]; add(it.stats); if (it.tier >= 2) add(D.TUNES[it.slot][e.tune].stats); }
+    for (const i of a.cards ?? []) if (CARDS[i].s) add(CARDS[i].s!);
     if (a.lo.core === 7) s.ls += 0.06; if (a.lo.core === 11 && a.level >= 12) { s.atk *= 1.08; s.hp *= 1.08; } s.hp += a.lineBonus; if (this.has(a, 'spice')) s.atk *= 1.08; if (this.has(a, 'sweet')) s.haste += 14; if (this.has(a, 'tick')) s.as += 0.12; if (this.has(a, 'edge')) { s.haste += 12; s.ms += 0.25; } if (this.has(a, 'broth')) s.def += 14; s.pen = Math.min(0.45, s.pen); s.ten = Math.min(0.5, s.ten);
     const before = a.maxHp; a.stats = s; a.maxHp = Math.round(s.hp); a.hp = full ? a.maxHp : Math.min(a.maxHp, a.hp + Math.max(0, a.maxHp - before));
   }
   has(u: Unit, k: StKind) { return u.st.some(s => s.k === k && s.until > this.t); }
   val(u: Unit, k: StKind) { let v = 0; for (const s of u.st) if (s.k === k && s.until > this.t) v = Math.max(v, s.v); return v; }
-  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * (1 + this.val(a, 'haste') + beats(this, a) * 0.035); if (a.down) return 1.7; if (this.t - a.combatAt > 6) v *= 1.12 + this.ml(a, 'move') * 0.006 + (a.lo.core === 10 ? 0.08 : 0); return v; }
+  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * this.windOn(a) * (1 + this.val(a, 'haste') + beats(this, a) * 0.035); if (a.down) return 1.7; if (this.t - a.combatAt > 6) v *= 1.12 + this.ml(a, 'move') * 0.006 + (a.lo.core === 10 ? 0.08 : 0); return v; }
+  /** 잿바람이 부는 방향. 날씨가 바뀔 때마다 다르다 */
+  get gust() { return (this.cfg.seed % 8 + Math.floor(this.t / 60)) * 0.785; }
+  private windOn(a: Actor) { return this.wx === 4 && (a.path.length || a.order.t === 'dir') && this.world.hallAt(a.x, a.z) < 0 && this.world.floorAt(a.x, a.z) < 0 ? 1 + 0.09 * Math.cos(a.dir - this.gust) : 1; }
   ml(a: Actor, k: D.Mas) { return D.masLevel(k, a.mas[k]).l - 1; }
   train(a: Actor, k: D.Mas, v: number) { const b = this.ml(a, k); a.mas[k] += v / this.T.k; const n = this.ml(a, k); if (n > b) { this.xp(a, 26 * (n - b)); this.ev('mastery', a, { uid: a.uid, m: k, l: n + 1 }); } }
   range(a: Actor) { return CHARS[a.lo.char].range + (a.lo.weapon === 2 ? 0.9 : a.lo.weapon === 3 ? 0.5 : 0) + (this.perk(a) === 'reach' ? 0.8 : 0); }
@@ -99,7 +107,7 @@ export class Sim {
     u.st.push({ k, v, until: this.t + dur });
   }
   giveShield(u: Unit, v: number, dur: number) { u.shield = Math.max(u.shieldUntil > this.t ? u.shield : 0, v); u.shieldUntil = this.t + dur; this.ev('shield', u, { uid: u.uid }); }
-  heal(a: Actor, v: number) { v *= 1 - this.val(a, 'ah'); a.hp = Math.min(a.maxHp, a.hp + v); }
+  heal(a: Actor, v: number) { v *= (1 - this.val(a, 'ah')) * (this.wx === 5 ? 1.2 : 1) * (hasCard(a, 15) ? 1.15 : 1); a.hp = Math.min(a.maxHp, a.hp + v); }
   ev(k: string, p: Vec, o: object = {}) { this.events.push({ k, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o }); }
   noise(p: Vec, what: string, team: number, r = 45) { if (this.wx === 1) r *= 0.5; this.ev('noise', p, { what, team, r }); }
   /** 나중에 일어나는 일도 어느 스킬에서 나왔는지 기억한다 */
@@ -114,8 +122,9 @@ export class Sim {
     if (src) {
       if (u.kind === 'actor' && this.t - src.combatAt > 6 && this.t - src.hurtAt > 6 && src.lo.core === 0) this.add(src, 'first', 1, 4);
       if (this.has(src, 'first') && src.lo.core === 0) v *= 1.08; if (skill) v *= 1 + src.stats.skill + ((src.candy ?? 0) > this.t ? 0.06 : 0); if (this.has(src, 'boon')) v *= 1.12;
+      if (!skill && look === 'hit' && hasCard(src, 5) && (src.beatN = ((src.beatN ?? 0) + 1) % 3) === 0) { v += 34 + src.stats.atk * 0.22; this.ev('chime', u, {}); }
       if (skill && this.ck?.a === src && this.ck.k === 'D' && this.ml(src, 'weapon') >= 9) v *= 1.3;
-      if (u.kind === 'beast') { { const q = u as Beast; if (q.type === BEAR && q.kin === 1 && this.t > q.weak && !this.has(q, 'stun') && Math.cos(Math.atan2(src.x - q.x, src.z - q.z) - q.dir) > 0.25) { v *= 0.45; this.ev('clang', q, { uid: q.uid }); } } if (src.lo.core === 4) v *= 1.15; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); { const q = this.size === 3 ? D.TRIO : this.size === 1 ? this.rule === 'arena' ? D.ONE : D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; if (this.rule === 'arena' && this.size === 1) v *= 1 + D.PAIR[src.lo.char][(u as Actor).lo.char]; } }
+      if (u.kind === 'beast') { { const q = u as Beast; if (q.type === BEAR && q.kin === 1 && this.t > q.weak && !this.has(q, 'stun') && Math.cos(Math.atan2(src.x - q.x, src.z - q.z) - q.dir) > 0.25) { v *= 0.45; this.ev('clang', q, { uid: q.uid }); } } if (src.lo.core === 4) v *= 1.15; if (hasCard(src, 14)) v *= 1.25; v *= 1 + this.ml(src, 'hunt') * 0.03; } else { v *= D.PVP * (1 + this.ml(src, 'weapon') * 0.01); { const q = this.size === 4 ? D.QUAD : this.size === 3 ? D.TRIO : this.size === 1 ? this.rule === 'arena' ? D.ONE : D.SOLO : D.DUO; v *= q[src.lo.char][0] * q[(u as Actor).lo.char][1]; if (this.rule === 'arena' && this.size === 1) v *= 1 + D.PAIR[src.lo.char][(u as Actor).lo.char]; } }
     }
     if (u.kind === 'beast') { const b = u as Beast; if (b.type === 5) { b.alive = false; this.ev('poof', b); return 0; }
       if (src) { b.target = src.uid; b.hitBy.set(src.team, this.t); if (b.type === 8) b.weakAt = this.t; if (b.type === 3 && this.t > b.weakAt) { const a = Math.atan2(src.x - b.x, src.z - b.z), df = Math.abs(Math.atan2(Math.sin(a - b.dir), Math.cos(a - b.dir))); if (df > 2.1 && ++b.weak >= 5) { b.weak = 0; b.weakAt = this.t + 10; b.ccAt = -9; this.add(b, 'stun', 1, 8); this.ev('say', b, { s: '태엽이 멈췄다!' }); } } } }
@@ -130,6 +139,7 @@ export class Sim {
     if (src && u.kind === 'actor' && (u as Actor).lo.char === 6 && u.hp > 0 && this.t >= ((u as Actor).breathAt ?? 0)) { const a = u as Actor; a.breathAt = this.t + 12; this.giveShield(a, 45 + a.maxHp * 0.07, 3); }
     this.ev('dmg', u, { uid: u.uid, v: Math.round(v), src: src?.uid ?? 0, look, sk: skill ? 1 : 0 });
     if (u.kind === 'actor') { const a = u as Actor; if (a.lo.core === 1 && a.hp < a.maxHp * 0.35 && a.hp > 0 && this.t > a.standAt + 60) { a.standAt = this.t; this.giveShield(a, 60 + a.maxHp * 0.14, 4); } }
+    if (u.kind === 'actor' && u.hp > 0 && u.hp < u.maxHp * 0.3) { const a = u as Actor; if (hasCard(a, 9) && this.t > (a.lastBreath ?? -99) + 70) { a.lastBreath = this.t; this.giveShield(a, 50 + a.maxHp * 0.16, 4); } }
     if (u.hp <= 0) { if (u.kind === 'actor' && this.goDown(u as Actor, src)) return v; this.kill(u, src); } return v;
   }
   forkOf(a: Actor, k: Key): D.Fork | null { const f = a.fork >= 0 ? D.FORKS[a.lo.char][a.fork] : null; return f && f.k === k ? f : null; }
@@ -143,16 +153,18 @@ export class Sim {
     const by = src ?? this.actors.find(x => x.uid === a.hurtBy) ?? null; a.down = this.t + Math.max(5, D.DOWN_TIME - a.downs * 5); a.downs++; a.downBy = by?.uid ?? 0; a.hp = a.maxHp * 0.4; a.shield = 0; a.st = []; a.threads.clear(); a.channel = null; a.dash = null; a.order = { t: 'none' }; a.path = []; a.reward = null; this.stat.downs++;
     this.ev('down', a, { uid: a.uid, name: a.name, by: by?.uid ?? 0, byName: by?.name ?? '짐승', all: 1, bt: by?.team ?? -1, vt: a.team }); return true;
   }
+  /** 다음 박자 카드 */
+  private cheer(a: Actor) { if (!hasCard(a, 13)) return; this.heal(a, a.maxHp * 0.18); for (const k in a.cd) if (a.cd[k as Key] > this.t) a.cd[k as Key] -= 2; }
   private kill(u: Unit, src: Actor | null) {
     u.hp = 0; u.alive = false; u.st = []; u.threads.clear();
-    if (u.kind === 'beast') { const b = u as Beast; if (src) { const mates = this.actors.filter(a => a.team === src.team && a.alive && dist(a, b) < 25); for (const m of mates) { this.xp(m, b.xp * (mates.length > 1 ? 0.75 : 1)); m.sec += Math.round(b.sec * (mates.length > 1 ? 0.7 : 1) * (this.rule === 'std' && this.day.night ? 1.5 : 1)); this.train(m, 'hunt', b.type >= 3 ? 5 : 1); } }
-      this.ev('beastdie', b, { type: b.type }); if (isWarp(b.type)) this.denKill(b, src); if (b.camp >= 0) b.reviveAt = this.t + BEAST[b.type].back; else for (const o of this.objs) if (o.uid === b.uid && o.uid) { o.state = 'ring'; o.x = b.x; o.z = b.z; o.prog = 0; o.team = -1; } return; }
+    if (u.kind === 'beast') { const b = u as Beast; if (src) { const mates = this.actors.filter(a => a.team === src.team && a.alive && dist(a, b) < 25); for (const m of mates) { this.xp(m, b.xp * (mates.length > 1 ? 0.75 : 1)); m.sec += Math.round(b.sec * (mates.length > 1 ? 0.7 : 1) * ((this.rule === 'std' && this.day.night ? 1.5 : 1) * (this.wx === 5 ? 1.3 : 1))); this.train(m, 'hunt', b.type >= 3 ? 5 : 1); } }
+      this.ev('beastdie', b, { type: b.type }); taskHit(this, src, 'hunt'); if (isWarp(b.type)) this.denKill(b, src); if (b.camp >= 0) b.reviveAt = this.t + BEAST[b.type].back; else for (const o of this.objs) if (o.uid === b.uid && o.uid) { o.state = 'ring'; o.x = b.x; o.z = b.z; o.prog = 0; o.team = -1; } return; }
     const a = u as Actor, wasDown = a.down > 0; a.down = 0; a.deadAt = this.t; a.recap = (a.log ?? []).filter(q => this.t - q.t < 15).sort((x, y) => y.v - x.v).slice(0, 4).map(q => ({ n: q.n, v: Math.round(q.v) })); if (a.gauge >= 100) a.recap.unshift({ n: '멈춘 구역', v: 0 }); a.log = []; a.channel = null; a.dash = null; a.order = { t: 'none' }; a.reward = null;
     const drop: number[] = []; if (this.rule === 'std') for (const [m, n] of a.bag) { const k = m >= 20 ? n : Math.ceil(n / 2); for (let i = 0; i < k; i++) drop.push(m); } a.bag.clear();
     if (drop.length) this.zones.push({ id: this.uid++, look: 'bag', x: a.x, z: a.z, r: 1, until: this.t + 90, team: -1, src: a.uid, items: drop.slice(0, 12) });
     const by = (wasDown ? this.actors.find(x => x.uid === a.downBy) : null) ?? src ?? (a.hurtBy && this.t - a.hurtAt < 12 ? this.actors.find(x => x.uid === a.hurtBy) ?? null : null);
-    if (by && by.team !== a.team) { by.kills++; by.streak++; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); } if (by.lo.core === 9) this.giveShield(by, 80 + by.maxHp * 0.12, 5);
-      for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
+    if (by && by.team !== a.team) { taskHit(this, by, 'kill'); this.cheer(by); by.kills++; by.streak++; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); } if (by.lo.core === 9) this.giveShield(by, 80 + by.maxHp * 0.12, 5);
+      for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { this.cheer(m); m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
     a.streak = 0; a.assist?.clear(); this.ev('kill', a, { uid: a.uid, by: by?.uid ?? 0, byName: by?.name ?? (a.gauge >= 100 ? '멈춘 시간' : '짐승'), name: a.name, all: 1, bt: by?.team ?? -1, vt: a.team });
     if (this.rule !== 'std') return onKill(this, a); if (this.mode === 'solo' && !a.revived && this.t < this.T.solo) { a.revived = true; a.reviveAt = this.t + 8; }
   }
@@ -270,7 +282,9 @@ export class Sim {
   canComp(a: Actor, i: number) { const c = D.COMPS[i]; return !!c && a.alive && c.mats.every(m => (a.bag.get(m) ?? 0) > 0); }
   /** 목표 장비에 쓸 부품 가운데 지금 만들 수 있는 것. 일반과 희귀에 먼저 쓸 재료는 남겨 둔다 */
   nextComp(a: Actor) { const want = new Map<number, number>(), keep = new Map<number, number>(); for (const m of this.steps(a)) { const q = m >= D.COMP ? want : keep; q.set(m, (q.get(m) ?? 0) + 1); } for (const [m, q] of want) if (q > (a.bag.get(m) ?? 0)) { const c = D.COMPS[m - D.COMP]; if (c.mats.every(x => (a.bag.get(x) ?? 0) > (keep.get(x) ?? 0))) return c.id - D.COMP; } return -1; }
-  canCraft(a: Actor, id: number) { const it = ITEMS[id]; if (!it || !a.alive) return false; if (it.slot === 0 && it.line !== a.lo.weapon) return false; const cur = a.equip[it.slot]; if (it.tier > 0 && cur?.id !== it.from) return false; if (it.tier === 0 && cur) return false; const c = new Map<number, number>(); for (const m of it.mats) c.set(m, (c.get(m) ?? 0) + 1); return [...c].every(([m, q]) => (a.bag.get(m) ?? 0) >= q); }
+  /** 영웅 장비는 손이 익어야 만든다. 첫 번째는 5레벨, 하나 만들 때마다 한 레벨씩 더 필요하다 */
+  heroLevel(a: Actor) { return this.rule === 'std' ? 5 + a.equip.filter(e => e && ITEMS[e.id].tier >= 2).length : 0; }
+  canCraft(a: Actor, id: number) { if (ITEMS[id]?.tier === 2 && a.level < this.heroLevel(a)) return false; const it = ITEMS[id]; if (!it || !a.alive) return false; if (it.slot === 0 && it.line !== a.lo.weapon) return false; const cur = a.equip[it.slot]; if (it.tier > 0 && cur?.id !== it.from) return false; if (it.tier === 0 && cur) return false; const c = new Map<number, number>(); for (const m of it.mats) c.set(m, (c.get(m) ?? 0) + 1); return [...c].every(([m, q]) => (a.bag.get(m) ?? 0) >= q); }
   nextCraft(a: Actor) { let best = -1; for (let s = 0; s < D.SLOTS; s++) { const id = D.nextItem(a.equip[s]?.id ?? -1, a.lo.lines[s], a.lo.br); if (id >= 0 && this.canCraft(a, id) && (best < 0 || ITEMS[id].tier > ITEMS[best].tier)) best = id; } return best; }
   private spend(a: Actor, m: number, q = 1) { const v = (a.bag.get(m) ?? 0) - q; if (v > 0) a.bag.set(m, v); else a.bag.delete(m); }
   bagCount(a: Actor) { let n = 0; for (const v of a.bag.values()) n += v; return n; }
@@ -280,14 +294,14 @@ export class Sim {
     if (it.tier === 1 && a.lo.core === 3 && !a.crafted.has(id)) a.sec += 15; a.crafted.add(id); this.ev('craft', a, { uid: a.uid, tier: it.tier, name: it.name, id }); if (it.tier === 3) this.ev('feed', a, { s: `${a.name}, 전설 장비 '${it.name}' 완성`, all: 1 }); if (it.tier >= 2) this.noise(a, '제작 소리', a.team);
   }
   orderCost(a: Actor, m: number) { return Math.round(this.price(a, m, -1) * D.COURIER.mul); }
-  price(a: Actor, m: number, d: number) { return Math.round((D.isRareMat(m) ? 60 : 30) * (d === 5 ? 0.8 : 1) * (a.lo.sub === 5 ? 0.9 : 1)); }
+  price(a: Actor, m: number, d: number) { return Math.round((D.isRareMat(m) ? 60 : 30) * (d >= 0 && inHappen(this, 'market', d) ? 0.6 : 1) * (d === 5 ? 0.8 : 1) * (a.lo.sub === 5 ? 0.9 : 1)); }
   /** 물건을 살 수 있는 곳: 시계탑이나 태엽 가판대 */
   nearShop(a: Actor) { const s = this.nearStation(a, 'tower'); return s >= 0 ? s : this.nearStation(a, 'stall'); }
   /** 이번 판의 날씨 순서. 씨앗으로 정하고 같은 날씨가 이어지지 않는다 */
   wxs: number[] = []; wx = 0; private wxAt = 0;
   wxNext() { const k = this.T.k, i = this.t < D.W_START * k ? 0 : Math.floor((this.t - D.W_START * k) / (D.W_LEN * k)) + 1; return { i, at: (D.W_START + i * D.W_LEN) * k, w: this.wxs[i + 1] ?? 0 }; }
   private weatherStep() {
-    if (!this.wxs.length) { const g = new Rng(this.cfg.seed ^ 0x51f7); this.wxs = [0]; while (this.wxs.length < 9) { const n = g.int(4); if (n !== this.wxs[this.wxs.length - 1]) this.wxs.push(n); } }
+    if (!this.wxs.length) { const g = new Rng(this.cfg.seed ^ 0x51f7); this.wxs = [0]; while (this.wxs.length < 9) { const n = g.int(6); if (n !== this.wxs[this.wxs.length - 1]) this.wxs.push(n); } }
     const q = this.wxNext(), w = this.wxs[q.i] ?? 0; if (w !== this.wx) { this.wx = w; this.wxAt = this.t + 4; this.ev('weather', { x: 0, z: 0 }, { all: 1, w }); }
     if (this.tick % 20 === 0 && q.at - this.t <= 60 && q.at - this.t > 59) this.ev('forecast', { x: 0, z: 0 }, { all: 1, w: q.w });
     if (w !== 3) return; for (const a of this.actors) if (a.alive) for (const k in a.cd) if (a.cd[k as Key] > this.t) a.cd[k as Key] -= DT * 0.12;
@@ -306,7 +320,7 @@ export class Sim {
   }
   /** 늑대는 재료(서리갈기는 약초, 우두머리는 부품까지), 곰은 부품과 '빠른 초침'(녹슨 곰은 보호막, 등불 곰은 초)을 준다 */
   private denKill(b: Beast, src: Actor | null) {
-    const q = this.dens.find(x => x.uids.includes(b.uid)); if (!q) return; q.uids = q.uids.filter(u => u !== b.uid); if (q.uids.length) return; this.dens = this.dens.filter(x => x !== q); if (!src) return; this.stat.dens++;
+    const q = this.dens.find(x => x.uids.includes(b.uid)); if (!q) return; q.uids = q.uids.filter(u => u !== b.uid); if (q.uids.length) return; this.dens = this.dens.filter(x => x !== q); if (!src) return; this.stat.dens++; taskHit(this, src, 'den');
     for (const a of this.actors) if (a.alive && a.team === src.team && dist(a, b) < 25) { if (q.kind === BEAR && q.kin === 0) { this.add(a, 'edge', 1, 90); this.recalc(a); this.later(90.1, () => this.recalc(a)); } if (q.kind === BEAR && q.kin === 1) this.giveShield(a, 260 + a.level * 20, 45); if (q.kind === BEAR && q.kin === 2) a.sec += 70; if (q.kind === WARP && q.kin === 1) a.cons[0] = Math.min(5, a.cons[0] + 1);
       const need = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x), part = this.steps(a).filter(m => m >= D.COMP && !(a.bag.get(m)! > 0)), m = q.kind === BEAR || q.kin === 2 ? part[0] ?? need[0] : need[0]; if (m !== undefined) { this.give(a, m, true); this.ev('take', a, { uid: a.uid, m }); } }
     this.ev('denclear', b, { uid: src.uid, team: src.team, kind: q.kind, kin: q.kin });
@@ -335,6 +349,7 @@ export class Sim {
     if (m.c === 'spec') { const l = this.watchable(a); if (l.length) a.watch = l[(Math.max(0, l.findIndex(x => x.uid === a.watch)) + (m.d < 0 ? l.length - 1 : 1)) % l.length].uid; return; }
     if (m.c === 'emote') { if (D.EMOTES[m.i] && a.alive && this.t >= (a.emoteAt ?? 0)) { a.emoteAt = this.t + 2; this.ev('emote', a, { uid: a.uid, i: m.i }); } return; }
     if (m.c === 'fork') { if (a.fork < 0 && a.level >= D.FORK_LEVEL && Number.isInteger(m.i) && D.FORKS[a.lo.char][m.i]) { a.fork = m.i; this.ev('level', a, { uid: a.uid }); } return; }
+    if (m.c === 'card') return void takeCard(this, a, m.i);
     if (m.c === 'lab') return void (this.rule === 'lab' && labCmd(this, a, m.i));
     if (!a.alive || (a.down && !['move', 'dir', 'stop', 'up'].includes(m.c))) return;
     switch (m.c) {
@@ -383,6 +398,7 @@ export class Sim {
   lootStep(a: Actor, id: number, all: number) { const l = this.lootItems(id); if (!l?.length || this.pickNext(a, l, all) < 0) return; const T = D.LOOT_STEP * (a.lo.sub === 0 ? 0.6 : 1) * (1 - this.ml(a, 'gather') * 0.04); a.channel = { what: 'loot', end: this.t + T, total: T, id, arg: all }; a.order = { t: 'none' }; a.path = []; }
   private claim(a: Actor, i: number) {
     const r = a.reward; if (!r || !r.opts[i]) return; a.reward = null; this.stat.objs++; const mates = this.actors.filter(x => x.team === a.team && x.alive);
+    if (r.kind === 'task') { if (i === 0) { const l = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); for (let q = 0; q < 3; q++) this.give(a, l[q] ?? this.rng.int(20), true); } if (i === 1) for (const m of mates) m.sec += 40; if (i === 2) for (const m of mates) this.add(m, 'boon', 1, 75); this.stat.objs--; }
     if (r.kind === 'supply') { if (i === 0) { const l = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); for (let q = 0; q < 3; q++) this.give(a, l[q] ?? this.rng.int(20), true); } if (i === 1) a.sec += 60; if (i === 2) { a.cons[0] += 2; a.cons[8]++; } }
     if (r.kind === 'rift') { if (i === 0) this.give(a, LEG_GLASS, true); if (i === 1) a.sec += 80; if (i === 2) { const c = new Map<number, number>(); for (const x of this.actors) if (x.alive && x.team !== a.team) { const q = districtAt(x.x, x.z); c.set(q, (c.get(q) ?? 0) + 1); } this.ev('scan', a, { team: a.team, list: [...c] }); } }
     if (r.kind === 'giant') { if (i === 0) this.give(a, LEG_HEART, true); else for (const m of mates) { m.lineBonus += 220; this.recalc(m); } }
@@ -395,7 +411,7 @@ export class Sim {
     if (this.over) return; this.t = ++this.tick * DT; const t = this.t;
     for (let i = 0; i < this.jobs.length; i++) if (this.jobs[i].at <= t) { const j = this.jobs[i]; this.jobs.splice(i--, 1); j.fn(); }
     if (this.size > 1 && t >= this.T.revive && t - DT < this.T.revive) this.ev('norevive', { x: 0, z: 0 }, { all: 1 });
-    this.downStep(); if (this.rule === 'std') { this.freezeStep(); this.objStep(); } else modeStep(this); this.tramStep();
+    this.downStep(); if (this.rule === 'std') { this.freezeStep(); this.objStep(); } else modeStep(this); extraStep(this); this.tramStep();
     if (this.tick % 3 === 0) this.visionStep();
     const turn = this.tick % 2 ? this.actors : this.actors.slice().reverse(); // 먼저 움직이는 쪽이 유리하지 않게 순서를 번갈아 바꾼다
     for (const a of turn) if (a.bot && a.alive) think(this, a);
@@ -438,7 +454,7 @@ export class Sim {
   private tramStep() { this.trams.a = this.t * 0.35; const L = TRAM_LINE, r = 31 + Math.sin(this.trams.a) * 19; this.trams.x = L.from.x + L.dx * r; this.trams.z = L.from.z + L.dz * r; for (const u of [...this.actors, ...this.beasts]) if (u.alive && this.inTram(u, u.radius)) { const side = (u.x - this.trams.x) * -L.dz + (u.z - this.trams.z) * L.dx >= 0 ? 1 : -1; this.world.move(u, -L.dz * side * 0.5, L.dx * side * 0.5); } }
   inTram(p: Vec, pad: number) { const L = TRAM_LINE, dx = p.x - this.trams.x, dz = p.z - this.trams.z; return Math.abs(dx * L.dx + dz * L.dz) < 3.6 + pad && Math.abs(dx * -L.dz + dz * L.dx) < 1.2 + pad; }
   steam() { return this.t % 20 < 5; }
-  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; const dark = this.rule === 'std' && this.day.night ? 2 : 0; return (a as Actor).down ? 8 : VISION - dark - (this.wx === 2 ? 3 : 0) - ((a as Actor).channel?.what === 'rest' ? 3 : 0) - ((a as Actor).st && this.has(a as Actor, 'ash') ? 7 : 0) + (a.lo?.core === 10 ? 1 : 0) + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
+  viewRange(a: Vec & { lo?: Loadout }) { const d = districtAt(a.x, a.z); if (d === 6 && this.steam()) return 6; const dark = this.rule === 'std' && this.day.night ? 2 : 0; return (a as Actor).down ? 8 : VISION - dark - (this.wx === 2 ? 3 : 0) - (inHappen(this, 'dark', d) ? 6 : 0) - ((a as Actor).channel?.what === 'rest' ? 3 : 0) - ((a as Actor).st && this.has(a as Actor, 'ash') ? 7 : 0) + (a.lo?.core === 10 ? 1 : 0) + (d === 9 ? 5 : 0) + (a.lo?.sub === 1 ? 1.5 : 0); }
   bushAt(p: Vec) { for (let i = 0; i < this.world.bushes.length; i++) { const b = this.world.bushes[i]; if (Math.hypot(b.x - p.x, b.z - p.z) < b.r) return i; } return -1; }
   sees(eye: Vec, r: number, u: Unit, uBush: number, eBush: number) { const q = dist(eye, u); if (q > r) return false; if (q > 3 && ((uBush >= 0 && uBush !== eBush) || this.has(u, 'smoke'))) return false; return this.world.clear(eye.x, eye.z, u.x, u.z, 'see'); }
   private visionStep() {
@@ -466,8 +482,8 @@ export class Sim {
     this.moveStep(a);
   }
   private finish(a: Actor, c: Channel) {
-    if (c.what === 'craft' && c.id >= 1000) { const i = c.id - 1000; if (this.canComp(a, i)) { for (const m of D.COMPS[i].mats) this.spend(a, m); this.give(a, D.COMP + i, true); this.xp(a, 10); this.train(a, 'craft', 0.5); this.ev('craft', a, { uid: a.uid, tier: -1, name: D.COMPS[i].name }); } } else if (c.what === 'craft') this.finishCraft(a, c.id, c.arg);
-    if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.ev('open', z, { uid: a.uid, ck: -1 }); if (a.autoLoot || a.bot) this.lootStep(a, c.id, 0); } return; } const b = this.boxes[c.id]; if (!b.opened) { b.opened = true; b.at = this.t + 100; this.xp(a, 24); a.sec += 2; this.train(a, 'gather', 1); } this.ev('open', a, { uid: a.uid, id: c.id, ck: this.world.boxes[c.id].k }); if (a.autoLoot || a.bot) this.lootStep(a, c.id, 0); }
+    if (c.what === 'craft' && c.id >= 1000) { const i = c.id - 1000; if (this.canComp(a, i)) { for (const m of D.COMPS[i].mats) this.spend(a, m); this.give(a, D.COMP + i, true); taskHit(this, a, 'comp'); this.xp(a, 10); this.train(a, 'craft', 0.5); this.ev('craft', a, { uid: a.uid, tier: -1, name: D.COMPS[i].name }); } } else if (c.what === 'craft') this.finishCraft(a, c.id, c.arg);
+    if (c.what === 'box') { const z = c.id >= 100000 ? this.zones.find(q => q.id === c.id - 100000) : null; if (c.id >= 100000) { if (z) { z.used = true; this.ev('open', z, { uid: a.uid, ck: -1 }); if (a.autoLoot || a.bot) this.lootStep(a, c.id, 0); } return; } const b = this.boxes[c.id]; if (!b.opened) { taskHit(this, a, 'box'); b.opened = true; b.at = this.t + 150; this.xp(a, 24); a.sec += 2; this.train(a, 'gather', 1); } this.ev('open', a, { uid: a.uid, id: c.id, ck: this.world.boxes[c.id].k }); if (a.autoLoot || a.bot) this.lootStep(a, c.id, 0); }
     if (c.what === 'loot') { const l = this.lootItems(c.id), i = l ? this.pickNext(a, l, c.arg) : -1; if (!l || i < 0) return; const m = l[i]; if (this.give(a, m, m >= 20 || this.need(a).has(m))) { l.splice(i, 1); this.ev('take', a, { uid: a.uid, m }); this.lootStep(a, c.id, c.arg); } return; }
     if (c.what === 'chest') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z) return; this.zones = this.zones.filter(q => q !== z); a.sec += 30; const need = [...this.need(a).keys()].filter(m => m < 20).sort((x, y) => y - x); this.give(a, need[0] ?? this.rng.int(20), true); this.stat.chests++; this.ev('open', a, { uid: a.uid }); }
     if (c.what === 'fruit' || c.what === 'star') { const z = this.zones.find(q => q.id === c.id - 100000); if (!z?.items?.length) return; z.items.pop(); const need = this.need(a); this.stat.objs++;
@@ -477,9 +493,9 @@ export class Sim {
     if (c.what === 'tram') { const p = this.world.stations.find(s => s.kind === 'tram' && s.d === c.arg)!; if (this.frozen[c.arg]) return; const o = this.world.nearestOpen({ x: p.x, z: p.z + 2.4 }); this.ev('blink', a); a.x = o.x; a.z = o.z; a.hist = []; a.tramAt = this.t + D.TRAM_CD; this.ev('blink', a); }
     if (c.what === 'revive') { const u = this.actors.find(x => x.uid === c.arg), cost = this.reviveCost(a.team); if (u && !u.alive && a.sec >= cost && this.t < this.T.revive) { a.sec -= cost; this.teams[a.team].revives++; this.stat.revives++; this.revive(u, a); } }
     if (c.what === 'rescue') { const u = this.actors.find(x => x.uid === c.arg); if (u?.alive && u.down) { u.down = 0; u.hp = u.maxHp * 0.35; u.helper = 0; this.giveShield(u, 60 + u.maxHp * 0.1, 3); this.stat.rescues++; this.xp(a, 40); this.ev('rescued', u, { uid: u.uid, s: u.name, by: a.name }); } }
-    if (c.what === 'gather') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t || this.frozen[s.d]) return; this.stationCd[c.id] = this.t + (s.kind === 'pot' ? D.POT_CD : D.WEIR_CD); this.stat.gathers++; this.train(a, 'gather', 2); this.xp(a, 25);
+    if (c.what === 'gather') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t || this.frozen[s.d]) return; this.stationCd[c.id] = this.t + (s.kind === 'pot' ? D.POT_CD : D.WEIR_CD); this.stat.gathers++; taskHit(this, a, 'herb'); this.train(a, 'gather', 2); this.xp(a, 25);
       if (s.kind === 'pot') { a.cons[0] = Math.min(5, a.cons[0] + 1); this.ev('herb', a, { uid: a.uid }); } else { const need = [...this.need(a).keys()].filter(m => m < 20 && !D.isRareMat(m)), m = need.length ? this.rng.pick(need) : this.rng.pick(DISTRICTS[s.d].mats); a.sec += 8; if (this.give(a, m, true)) this.ev('take', a, { uid: a.uid, m }); } return; }
-    if (c.what === 'station') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t) return; if (s.kind === 'watch') { this.zones = this.zones.filter(z => z.st !== c.id); this.zones.push({ id: this.uid++, look: 'ward', x: s.x, z: s.z, r: 1, until: this.t + D.WATCH_TIME, team: a.team, src: a.uid, see: D.WATCH_R, st: c.id }); this.stationCd[c.id] = this.t + 8; this.ev('watch', s, { uid: a.uid, team: a.team, d: s.d }); this.xp(a, 15); } if (s.kind === 'bell') { this.stationCd[c.id] = this.t + 60; this.ev('bigbell', s, { all: 1 }); for (const u of this.actors) if (u.alive && (u === a || (u.team !== a.team && dist(u, s) < 38))) this.add(u, 'reveal', 1, 3); } if (s.kind === 'decoy') { this.stationCd[c.id] = this.t + 50; const b = this.spawnBeast(5, a); b.team = a.team; b.owner = a.uid; b.endAt = this.t + 10; b.dir = a.dir; b.maxHp = a.maxHp; b.hp = a.hp; } }
+    if (c.what === 'station') { const s = this.world.stations[c.id]; if (this.stationCd[c.id] > this.t) return; if (s.kind === 'watch') { this.zones = this.zones.filter(z => z.st !== c.id); this.zones.push({ id: this.uid++, look: 'ward', x: s.x, z: s.z, r: 1, until: this.t + D.WATCH_TIME, team: a.team, src: a.uid, see: D.WATCH_R, st: c.id }); this.stationCd[c.id] = this.t + 8; taskHit(this, a, 'lamp'); this.ev('watch', s, { uid: a.uid, team: a.team, d: s.d }); this.xp(a, 15); } if (s.kind === 'bell') { this.stationCd[c.id] = this.t + 60; this.ev('bigbell', s, { all: 1 }); for (const u of this.actors) if (u.alive && (u === a || (u.team !== a.team && dist(u, s) < 38))) this.add(u, 'reveal', 1, 3); } if (s.kind === 'decoy') { this.stationCd[c.id] = this.t + 50; const b = this.spawnBeast(5, a); b.team = a.team; b.owner = a.uid; b.endAt = this.t + 10; b.dir = a.dir; b.maxHp = a.maxHp; b.hp = a.hp; } }
   }
   private moveStep(a: Actor) {
     const t = this.t, o = a.order, sp = this.speed(a), rooted = this.has(a, 'root'); let go: Vec | null = null; if (a.down && o.t !== 'dir' && o.t !== 'move') { a.order = { t: 'none' }; return; }
@@ -563,4 +579,4 @@ export class Sim {
   }
 }
 export interface Beast { kin?: number }
-export interface Actor { hopAt?: number; assist?: Map<number, number>; tramAt?: number; orderAt?: number; emoteAt?: number; log?: { n: string; v: number; t: number }[]; recap?: { n: string; v: number }[]; heat?: number; pres?: number; presAt?: number; helped?: number; watch?: number; marks?: Map<number, { n: number; t: number }>; breathAt?: number; beat?: number; beatAt?: number; beatK?: 's' | 'b'; re?: { k: 'Q' | 'E'; until: number; x: number; z: number } | null; debts?: { uid: number; sum: number }[]; candy?: number }
+export interface Actor { cards?: number[]; offer?: number[] | null; offerAt?: number; beatN?: number; lastBreath?: number; wait?: string[]; hopAt?: number; assist?: Map<number, number>; tramAt?: number; orderAt?: number; emoteAt?: number; log?: { n: string; v: number; t: number }[]; recap?: { n: string; v: number }[]; heat?: number; pres?: number; presAt?: number; helped?: number; watch?: number; marks?: Map<number, { n: number; t: number }>; breathAt?: number; beat?: number; beatAt?: number; beatK?: 's' | 'b'; re?: { k: 'Q' | 'E'; until: number; x: number; z: number } | null; debts?: { uid: number; sum: number }[]; candy?: number }

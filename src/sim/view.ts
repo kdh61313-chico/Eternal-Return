@@ -1,6 +1,7 @@
 // 한 플레이어가 알아도 되는 정보만 담은 화면용 상태
 import { FORK_LEVEL, masLevel, type Mas } from './data.ts';
 import { beastName, xpNeed, type Actor, type Beast, type Cmd, type Ev, type Sim, type Unit } from './sim.ts';
+import { TASK } from './extra.ts';
 import { dist, districtAt } from './world.ts';
 const r1 = (v: number) => Math.round(v * 100) / 100;
 export interface UView { u: number; k: 'a' | 'b'; x: number; z: number; d: number; hp: number; mx: number; sh: number; tm: number; ch: number; w: number; tier: number; n: string; lv: number; st: string; dash: number; big: number; br: number; own: number; c: number; dn: number; dy: number }
@@ -26,6 +27,7 @@ export function makeView(s: Sim, a: Actor, evs: Ev[]): View {
   return { t: r1(s.t), over: s.over, winner: s.winner, eye: { x: r1(eye.x), z: r1(eye.z), u: eye.uid, spec, sn: wl.length, r: s.viewRange(eye) },
     world: { day: [s.day.n, s.day.night ? 1 : 0, s.day.i], wx: s.rule === 'std' ? [s.wx, s.wxNext().w, Math.max(0, Math.ceil(s.wxNext().at - s.t))] : [0, 0, 999], frozen: s.frozen, cands: s.cands, wind: s.cands.map(d => s.wind.get(d) ?? 0), next: T ?? 0, phase: s.phase, final: s.final, shrink: s.T.shrink, end: s.T.end, k: s.T.k, revive: s.T.revive, solo: s.T.solo, open: s.windOpen(), mine: s.windBy.get(`${s.phase}:${a.team}`) ?? 0 }, ring: s.ring ? { x: r1(s.ring.x), z: r1(s.ring.z), r: r1(s.ring.r) } : null,
     alive: [s.actors.filter(x => x.alive || x.reviveAt).length, s.teams.filter(x => x.alive).length, s.actors.length, s.teams.length], glass: [...s.world.glassGone], tram: { x: r1(s.trams.x), z: r1(s.trams.z) }, steam: s.steam() ? 1 : 0,
+    offer: a.offer ? { o: a.offer, e: Math.max(0, Math.ceil(a.offerAt! - s.t)) } : null, cards: a.cards ?? [], tasks: (s.tasks[a.team] ?? []).map(t => ({ k: t.k, n: t.n, v: Math.min(t.v, t.n), d: t.done ? 1 : 0, s: TASK[t.k].desc(t), ds: t.ds ?? [] })), hap: s.happen ? { k: s.happen.k, d: s.happen.d, at: s.happen.at, end: s.happen.end, on: s.happen.on ? 1 : 0 } : null, gust: s.wx === 4 ? r1(s.gust) : -1,
     rule: s.rule, gm: s.rule === 'std' ? 0 : { s: s.gm.score.map(Math.floor), w: s.gm.wins, n: s.gm.round, u: r1(s.gm.until), b: s.gm.bells.map(b => [b.d, b.team, b.by, Math.round(b.prog * 20) / 100, b.x, b.z]), wv: s.gm.wave, c: Math.round(s.gm.core), cm: s.gm.coreMax, t: s.gm.tier, p: s.gm.spot, f: s.beasts.filter(b => b.alive && b.type < 8).length },
     units, projs: s.projs.filter(p => seeP(p)).map(p => ({ i: p.id, x: r1(p.x), z: r1(p.z), a: r1(Math.atan2(p.dx, p.dz)), l: p.look, m: p.team === eye.team ? 1 : 0 })),
     zones: s.zones.filter(z => near(z) && (z.team === eye.team || z.team < 0 || (z.look !== 'trap' && z.look !== 'ward' && seeP(z)))).map(z => ({ i: z.id, l: z.look, x: r1(z.x), z: r1(z.z), r: z.r, n: z.items?.length ?? 0, m: z.look === 'pad' ? (s.t >= z.ready! ? 1 : 0) : z.team === eye.team ? 1 : 0, ...(z.follow ? { f: z.src } : {}) })),

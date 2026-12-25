@@ -1,0 +1,66 @@
+// 판마다 달라지는 것들: 순간 카드, 하루 의뢰, 구역 사건
+import * as D from './data.ts';
+import { CENTER, DISTRICTS, DT, type Stats } from './data.ts';
+import type { Actor, Sim } from './sim.ts';
+import { dist, districtAt, districtCenter } from './world.ts';
+
+/** 순간 카드. 정해진 때마다 세 장이 나오고 한 장을 고른다. s 는 바로 붙는 능력치 */
+export interface Card { name: string; desc: string; kind: 0 | 1 | 2; s?: Partial<Stats> }
+export const CARDS: Card[] = [
+  { name: '첫 태엽', desc: '공격 속도 +12%', kind: 0, s: { as: 0.12 } }, { name: '벼린 날', desc: '공격력 +16', kind: 0, s: { atk: 16 } }, { name: '빠른 톱니', desc: '스킬 가속 +14', kind: 0, s: { haste: 14 } },
+  { name: '뾰족한 끝', desc: '방어 관통 +12%', kind: 0, s: { pen: 0.12 } }, { name: '유리 심장', desc: '스킬 피해 +13%, 최대 체력 -90', kind: 0, s: { skill: 0.13, hp: -90 } }, { name: '세 번째 종', desc: '세 번째 기본 공격마다 추가 피해를 줍니다', kind: 0 },
+  { name: '두꺼운 문', desc: '최대 체력 +210', kind: 1, s: { hp: 210 } }, { name: '녹슨 갑옷', desc: '방어력 +18', kind: 1, s: { def: 18 } }, { name: '스며드는 천', desc: '피해 흡혈 +8%', kind: 1, s: { ls: 0.08 } },
+  { name: '남은 숨', desc: '체력이 30% 아래로 떨어지면 보호막을 얻습니다. 70초마다 한 번', kind: 1 }, { name: '묵직한 뿌리', desc: '기절 저항 +25%, 최대 체력 +80', kind: 1, s: { ten: 0.25, hp: 80 } }, { name: '느긋한 발', desc: '5초 동안 싸우지 않으면 체력이 꾸준히 찹니다', kind: 1 },
+  { name: '빗물 장화', desc: '이동 속도 +0.3', kind: 2, s: { ms: 0.3 } }, { name: '다음 박자', desc: '적을 쓰러뜨리거나 도우면 체력 18%를 되찾고 스킬 대기시간이 2초 줄어듭니다', kind: 2 }, { name: '사냥꾼 등불', desc: '짐승에게 주는 피해 +25%, 공격력 +6', kind: 2, s: { atk: 6 } },
+  { name: '두둑한 주머니', desc: '회복 음식 두 개를 받고, 모든 회복이 15% 늘어납니다', kind: 2 },
+];
+export const CARD_KIND = ['공격', '생존', '움직임'];
+export const CARD_AT: Record<D.Rule, number[]> = { std: [300, 780, 1200], brawl: [6, 150, 330], bells: [], arena: [], night: [], lab: [] };
+export const hasCard = (a: Actor, i: number) => !!a.cards?.includes(i);
+
+/** 하루 의뢰. 팀이 함께 채우고, 끝내면 보상 하나를 고른다. n 은 한 사람 몫 */
+export type TaskKind = 'box' | 'hunt' | 'comp' | 'visit' | 'herb' | 'lamp' | 'kill' | 'den';
+export interface Task { k: TaskKind; n: number; v: number; ds?: number[]; done: boolean }
+export const TASK: Record<TaskKind, { name: string; desc: (t: { n: number; ds?: number[] }) => string }> = {
+  box: { name: '빈집 살피기', desc: t => `보관함 ${t.n}개 열기` }, hunt: { name: '거리 청소', desc: t => `짐승 ${t.n}마리 잡기` }, comp: { name: '밀린 주문', desc: t => `부품 ${t.n}개 만들기` },
+  visit: { name: '순찰 구역', desc: t => `${t.ds!.map(d => DISTRICTS[d].name).join(', ')} 들르기` }, herb: { name: '화분 돌보기', desc: t => `화분이나 통발 ${t.n}번 거두기` }, lamp: { name: '불 켜는 일', desc: t => `파수등 ${t.n}개 켜기` },
+  kill: { name: '이름 지우기', desc: t => `상대 ${t.n}번 쓰러뜨리기` }, den: { name: '어긋난 발자국', desc: () => '늑대 무리나 곰 한 곳 정리하기' },
+};
+export const TASK_OPTS = ['필요한 재료 3개', '팀 모두 40초', '팀 강화 75초'];
+const newTask = (s: Sim, k: TaskKind): Task => { const z = s.size, n = { box: 10 + 5 * z, hunt: 4 + 2 * z, comp: 3 + 2 * z, visit: 3, herb: 2 + z, lamp: 2, kill: z > 1 ? 3 : 2, den: 1 }[k], t: Task = { k, n, v: 0, done: false }; if (k === 'visit') { t.ds = s.xr.shuffle([...Array(13).keys()].filter(d => !s.frozen[d] && !s.cands.includes(d))).slice(0, 3); t.n = t.ds.length; } return t; };
+export function setupExtra(s: Sim) { if (s.rule !== 'std') return; const early: TaskKind[] = ['box', 'hunt', 'comp', 'visit', 'herb', 'lamp'], two = s.xr.shuffle(early).slice(0, 2); s.tasks = s.teams.map(() => two.map(k => newTask(s, k))); }
+export function taskHit(s: Sim, a: Actor | null, k: TaskKind, d = -1) {
+  if (!a || !s.tasks.length) return; for (const t of s.tasks[a.team]) { if (t.done || t.k !== k) continue; if (k === 'visit') { if (!t.ds!.includes(d)) continue; t.ds = t.ds!.filter(q => q !== d); }
+    if (++t.v < t.n) { s.ev('task', a, { team: a.team, k, v: t.v, n: t.n }); continue; }
+    t.done = true; s.stat.tasks++; s.ev('taskdone', a, { team: a.team, k }); const to = a.human ? a : s.actors.find(x => x.team === a.team && x.human && x.alive) ?? a; (to.wait ??= []).push('task'); }
+}
+/** 의뢰 보상은 앞의 보상 창이 닫힌 뒤에 나온다 */
+function payTasks(s: Sim) { for (const a of s.actors) if (a.wait?.length && !a.reward && a.alive && !a.down) { a.wait.shift(); a.reward = { opts: TASK_OPTS, kind: 'task', until: s.t + 20 }; if (a.bot) s.later(0.6, () => s.pick(a, s.need(a).size > 2 ? 0 : s.t - a.combatAt < 8 ? 2 : 1)); } }
+
+/** 구역 사건. 45초 전에 알리고 90초 동안 이어진다 */
+export type EvKind = 'spill' | 'dark' | 'market';
+export interface Happen { k: EvKind; d: number; at: number; end: number; on: boolean; ids: number[] }
+export const HAPPEN: Record<EvKind, { name: string; desc: string }> = { spill: { name: '짐차 전복', desc: '부품이 든 짐 꾸러미가 길에 흩어집니다' }, dark: { name: '정전', desc: '그 구역에서는 시야가 크게 줄고, 보관함이 부품과 함께 다시 찹니다' }, market: { name: '덤 장날', desc: '그 구역의 가게가 40% 싸게 팝니다' } };
+export const HAPPEN_AT = [180, 450, 700, 960, 1200, 1430], HAPPEN_LEN = 90;
+export const inHappen = (s: Sim, k: EvKind, d: number) => !!s.happen?.on && s.happen.k === k && s.happen.d === d;
+function happenStep(s: Sim) {
+  const k = s.T.k, h = s.happen; if (h && s.t >= h.end || h && s.frozen[h.d]) { s.zones = s.zones.filter(z => !h.ids.includes(z.id)); s.happen = null; return; }
+  if (!h) { const at = HAPPEN_AT.findIndex((q, i) => i >= s.happenN && s.t >= q * k - 45); if (at < 0 || s.final >= 0) return; s.happenN = at + 1; const open = [...Array(13).keys()].filter(d => !s.frozen[d] && !s.cands.includes(d) && !s.objs.some(o => o.d === d && o.state !== 'done')); if (!open.length) return; let kind = s.xr.pick(['spill', 'dark', 'market'] as EvKind[]); const shops = open.filter(d => s.world.stations.some(q => q.d === d && (q.kind === 'tower' || q.kind === 'stall'))); if (kind === 'market' && !shops.length) kind = 'spill'; const d = s.xr.pick(kind === 'market' ? shops : open); s.happen = { k: kind, d, at: s.t + 45, end: s.t + 45 + HAPPEN_LEN, on: false, ids: [] }; s.ev('happen', districtCenter(d), { all: 1, kind, d }); return; }
+  if (h.on || s.t < h.at) return; h.on = true; const c = d2(s, h.d); s.ev('happenup', c, { all: 1, kind: h.k, d: h.d });
+  if (h.k === 'spill') for (let i = 0; i < 4 + s.size; i++) { let p = c; for (let n = 0; n < 12; n++) { const an = s.xr.range(0, 6.28), r = s.xr.range(4, 15), q = s.world.nearestOpen({ x: c.x + Math.sin(an) * r, z: c.z + Math.cos(an) * r }); if (districtAt(q.x, q.z) === h.d && s.world.hallAt(q.x, q.z, 0.5) < 0) { p = q; break; } } const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items: [D.COMP + s.xr.int(D.COMPS.length), D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8), D.CONS_AT + s.xr.int(3)] }); }
+  if (h.k === 'dark') s.boxes.forEach((b, i) => { if (s.world.boxes[i].d === h.d) { b.items = s.fresh(i); if (b.items.length >= D.LOOT_MAX) b.items.pop(); b.items.push(D.COMP + s.xr.int(D.COMPS.length)); b.opened = false; b.at = 0; } });
+}
+const d2 = (s: Sim, d: number) => s.world.nearestOpen(d === CENTER ? { x: 0, z: 13 } : districtCenter(d));
+
+function deal(s: Sim, a: Actor) { const have = a.cards ?? [], out = [0, 1, 2].map(k => s.xr.pick(CARDS.map((c, i) => ({ c, i })).filter(q => q.c.kind === k && !have.includes(q.i))).i); a.offer = s.xr.shuffle(out); a.offerAt = s.t + (s.rule === 'brawl' ? 30 : 60); }
+export function takeCard(s: Sim, a: Actor, i: number) { const id = a.offer?.[i]; if (id === undefined) return; a.offer = null; (a.cards ??= []).push(id); if (id === 15) a.cons[0] = Math.min(5, a.cons[0] + 2); s.recalc(a); s.ev('card', a, { uid: a.uid, id }); }
+/** 봇은 역할에 맞는 카드를 더 자주 고른다 */
+const taste = (s: Sim, a: Actor) => { const c = D.CHARS[a.lo.char], tank = c.hp > 900 || /탱|지원/.test(c.role); return a.offer!.map((id, i) => ({ i, v: s.xr.next() + (CARDS[id].kind === (tank ? 1 : 0) ? 0.6 : 0) - (id === 4 && tank ? 1 : 0) })).sort((x, y) => y.v - x.v)[0].i; };
+export function extraStep(s: Sim) {
+  const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
+  if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
+  if (s.tick % 20) return; for (const a of s.actors) if (a.alive && !a.down && hasCard(a, 11) && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.014);
+  if (s.rule !== 'std') return; happenStep(s); payTasks(s); for (const a of s.actors) if (a.alive && !a.down) { const d = districtAt(a.x, a.z), b = s.tasks[a.team]?.some(t => !t.done && t.k === 'visit' && t.ds!.includes(d)); if (b && dist(a, districtCenter(d)) < 22) taskHit(s, a, 'visit', d); }
+  if (s.taskN === 0 && s.t >= 600 * k) { s.taskN = 1; const q = s.xr.pick(['kill', 'den'] as TaskKind[]); for (const l of s.tasks) l.push(newTask(s, q)); s.ev('tasknew', { x: 0, z: 0 }, { all: 1, k: q }); }
+}
+void DT;

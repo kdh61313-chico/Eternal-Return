@@ -2,6 +2,7 @@
 import sys, os, random; sys.path.insert(0, os.path.dirname(__file__)); from kit import *; from trim import *
 OUT = sys.argv[1] + '/public/models/'; pi = math.pi
 SKIN, HAIR, HAIR2, COAT, LINE, LEATH, SHIRT, PANT, BOOT, BRASS, GLOVE, STEEL, BELT, SOLE, COAT2, RED, GLOW, HAIR3, GOLD, LACE = range(20)
+KIND = {HAIR: 1, HAIR2: 1, HAIR3: 1, SKIN: 4, LEATH: 2, BOOT: 2, GLOVE: 2, BELT: 2, BRASS: 3, STEEL: 3, GOLD: 3}
 g = lambda d: (math.radians(d), math.radians(360 - d)); AX, LX = .188, .086
 def bones(extra):
     B = [('root', None, (0, 0, 0)), ('hips', 'root', (0, .98, 0)), ('spine', 'hips', (0, 1.1, 0)), ('chest', 'spine', (0, 1.27, 0)), ('neck', 'chest', (0, 1.53, -.012)), ('head', 'neck', (0, 1.6, 0))]

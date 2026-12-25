@@ -51,4 +51,4 @@ def tress(M, root, pts, w=.034, n=5, spread=.03, seed=1, bone=None):
 def gear(M, c, r, n, mat, w, R=None, th=.012, hole=.35):
     c = V(*c); R = np.eye(3) if R is None else R; o = lathe([(r * hole, -th / 2), (r * .86, -th / 2), (r * .86, th / 2), (r * hole, th / 2), (r * hole, -th / 2)], 20, axis='z', mat=mat, w=w); o.v = o.v @ R.T + c; M.add(o, sub=0, sharp=40)
     for i in range(n): a = i * 2 * pi / n; q = R @ rot('z', a); M.add(boxp(c + q @ V(0, r * .93, 0), (r * .26, r * .24, th), mat, w, q), sub=0)
-def save(M, n, C): headscale(M, .012); M.write(OUT + (n + ('_lo.glb' if LOD else '.glb')), C)
+def save(M, n, C): headscale(M, .012); M.write(OUT + (n + ('_lo.glb' if LOD else '.glb')), C, KIND)

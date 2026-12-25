@@ -25,7 +25,7 @@ export function think(s: Sim, a: Actor) {
   if (s.rule !== 'std') {
     const m = modeGoal(s, a), f = m.foe, hurt = a.hp / a.maxHp; if (hurt < 0.55 && a.cons[0] && !s.has(a, 'heal')) s.command(a, { c: 'eat', i: 0 });
     if (s.ring && Math.hypot(a.x - s.ring.x, a.z - s.ring.z) > s.ring.r - 1.5) { use(s, a, f); return go(s.ring, '링'); }
-    if (f && hurt < 0.22 && s.rule === 'bells' && f.hp / f.maxHp > 0.3 && s.t > b.fleeUntil + 5) { b.fleeUntil = s.t + 2.5; use(s, a, f, true); return flee(s, a, f, go); }
+    if (f && hurt < 0.22 && (s.rule === 'bells' || s.rule === 'brawl') && f.hp / f.maxHp > 0.3 && s.t > b.fleeUntil + 5) { b.fleeUntil = s.t + 2.5; use(s, a, f, true); return flee(s, a, f, go); }
     if (f && dist(f, a) < 26) { b.goal = '교전'; use(s, a, f); const R = s.range(a), q = dist(f, a); if (R > 5 && q < R * 0.5 && s.t < a.atkAt - 0.15) { const an = Math.atan2(a.x - f.x, a.z - f.z) + s.rng.range(-0.6, 0.6); return s.command(a, { c: 'move', x: a.x + Math.sin(an) * 3, z: a.z + Math.cos(an) * 3 }); } if (s.vis[a.team].has(f.uid)) { if (a.order.t !== 'atk' || a.order.uid !== f.uid) s.command(a, { c: 'atk', uid: f.uid }); return; } return go(f, '추격'); }
     if (dist(a, m.go) > m.r) go(m.go, '목표', true); return;
   }
@@ -86,6 +86,8 @@ export function think(s: Sim, a: Actor) {
     if (ob.state === 'pick') { b.goal = '목표'; return use2(s, a, 100000 + ob.uid, '목표'); }
     if (ob.kind === 'star' && ob.state === 'soon' && ob.at - s.t < 3 && dist(ob, a) < 8) return go({ x: ob.x + (a.x > ob.x ? 9 : -9), z: ob.z }, '피하기');
     if (strong) { if (ob.state === 'beast') { const bt = s.beasts.find(x => x.uid === ob.uid); if (bt && dist(a, bt) < 14) { b.goal = '거대 짐승'; use(s, a, bt); if (a.order.t !== 'atk') s.command(a, { c: 'atk', uid: bt.uid }); return; } } if (dist(a, ob) > 3.5) return go(ob, '목표'); if (ob.state !== 'beast') return; } }
+  // 구역 사건: 짐 꾸러미가 흩어지거나 보관함이 다시 찬 곳이 가까우면 들른다
+  if (s.happen && s.happen.k !== 'market' && need.size && a.hp > a.maxHp * 0.6 && !leader && !doomed(s.happen.d)) { const h = s.happen, c = districtCenter(h.d), z = h.on ? s.zones.filter(q => h.ids.includes(q.id) && q.items?.length).sort((x, y) => dist(x, a) - dist(y, a))[0] : undefined; if (z && dist(z, a) < 60) return use2(s, a, 100000 + z.id, '사건'); if (!h.on && h.at - s.t < 20 && dist(c, a) < 55 && here !== h.d && b.style !== 1) return go(h.d === CENTER ? { x: 0, z: 13 } : c, '사건'); }
   // 파밍
   const wants = [...need.keys()].filter(m => m < 20);
   if (wants.length && s.t < s.T.shrink) {

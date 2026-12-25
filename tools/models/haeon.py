@@ -7,6 +7,7 @@ for s, k in (('L', 1), ('R', -1)):
           ('cf' + s, 'hips', (.15 * k, 1.0, .1)), ('cg' + s, 'cf' + s, (.17 * k, .74, .15)), ('cb' + s, 'hips', (.09 * k, 1.0, -.13)), ('cd' + s, 'cb' + s, (.11 * k, .74, -.19))]
 M = Model(B)
 SKIN, HAIR, HAIR2, COAT, LINE, LEATH, SHIRT, PANT, BOOT, BRASS, GLOVE, STEEL, BELT, SOLE, COAT2, RED, HAIR3, GOLD, ROPE = range(19)
+KIND = {HAIR: 1, HAIR2: 1, HAIR3: 1, SKIN: 4, LEATH: 2, BOOT: 2, GLOVE: 2, BELT: 2, BRASS: 3, STEEL: 3, GOLD: 3}
 C = {SKIN: (0xf0c09a, .3), HAIR: (0xd2d0cf, .4), HAIR2: (0x3a3634, .4), COAT: (0x2b3440, 0), LINE: (0x6e5038, 0), LEATH: (0x57402f, .4), SHIRT: (0xb9b4ac, 0), PANT: (0x2a2f38, 0), BOOT: (0x33292a, .6), BRASS: (0xa67c42, .9), GLOVE: (0x40342f, .5), STEEL: (0x8d9aa6, 1), BELT: (0x43302a, .5), SOLE: (0x15171b, 0), COAT2: (0x1e252f, 0), RED: (0x7e2a2c, 0), HAIR3: (0xf0eeec, .6), GOLD: (0xb08a50, .9), ROPE: (0xa88a5c, 0)}
 torso = lambda p: (lambda y: {'hips': 1 - ss(1.0, 1.12, y), 'spine': ss(1.0, 1.12, y) * (1 - ss(1.18, 1.32, y)), 'chest': ss(1.18, 1.32, y) * (1 - ss(1.51, 1.57, y)), 'neck': ss(1.51, 1.57, y)})(p[1])
 # ── 몸통과 셔츠
@@ -147,7 +148,7 @@ for key in list(M.rows):
     i, r = M.rows[key]
     if M.names[r[5][0]] == 'head' and r[6][0] > 200:
         q = r[0]; y = q[1] - HB; y = y * (.8 if y < .1 else 1) + (0 if y < .1 else -.02); q[:] = [q[0] * 1.12, HB - .006 + y * 1.12 + .012, q[2] * 1.1]
-M.write(OUT + ('haeon_lo.glb' if LOD else 'haeon.glb'), C)
+M.write(OUT + ('haeon_lo.glb' if LOD else 'haeon.glb'), C, KIND)
 # ───── 큰 망치: 한쪽은 종, 한쪽은 쇠뭉치.  원점은 뒷손 자리, +y가 머리 쪽
 W = Model([('root', None, (0, 0, 0))]); W.slot = True; WOOD, GRIP, WB, WD, WA, WL = range(6); WC = {WOOD: (0x5a3826, .3), GRIP: (0x2a2422, 0), WB: (0xe6a63c, 1), WD: (0x3a4654, 1), WA: (0xc98af0, .9), WL: (0xb8c4cc, 1)}
 W.add(lathe([(.02, -.3), (.025, -.27), (.023, .1), (.021, .5), (.026, .8), (.026, 1.02)], 10, mat=WOOD, w='root'), sub=1); W.add(lathe([(.0, -.36), (.03, -.35), (.04, -.325), (.03, -.3), (.026, -.27), (.026, -.265)], 12, mat=WB, w='root'), sub=1)

@@ -3,9 +3,9 @@ export const TICK = 20, DT = 1 / TICK;
 import { ADJ } from './layout.ts';
 export const R_MAP = 156, MAX_LEVEL = 20;
 
-export type Mode = 'solo' | 'duo' | 'squad';
-export const TEAM_SIZE: Record<Mode, number> = { solo: 1, duo: 2, squad: 3 };
-export const MODE_NAME: Record<Mode, string> = { solo: '솔로', duo: '듀오', squad: '스쿼드' };
+export type Mode = 'solo' | 'duo' | 'squad' | 'quad';
+export const TEAM_SIZE: Record<Mode, number> = { solo: 1, duo: 2, squad: 3, quad: 4 };
+export const MODE_NAME: Record<Mode, string> = { solo: '솔로', duo: '듀오', squad: '스쿼드', quad: '4인' };
 
 export const MATS = ['유리조각','구리선','천','가죽','목재','고철','실','약초','얼음','석탄','종이','기름','렌즈','스프링','염료','자석','향료','수은','깃털','태엽'] as const;
 export const MAT_ICON = ['◈','➰','▤','◪','▥','⚙','〰','☘','❄','◆','▭','◉','◎','⌇','✿','∩','♨','☿','❧','✹'];
@@ -17,6 +17,8 @@ const M = (s: string) => s.split(' ').map(x => { const i = (MATS as readonly str
 /** 중간 부품: 기본 재료 두 개로 만들고, 영웅 장비에 하나씩 들어간다. 가방에서는 22번부터 센다 */
 export const COMP = 22;
 export const COMPS = ([['태엽 장치', '스프링 고철'], ['조준경', '유리조각 렌즈'], ['무두질 가죽', '가죽 석탄'], ['냉각관', '얼음 구리선'], ['겹판', '목재 종이'], ['누빔천', '천 실'], ['자석 축', '자석 기름'], ['물든 실타래', '실 염료'], ['향유', '향료 약초'], ['수은 저울', '수은 유리조각']] as const).map(([name, m], i) => ({ id: COMP + i, name, mats: M(m) }));
+/** 이미 모으는 재료로 가장 많이 만들 수 있는 부품. 영웅 장비의 두 번째 부품이 동선을 늘리지 않게 한다 */
+const near = (raw: number[], not: number, id: number) => COMPS.map((q, i) => ({ i: COMP + i, k: new Set(q.mats.filter(m => !raw.includes(m))).size * 20 + (i + id * 3) % 10 })).filter(q => q.i !== not).sort((x, y) => x.k - y.k)[0].i;
 const cx = (s: string) => { const i = COMPS.findIndex(c => c.name === s); if (i < 0) throw new Error('부품 없음: ' + s); return COMP + i; };
 export const matName = (m: number) => m === LEG_GLASS ? '균열 유리' : m === LEG_HEART ? '거수의 심장' : m >= COMP ? COMPS[m - COMP].name : MATS[m];
 /** 부품을 기본 재료로 풀어 쓴다 */
@@ -51,7 +53,8 @@ export const WATCH_TIME = 75, WATCH_R = 17, TRAM_CD = 30;
 /** 날씨. 4분부터 5분마다 바뀌고 60초 전에 알린다 */
 export const WEATHER = [
   { n: '갬', s: '빗방울이 공중에 멈춰 있습니다' }, { n: '쏟아지는 비', s: '소리가 절반 거리까지만 들리고 발자국이 남지 않습니다' },
-  { n: '짙은 안개', s: '모두의 시야가 줄어듭니다' }, { n: '정전기', s: '대기시간이 빨리 줄지만 예고한 자리에 번개가 칩니다' }];
+  { n: '짙은 안개', s: '모두의 시야가 줄어듭니다' }, { n: '정전기', s: '대기시간이 빨리 줄지만 예고한 자리에 번개가 칩니다' },
+  { n: '잿바람', s: '바람을 맞받아 걸으면 느리고 등지고 걸으면 빠릅니다. 건물 안은 잠잠합니다' }, { n: '볕뉘', s: '구름 틈으로 볕이 듭니다. 회복이 20% 늘고 짐승이 초를 더 떨어뜨립니다' }];
 export const W_START = 240, W_LEN = 300;
 export const dayAt = (T: { freeze: number[] }, t: number) => { const i = T.freeze.filter(q => t >= q).length; return { n: (i >> 1) + 1, night: i % 2 === 1, i }; };
 
@@ -78,7 +81,7 @@ function line(slot: Slot, kind: string, names: string, raw: string, comps: strin
   names.split('/').forEach((name, i) => {
     const tier = br ? [0, 1, 2, 2, 3, 3][i] : i, k = br && i > 1 ? i % 2 : 0, from = i === 0 ? -1 : br ? base + [0, 0, 1, 1, 2, 3][i] : base + i - 1, s = mul(stats, TIER_MUL[tier]);
     if (br && tier > 1) mul(br[k].stats, tier === 3 ? 1.3 : 1, s);
-    ITEMS.push({ id: ITEMS.length, name, slot, tier, line: id, br: k, mats: [[a, b], [c], [cs[k] ?? cs[0]], [leg]][tier], from, stats: s, perk: br && tier > 1 ? br[k].perk : undefined }); l.items.push(ITEMS.length - 1);
+    ITEMS.push({ id: ITEMS.length, name, slot, tier, line: id, br: k, mats: [[a, b], [c], [cs[k] ?? cs[0], near([a, b, c, ...COMPS[(cs[k] ?? cs[0]) - COMP].mats], cs[k] ?? cs[0], id), c], [leg]][tier], from, stats: s, perk: br && tier > 1 ? br[k].perk : undefined }); l.items.push(ITEMS.length - 1);
   });
   LINES.push(l);
 }
@@ -362,15 +365,16 @@ export const SUBS = [
 /** route: 직접 짠 동선(비어 있으면 추천 동선). cos: 염색, 칭호, 명패 */
 export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[]; br: number; route?: number[]; cos?: [number, number, number] }
 /** 놀이 규칙: 생존, 종 쟁탈전, 결투장, 밤샘 경비, 연습장 */
-export type Rule = 'std' | 'bells' | 'arena' | 'night' | 'lab';
+export type Rule = 'std' | 'brawl' | 'bells' | 'arena' | 'night' | 'lab';
 export const RULES: Record<Rule, { name: string; desc: string; time: string; sizes: Mode[] }> = {
   std: { name: '생존', desc: '재료를 모아 장비를 만들고 마지막까지 남습니다.', time: '20~34분', sizes: ['solo', 'duo', 'squad'] },
+  brawl: { name: '떠돌이 종 난투', desc: '4대4로 바로 싸웁니다. 무작위로 나온 캐릭터 가운데 골라, 자리를 옮겨 다니는 종을 지키고 300점을 먼저 모으면 이깁니다.', time: '약 7분', sizes: ['quad'] },
   bells: { name: '종 쟁탈전', desc: '두 팀이 종 세 개를 차지합니다. 100점을 먼저 모으면 이깁니다.', time: '약 8분', sizes: ['squad'] },
   arena: { name: '결투장', desc: '완성된 장비로 바로 겨룹니다. 세 판을 먼저 이기면 끝납니다.', time: '2~5분', sizes: ['solo', 'duo', 'squad'] },
   night: { name: '밤샘 경비', desc: '함께 등불을 지킵니다. 짐승 떼를 여덟 번 막으면 아침이 옵니다.', time: '약 5분', sizes: ['solo', 'duo', 'squad'] },
   lab: { name: '연습장', desc: '인형을 상대로 스킬과 장비를 마음껏 시험합니다.', time: '제한 없음', sizes: ['solo'] },
 };
-export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' ? 2 : 1;
+export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' || rule === 'brawl' ? 2 : 1;
 /** 등불 야간 경비의 파도: 짐승 종류와 수 (한 사람 기준) */
 export const WAVES: [number, number][][] = [[[0, 4]], [[0, 4], [1, 2]], [[1, 5]], [[6, 1], [0, 3]], [[2, 2], [0, 5]], [[1, 5], [2, 2]], [[2, 4], [1, 3]], [[7, 1], [1, 3]]];
 /** 몸짓: 가까이 보이는 사람 모두에게 뜬다 */
@@ -386,12 +390,14 @@ export interface Clock { k: number; freeze: number[]; shrink: number; end: numbe
 export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply' | 'willow' | 'star' | 'keeper' | 'tide';
 export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['willow', 240], ['willow', 240], ['supply', 375], ['star', 450], ['rift', 500], ['rift', 500], ['giant', 610], ['willow', 660], ['supply', 720], ['star', 790], ['keeper', 870], ['tide', 870], ['supply', 975], ['willow', 1020], ['giant', 1095], ['star', 1170], ['supply', 1215], ['warden', 1335], ['star', 1400], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };
 /** 솔로와 듀오에서만 쓰는 보정: 주는 피해, 받는 피해 (도해온, 리브, 모란) */
-export const DUO = [[0.9, 1.1], [0.84, 1.15], [1.07, 0.86], [1.18, 0.83], [1.12, 0.88], [0.94, 1.07], [0.92, 1.09], [1.12, 0.88], [1.13, 0.87], [1.07, 0.91], [1.02, 0.98], [1.18, 0.82]];
+export const DUO = [[0.843, 1.174], [0.781, 1.238], [1.045, 0.881], [1.149, 0.852], [1.118, 0.882], [0.885, 1.136], [0.803, 1.247], [1.086, 0.908], [1.084, 0.906], [1.017, 0.957], [0.987, 1.013], [1.192, 0.812]];
 /** 스쿼드 보정 */
-export const TRIO = [[0.99, 1.01], [0.82, 1.18], [1.05, 0.95], [1.09, 0.91], [1.05, 0.95], [0.93, 1.08], [1.0, 1.0], [1.05, 0.95], [1.12, 0.88], [1.09, 0.9], [1.02, 0.98], [1.15, 0.85]];
-export const SOLO = [[0.86, 1.07], [0.97, 1.02], [1.08, 0.84], [1.13, 0.85], [1.24, 0.77], [1.03, 0.93], [0.89, 1.09], [1.08, 0.92], [1.09, 0.9], [1.09, 0.89], [1.04, 0.95], [1.27, 0.76]];
+export const TRIO = [[0.923, 1.083], [0.786, 1.232], [1.097, 0.909], [1.083, 0.916], [1.036, 0.963], [0.893, 1.123], [0.912, 1.096], [0.983, 1.015], [1.07, 0.921], [1.092, 0.898], [0.992, 1.008], [1.15, 0.85]];
+/** 4대4 난투 */
+export const QUAD = [[0.919, 1.087], [0.787, 1.231], [1.062, 0.94], [1.182, 0.839], [0.991, 1.007], [0.87, 1.155], [0.962, 1.039], [0.987, 1.011], [1.01, 0.976], [1.131, 0.867], [0.917, 1.09], [1.218, 0.803]];
+export const SOLO = [[0.718, 1.281], [0.91, 1.086], [1.012, 0.898], [1.056, 0.91], [1.144, 0.835], [0.873, 1.095], [0.754, 1.285], [1.096, 0.907], [1.074, 0.914], [1.106, 0.878], [0.944, 1.047], [1.233, 0.783]];
 /** 결투장 한 명씩 겨룰 때의 보정 */
-export const ONE = [[0.841, 1.186], [0.912, 1.097], [0.923, 1.084], [1.02, 0.988], [1.136, 0.892], [0.999, 0.991], [0.919, 1.083], [1.057, 0.936], [0.969, 1.03], [1.063, 0.932], [1.019, 0.975], [1.169, 0.838]];
+export const ONE = [[0.84, 1.188], [0.918, 1.089], [0.923, 1.084], [1.031, 0.977], [1.13, 0.897], [1.001, 0.989], [0.922, 1.079], [1.05, 0.943], [0.974, 1.025], [1.05, 0.944], [1.019, 0.975], [1.167, 0.839]];
 /** 결투장 짝 보정. [a][b]가 0.1이면 a가 b에게 10% 더 주고 10% 덜 받는다. 한쪽으로 기우는 상성만 눌러 준다 */
 export const PAIR = [[0, -0.112, 0.056, 0.075, 0, 0.075], [0.112, 0, -0.009, 0, -0.075, -0.131], [-0.056, 0.009, 0, -0.112, -0.075, 0], [-0.075, 0, 0.112, 0, 0, 0.056], [0, 0.075, 0.075, 0, 0, -0.112], [-0.075, 0.131, 0, -0.056, 0.112, 0]] as number[][];
 for (let i = 0; i < 12; i++) { PAIR[i] ??= []; for (let j = 0; j < 12; j++) PAIR[i][j] ??= 0; }

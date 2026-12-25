@@ -86,7 +86,7 @@ for i in range(5):  # 옆머리를 넘겨 땋은 띠
     a = math.radians(62 + i * 22); q0 = V(math.sin(a) * .107, HB + .205 - i * .012, math.cos(a) * .118); M.add(lathe([(0, -.022), (.013, -.012), (.0155, 0), (.012, .013), (0, .022)], 8, q0, 'z' if i in (0,) else 'y', HAIR3 if i % 2 else HAIR, 'head'), sub=1)
 for k in (1, -1): strand(M, [(-.055, 1.165, -.205), (-.055 + k * .04, 1.19, -.212), (-.055 + k * .075, 1.165, -.21), (-.055 + k * .05, 1.14, -.21), (-.055, 1.158, -.206)], .02, RED, 'h2', .3, tp=[.5, .9, 1.1, 1.1, 1.1, 1, .8, .6, .4], up=V(0, 0, -1)); strand(M, [(-.055, 1.155, -.205), (-.055 + k * .025, 1.11, -.215), (-.055 + k * .035, 1.04, -.212)], .016, RED, 'h2', .25, tp=[.6, .9, 1, 1, .8], up=V(0, 0, -1))
 for y, m in ((.17, RED), (.19, BRASS)): M.add(tube([(.074, HB + y, .1), (.098, HB + y + .004, .074), (.108, HB + y + .008, .04)], .0065, 6, m, 'head', taper=[.6, 1, .6], up=V(0, 1, 0)), sub=1)
-headscale(M, .012); M.write(OUT + ('riv_lo.glb' if LOD else 'riv.glb'), C)
+headscale(M, .012); M.write(OUT + ('riv_lo.glb' if LOD else 'riv.glb'), C, KIND)
 
 # ═════ 모란: 짧은 검정 재킷, 진홍 허리 장식, 옆구리 실타래, 바늘 꽂은 올림머리
 M = Model(bones([('bell', 'hips', (.17, 1.0, .02)), ('h1', 'head', (.02, 1.82, -.13)), ('h2', 'h1', (.02, 1.56, -.2))]))
@@ -163,4 +163,4 @@ for d, l, m in ((-.03, .5, HAIR), (0, .62, HAIR), (.03, .54, HAIR), (.012, .46, 
 flower(M, (.098, HB + .2, .03), (1, .25, .35), 'head', RED, GOLD, .038, 3, 6); flower(M, (.1, HB + .158, .002), (1, 0, .1), 'head', GLOW, GOLD, .024, 2, 5); tassel(M, (.108, HB + .13, .01), 'head', RED, GOLD, .075, .009)
 for k in (1, -1): strand(M, [(0, HB + .23, -.17), (k * .045, HB + .262, -.18), (k * .1, HB + .25, -.175), (k * .085, HB + .205, -.172), (0, HB + .222, -.17)], .026, RED, 'head', .28, tp=[.5, .9, 1.1, 1.1, 1.1, 1, .8, .6, .4], up=V(0, 0, -1)); strand(M, [(0, HB + .222, -.17), (k * .03, HB + .15, -.2), (k * .05, HB + .02, -.215), (k * .06, HB - .09, -.21)], .02, RED, 'h1', .22, tp=[.6, .8, .9, 1, 1, 1, .7], up=V(0, 0, -1))
 for i in range(0): a = i * 2 * pi / 5; M.add(lathe([(0, 0), (.012, .002), (.013, .008), (0, .012)], 8, (.098 + math.cos(a) * .0, HB + .175 + math.sin(a) * .017, .045 + math.cos(a) * .017), 'x', RED, 'head'), sub=1)
-headscale(M, .022); M.write(OUT + ('moran_lo.glb' if LOD else 'moran.glb'), C)
+headscale(M, .022); M.write(OUT + ('moran_lo.glb' if LOD else 'moran.glb'), C, KIND)
