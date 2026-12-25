@@ -33,7 +33,14 @@ jobs:
         with: { name: web, path: dist }
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
-      - uses: actions/deploy-pages@v4
+      - id: first
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      # 방금 올린 파일을 GitHub이 바로 못 찾을 때가 있어 잠시 뒤 한 번 더 한다
+      - if: steps.first.outcome == 'failure'
+        run: sleep 45
+      - if: steps.first.outcome == 'failure'
+        uses: actions/deploy-pages@v4
   apk:
     needs: web
     runs-on: ubuntu-latest
