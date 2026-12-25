@@ -6,7 +6,7 @@ import { cityMat } from './city.ts';
 type V = [number, number, number]; const PI = Math.PI;
 const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d), cyl = (a: number, b: number, h: number, n = 10) => new T.CylinderGeometry(a, b, h, n), ball = (r: number, n = 10) => new T.SphereGeometry(r, n, Math.ceil(n * 0.7)), ring = (r: number, t: number, n = 20) => new T.TorusGeometry(r, t, 6, n), dome = (r: number) => new T.SphereGeometry(r, 18, 8, 0, PI * 2, 0, PI / 2);
 /** 한 구역의 조각을 모은다. 좌표는 건물 기준이고 +z가 넓은 앞면이다 */
-class Kit {
+export class Kit {
   solid: T.BufferGeometry[] = []; glow: T.BufferGeometry[] = []; private m = new T.Matrix4(); w = 0; d = 0; h = 0;
   constructor(public r: Rng) { }
   at(x: number, z: number, ry: number) { this.m.makeRotationY(ry).setPosition(x, 0, z); }

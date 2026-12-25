@@ -1,5 +1,5 @@
 // 도시: 땅 셰이더, 건물, 소품. 충돌 모양은 sim/world.ts 가 정하고 여기서는 그 위에 모델을 맞춰 얹는다.
-import { dress } from './district.ts'; import { Halls } from './halls.ts';
+import { groundDecor } from './ground.ts'; import { dress } from './district.ts'; import { Halls } from './halls.ts';
 import * as T from 'three';
 import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, landAt, offRoad, onBridge, roads, SITES, waters, zoneAt, type Pt } from '../sim/layout.ts';
 import { Rng, type Block, type World } from '../sim/world.ts';
@@ -121,7 +121,7 @@ export class City {
     world.bushes.forEach((b, i) => { for (let j = 0; j < 2; j++) { const a = i * 2.1 + j * 2.6 + 3.6, x = b.x + Math.sin(a) * b.r * 0.92, z = b.z - Math.abs(Math.cos(a)) * b.r * 0.92, k = rng.range(1.9, 2.7); add(b.d === 5 || b.d === 11 ? 'tree_pine_orange_medium' : b.d === 3 || b.d === 7 ? 'tree_pine_yellow_medium' : i % 2 ? 'tree_single_A' : 'tree_single_B', { x, z, ry: a, s: b.d === 5 || b.d === 11 || b.d === 3 || b.d === 7 ? [0.5, 0.5, 0.5] : [k, k, k] }); } });
     const m4 = new T.Matrix4(), q = new T.Quaternion();
     for (const [n, l] of put) { const p = props.get(n)!, im = new T.InstancedMesh(p.geo, cityMat(p.map), l.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; l.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.tint ?? 0, o.z), q.setFromAxisAngle(UP, o.ry), new T.Vector3(...o.s)))); scene.add(im); this.thin(im); }
-    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
+    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); groundDecor(scene, world, quality); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
     const ck = stationMesh('clock'); ck.position.set(0, 0, -4); ck.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) { m.material = cityMat(null); m.receiveShadow = true; } }); scene.add(ck); for (const s of world.stations) { const g = stationMesh(s.kind); g.position.set(s.x, 0, s.z); this.stations.push(g); if (s.kind === 'bell') { g.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) m.material = cityMat(null); }); this.bigBell = g.getObjectByName('swing') ?? null; } scene.add(g); }
     this.halls = new Halls(scene, world);
 
