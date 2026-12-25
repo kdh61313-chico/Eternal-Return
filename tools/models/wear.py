@@ -24,7 +24,51 @@ def boots(M, mat, edge, gold, top=.46, straps=3):
         for i in range(straps): y = top - .115 - i * .075; r = .0675 - i * .003; M.add(tube(hoop(x, y, -.004, r, r * 1.12, 17), .009, 6, edge, bw, up=Y, flat=.5), sub=0); buckle(M, (x + (r + .003) * k, y, .004), bw, gold, (.026, .026, .008), rot('y', pi / 2 * k))
 def collar(M, mat, edge, h=.075, open_=34):
     v, f = skin([ring((0, 1.49 + h * u, -.014 - .012 * u), .094 + .012 * u, .08 + .016 * u, 19, 2.1, *g(open_ + 14 * u), False) for u in (0, .5, .85, 1)], False); M.add(Part(v, [q[::-1] for q in f], [edge if i // 18 == 2 else mat for i in range(len(f))], lambda p: {'chest': .65, 'neck': .35}), solid=.012, inner=edge)
-def scarf(M, mat, r=.028, y=1.525): M.add(tube([(math.sin(a) * .073, y - .012 * math.cos(a), math.cos(a) * .073 - .006) for a in np.linspace(0, 2 * pi, 19)], r, 8, mat, 'neck', up=Y, flat=.75), sub=1)
+def scarf(M, mat, r=.028, y=1.525): M.add(loop([(math.sin(a) * .073, y - .012 * math.cos(a), math.cos(a) * .073 - .006) for a in np.linspace(0, 2 * pi, 19)[:-1]], r, r * .75, mat, 'neck'), sub=1)
+def loop(P, rad, ver, mat, w, n=8):
+    """이음매 없는 고리. rad는 바깥으로 두꺼운 정도, ver는 세로 폭"""
+    P = [V(*p) for p in P]; L = len(P); c = np.mean(P, 0); rs = []
+    for i, p in enumerate(P):
+        t = P[(i + 1) % L] - P[i - 1]; t /= np.linalg.norm(t); o = np.cross(Y, t); o /= np.linalg.norm(o); o = o if np.dot(o, p - c) > 0 else -o; u = np.cross(t, o); u = u if u[1] > 0 else -u; rs.append([p + o * math.cos(q) * rad + u * math.sin(q) * ver for q in (2 * pi * j / n for j in range(n))])
+    v, f = skin(rs + [rs[0]]); f = [tuple(k % (L * n) for k in q) for q in f]; return Part(np.array(v[:L * n]), outward(np.array(v[:L * n]) - c, f), mat, w)
+def hug(M, y, tilt=0.0, h=.014, out=0.0, cz=-.004):
+    """이미 만든 머리카락을 팽팽하게 감싸는 선. 각도(0은 정면)를 주면 그 자리의 점을 돌려준다"""
+    P = [r[1][0] for r in M.rows.values() if r[1][3] in (HAIR, HAIR2, HAIR3)]; Q = []
+    for p in P:
+        d = math.hypot(p[0], p[2] - cz)
+        if abs(p[1] - HB - y - tilt * (p[2] - cz)) < h and d > .05: Q.append((p[0], p[2] - cz))
+    Q = sorted(set((round(a, 4), round(b, 4)) for a, b in Q)); cr2 = lambda o, a, b: (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); hull = []
+    for S in (Q, Q[::-1]):
+        s = []
+        for p in S:
+            while len(s) > 1 and cr2(s[-2], s[-1], p) <= 0: s.pop()
+            s.append(p)
+        hull += s[:-1]
+    A = np.unwrap([math.atan2(a, b) for a, b in hull[::-1]])
+    def at_(a, o=0.0):
+        s, c = math.sin(a), math.cos(a); best = 0
+        for i in range(len(hull)):
+            (x0, z0), (x1, z1) = hull[i], hull[(i + 1) % len(hull)]; ex, ez = x1 - x0, z1 - z0; D = ex * c - ez * s
+            if abs(D) < 1e-9: continue
+            t = (x0 * ez - z0 * ex) / (s * ez - c * ex); best = max(best, t) if t > 0 and -1e-6 <= ((s * t - x0) * ex + (c * t - z0) * ez) / (ex * ex + ez * ez) <= 1 + 1e-6 else best
+        r = best + out + o; return V(s * r, HB + y + tilt * c * r, c * r + cz)
+    return at_
+def band(M, y, mat, ver=.012, rad=.005, tilt=0.0, out=0.0, n=40, B=None, bone='head'):
+    """머리에 꼭 맞는 띠"""
+    B = B or hug(M, y, tilt, max(.012, ver)); M.add(loop([B(a, out + rad * .5) for a in np.linspace(0, 2 * pi, n + 1)[:-1]], rad, ver, mat, bone), sub=1); return B
+def skull(y, a, out=0.0):
+    """머리통 겉의 점. y는 턱에서 잰 높이"""
+    k = [q[0] for q in HR]; hw, zf, zb = (np.interp(y, k, [q[i] for q in HR]) for i in (1, 2, 3)); s, c = math.sin(a), math.cos(a); d = (abs(s) ** 2.2 + abs(c) ** 2.2) ** (-1 / 2.2); return V(s * d * (hw + out), HB + y, c * d * ((zf if c > 0 else zb) + out) + .004)
+def fluff(M, P, r, w, mats, seed=5, n=2, closed=False):
+    """뭉툭한 털 뭉치를 겹친 털깃"""
+    P = [V(*p) for p in P]; rd = random.Random(seed); mid = np.mean(P, 0); M.add(loop(P, r, r * .9, mats[0], w) if closed else tube(P, r, 8, mats[0], w, up=Y), sub=1); L = len(P)
+    for i in range(0, L if closed else L - 1, 2 if LOD else 1):
+        for j in range(n):
+            q = P[(i + 1) % L]; p = P[i] + (q - P[i]) * rd.random(); o = p - mid; o[1] = 0; o /= np.linalg.norm(o) + 1e-9; e = [.8, -.35, .2][j % 3] + rd.uniform(-.25, .25); d = o * math.cos(e) + Y * math.sin(e); t = q - P[i]; t /= np.linalg.norm(t) + 1e-9; d2 = d * .75 + t * rd.uniform(-.5, .5) - Y * .25
+            strand(M, [p - t * r * .7 + d * r * .3, p + d * r * .62, p + t * r * .75 + d * r * .8 + d2 * r * .45], r * .74, mats[(i + j) % len(mats)], w, flat=.7, tp=[.55, 1, 1.12, .8, .12], up=d)
+def ears(M, mat, r=.01):
+    """귓불에 붙는 귀걸이"""
+    for k in (1, -1): stud(M, (.092 * k, HB + .078, -.004), (k, 0, .25), 'head', mat, r)
 BANG = {
   'part': [([(-.03, .276, .05), (-.062, .25, .1), (-.088, .19, .1), (-.096, .12, .084)], .033), ([(-.02, .279, .05), (-.032, .256, .113), (-.05, .2, .119), (-.058, .148, .11)], .028), ([(-.012, .279, .05), (0, .258, .115), (-.012, .205, .122), (-.022, .152, .118)], .026), ([(0, .279, .05), (.03, .254, .112), (.03, .2, .12), (.012, .154, .117)], .028), ([(0, .277, .04), (.064, .245, .1), (.076, .185, .108), (.05, .13, .113)], .031)],
   'blunt': [([(x * .4, .28, .045), (x * .9, .25, .104 - abs(x) * .22), (x * 1.06, .19, .118 - abs(x) * .32), (x, .134, .119 - abs(x) * .38)], .0245) for x in (-.084, -.056, -.028, 0, .028, .056, .084)],

@@ -27,16 +27,18 @@ for k in (1, -1):
     v, f = skin([ring((AX * k * .98, y, -.012), a, a * 1.1, 14, 2.1) for y, a in [(1.5, .02), (1.485, .06), (1.44, .083), (1.38, .088)]]); M.add(Part(v, outward(v, f), LEATH, yw), solid=.008, inner=LINE); M.add(tube(hoop(AX * k * .98, 1.384, -.012, .09, .099), .006, 5, GOLD, yw, up=Y), sub=0)
 scarf(M, RED, .034, 1.52); scarf(M, LACE, .018, 1.555)
 c = V(.17, .95, .1); tubep(c, 'hips', .05, .022, COAT2, rot('z', -.2)); tubep(c + V(.03, -.006, -.05), 'hips', .044, .02, RED, rot('z', -.25))
-# 곱슬머리: 작은 고리 가닥을 겹친다
-S = hair(M, 'spike', .05, .012, 71, .06, 3, 18)
-rd = random.Random(9)
-for i in range(18 if LOD else 34):
-    az = rd.uniform(0, 2 * pi); el = rd.uniform(.25, 1.35); d = V(math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el)); c = V(0, HB + .17, -.008) + d * V(.104, .122, .128)
-    if d[2] > .45 and c[1] < HB + .22: continue
-    u = V(math.cos(az), .3, -math.sin(az)); S([c - d * .02, c + u * .026 + d * .012, c + d * .034 + V(0, .012, 0), c - u * .024 + d * .02, c - u * .01 + d * .004], .018, [HAIR, HAIR, HAIR2, HAIR3][i % 4])
-GY = HB + .222; M.add(tube([(math.sin(a) * .114, GY, math.cos(a) * .134 - .004) for a in np.linspace(0, 2 * pi, 25)], .011, 6, LEATH, 'head', up=Y, flat=.5), sub=1)
+# 곱슬머리: 머리통을 덮는 작은 고리 뭉치
+head(M); cap(M, .06); rd = random.Random(9); K = 90 if LOD else 200; c0 = V(0, HB + .15, -.008)
+for i in range(K):
+    z = 1 - 2 * (i + .5) / K; az = i * 2.39996; h = math.sqrt(1 - z * z); d = V(math.sin(az) * h, z, math.cos(az) * h); p = c0 + d * V(.1, .134, .127); y = p[1] - HB
+    if y < (.215 if d[2] > .35 else .125 if d[2] > -.1 else .045): continue
+    n = d / V(.1, .134, .127); n /= np.linalg.norm(n); a = np.cross(n, V(.3, 1, .2)); a /= np.linalg.norm(a); b = np.cross(n, a); r = rd.uniform(.015, .021); f0 = rd.uniform(0, 6.28); lift = .012 * ss(.2, .28, y); T = [p + n * (.002 + lift + j * .0032) + (a * math.cos(f0 + j * .95) + b * math.sin(f0 + j * .95)) * r * (1 - j * .06) for j in range(8)]
+    M.add(tube(T, .012, 7, HAIR3 if i % 9 == 4 and y > .2 else [HAIR, HAIR2, HAIR][i % 3], 'head', taper=[.7, 1, 1.1, 1.1, 1.05, 1, .85, .5], up=n), sub=0)
+for x, y, s in ((-.066, .2, 1), (-.034, .206, -1), (.004, .2, 1), (.04, .207, -1), (.07, .196, 1)): M.add(tube([(x + s * .014 * math.cos(j * .9), HB + y + .03 - j * .0085, .112 - abs(x) * .42 + .012 * math.sin(j * .9)) for j in range(9)], .011, 6, HAIR3 if x == .04 else HAIR, 'head', taper=[.8, 1, 1.1, 1.1, 1.05, 1, .9, .75, .4]), sub=1)
+B = band(M, .228, LEATH, .01, .005, .0)
 for k in (1, -1):
-    q = rot('x', -.34) @ rot('y', .3 * k); c = V(.044 * k, GY + .004, .126)
-    for p, m in (([(.028, 0), (.038, .003), (.036, .024), (.028, .027), (.026, .016)], BRASS), ([(0, .012), (.028, .012), (.016, .021), (0, .023)], GLOW)): z = lathe(p, 18, axis='z', mat=m, w='head'); z.v = z.v @ q.T + c; M.add(z, sub=0, sharp=40)
-stud(M, (.1, HB + .05, .002), (1, 0, .1), 'head', GOLD, .009)
+    q = rot('y', .36 * k) @ rot('x', -.3); c = B(.37 * k, .002)
+    for p, m in (([(.028, 0), (.038, .003), (.036, .024), (.029, .027), (.027, .006)], BRASS), ([(0, .01), (.028, .018), (.017, .024), (0, .026)], LACE)): z = lathe(p, 18, axis='z', mat=m, w='head'); z.v = z.v @ q.T + c; M.add(z, sub=0, sharp=40)
+M.add(tube([B(-.12, .016), B(0, .02), B(.12, .016)], .006, 6, BRASS, 'head'), sub=0)
+ears(M, GOLD)
 save(M, 'faruk', C)

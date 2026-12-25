@@ -14,25 +14,27 @@ for k in (1, -1):
 # 등에 진 마름모 연
 def kite(c, sx, sy, q, w, a, b):
     c = V(*c); P = [V(0, sy, 0), V(sx, sy * .15, 0), V(0, -sy, 0), V(-sx, sy * .15, 0)]; O = V(0, sy * .15, .02)
-    for i in range(4): pp = [c + q @ x for x in (O, P[i], P[(i + 1) % 4])]; pts = np.array(pp + [p - q @ V(0, 0, .006) for p in pp]); fs = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]; M.add(Part(pts, outward(pts, fs), a if i % 2 else b, w), sub=0)
+    for i in range(4): pp = [c + q @ x for x in (O, P[i], P[(i + 1) % 4])]; pts = np.array(pp + [p - q @ V(0, 0, .006) for p in pp]); fs = [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]; M.add(Part(pts, outward(pts - np.mean(pts, 0), fs), a if i % 2 else b, w), sub=0, sharp=30)
     M.add(tube([c + q @ x for x in P + [P[0]]], .007, 5, LEATH, w), sub=0); M.add(tube([c + q @ P[0], c + q @ P[2]], .007, 5, LEATH, w), sub=0); M.add(tube([c + q @ P[1], c + q @ O, c + q @ P[3]], .006, 5, LEATH, w), sub=0)
     return c + q @ P[2]
 E0 = kite((0, 1.33, -.2), .21, .3, rot('z', .22) @ rot('y', pi) @ rot('x', .12), 'chest', COAT, COAT2); M.add(tube([E0 + V(math.cos(a) * .02, math.sin(a) * .02, -.01) for a in np.linspace(0, 2 * pi, 11)], .005, 4, GOLD, 'chest'), sub=0)
 for i, (m, dx) in enumerate(((RED, -.04), (LACE, .02), (COAT, .07))):
     T = cr([E0, E0 + V(dx, -.16, -.06), E0 + V(dx * 1.8 + .02, -.34, -.08), E0 + V(dx * 2 - .02, -.5, -.12)], 5); M.add(tube(T, .021, 6, m, tw(1 if dx > 0 else -1), flat=.18), sub=1)
     if i == 1: [M.add(boxp(T[j], (.055, .02, .01), RED, tw(1), rot('z', .5 if j % 2 else -.5)), sub=0, bevel=.003) for j in (5, 9, 13)]
-wrap(M, 1.36, .176, .16, .008, LEATH, torso, z=-.012, tilt=.05, flat=.5)
+wrap(M, 1.36, .174, .153, .008, LEATH, torso, z=-.012, tilt=.05, flat=.5)
 # 허리의 작은 얼레
 c = V(-.19, .97, .06)
 for y in (-.04, .04): z = lathe([(0, 0), (.036, 0), (.036, .009), (0, .009)], 14, c + V(0, y, 0), mat=LEATH, w='hips'); M.add(z, sub=0, sharp=45)
 M.add(lathe([(.018, -.036), (.024, -.02), (.026, 0), (.024, .02), (.018, .04)], 14, c, mat=COAT2, w='hips'), sub=0)
 for s, k in (('L', 1), ('R', -1)): M.add(tube(hoop(AX * k, .995, -.015, .052, .056), .01, 6, RED, 'fore' + s, up=Y, flat=.6), sub=0)
-scarf(M, COAT2, .018, 1.54)
+scarf(M, COAT2, .016, 1.528)
 # 옆으로 묶은 머리와 바람개비 장식
 S = hair(M, 'blunt', .04, .01, 81, -.04, 3, 15, .03); T0 = V(.105, HB + .19, -.07)
 tress(M, T0, [(.16, HB + .2, -.09), (.19, HB + .06, -.08), (.17, HB - .14, -.05), (.2, HB - .32, -.04)], .034, 8, .026, 14)
 q = rot('y', 1.1); c = T0 + V(.022, .025, .02)
-for i in range(4): r = q @ rot('z', i * pi / 2); pts = np.array([c, c + r @ V(.06, 0, 0), c + r @ V(.055, .04, .008), c + r @ V(.01, .02, .014)]); pts = np.concatenate([pts, pts - q @ V(0, 0, .004)]); fs = [(0, 1, 2, 3), (7, 6, 5, 4)] + [(j, 4 + j, 4 + (j + 1) % 4, (j + 1) % 4) for j in range(4)]; M.add(Part(pts, outward(pts, fs), [RED, COAT2, LACE, COAT][i], 'h1'), sub=0)
+for i in range(4):
+    r = q @ rot('z', i * pi / 2)
+    for T, m in (([(0, 0), (.064, 0), (.05, .036)], [RED, COAT2, LACE, COAT][i]), ([(0, 0), (.05, .036), (.012, .026)], [LACE, RED, COAT, COAT2][i])): pts = np.array([c + r @ V(x, y, z) for z in (.004, -.002) for x, y in T]); M.add(Part(pts, outward(pts - np.mean(pts, 0), [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)]), m, 'h1'), sub=0, sharp=30)
 stud(M, c + q @ V(0, 0, .012), q @ V(0, 0, 1), 'h1', GOLD, .012)
-for k in (1, -1): tassel(M, (k * .1, HB + .045, .004), 'head', LACE, GOLD, .04, .007)
+for k in (1, -1): tassel(M, (k * .094, HB + .075, -.002), 'head', LACE, GOLD, .045, .007)
 save(M, 'chiyo', C)

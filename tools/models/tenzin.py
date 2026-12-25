@@ -15,9 +15,7 @@ cuffs(M, LEATH, LINE, STEEL, 1.05, .955); boots(M, LEATH, LINE, STEEL, .42, 3)
 for s, k in (('L', 1), ('R', -1)):
     for i in range(4): z = -.03 + i * .04; M.add(lathe([(0, -.028), (.006, -.004), (0, 0)], 6, (LX * k + (.032 if i % 2 else -.032), .008, z), mat=STEEL, w='foot' + s), sub=0)
 # 털깃
-rd = random.Random(4); P = cr([(.05, 1.45, .135), (.13, 1.485, .08), (.15, 1.53, -.02), (.09, 1.555, -.12), (0, 1.56, -.14), (-.09, 1.555, -.12), (-.15, 1.53, -.02), (-.13, 1.485, .08), (-.05, 1.45, .135)], 3); M.add(tube(P, .032, 7, LACE, 'chest', up=Y), sub=1)
-for p in P[:: 2 if LOD else 1]:
-    for j in range(2): d = p - V(0, 1.5, 0); d /= np.linalg.norm(d); d += V(rd.uniform(-.5, .5), rd.uniform(-.6, .7), rd.uniform(-.5, .5)); strand(M, [p, p + d * .03, p + d * .058], .017, LACE if j else LEATH, 'chest', up=V(0, 1, .1))
+fluff(M, cr([(.055, 1.425, .14), (.125, 1.465, .09), (.15, 1.505, -.02), (.09, 1.535, -.11), (0, 1.54, -.125), (-.09, 1.535, -.11), (-.15, 1.505, -.02), (-.125, 1.465, .09), (-.055, 1.425, .14)], 3), .038, 'chest', [LACE, LACE, LACE, LACE, LEATH], 4, 2)
 # 오색 줄무늬 허리천
 for k in (1, -1):
     for i, m in enumerate((LINE, COAT2, COAT, LACE, RED)):
@@ -33,8 +31,9 @@ for i in range(4): p = c + V(-.004, -.1, -.03 + i * .022); M.add(tube([p, p + V(
 c = V(.21, .95, -.03); M.add(lathe([(0, -.07), (.036, -.066), (.04, -.04), (.04, .03), (.02, .05), (.02, .066), (0, .068)], 16, c, mat=COAT2, w='hips'), sub=0, sharp=45); M.add(tube(hoop(c[0], .935, c[2], .041, .041), .005, 5, LINE, 'hips', up=Y), sub=0)
 # 뒤로 짧게 묶은 머리, 두건, 고글
 S = hair(M, 'spike', .05, .008, 121, .05, 3, 16, .05); T0 = V(0, HB + .17, -.14); tress(M, T0, [(0, HB + .17, -.21), (.02, HB + .08, -.24), (0, HB - .03, -.22)], .028, 6, .02, 31); M.add(tube([T0 + V(math.sin(a) * .028, math.cos(a) * .028, -.012) for a in np.linspace(0, 2 * pi, 13)], .01, 6, LINE, 'h1'), sub=0)
-for i, (y, m) in enumerate(((.196, COAT), (.213, LINE), (.23, COAT2))): M.add(tube([(math.sin(a) * (.112 - i * .003), HB + y, math.cos(a) * (.132 - i * .004) - .003) for a in np.linspace(0, 2 * pi, 27)], .0125, 6, m, 'head', up=Y, flat=.5), sub=1)
+B = hug(M, .206, .0, .024)
+for y, m in ((-.013, COAT), (0, LINE), (.013, COAT2)): M.add(loop([B(a, .003) + V(0, y, 0) for a in np.linspace(0, 2 * pi, 41)[:-1]], .0055, .0075, m, 'head'), sub=1)
 for k in (1, -1): M.add(tube(cr([(.02 * k, HB + .212, -.135), (.05 * k, HB + .16, -.17), (.075 * k, HB + .06, -.19), (.06 * k, HB - .04, -.2)], 4), .015, 6, COAT if k > 0 else LINE, 'h1', flat=.25), sub=1)
-q = rot('x', -.5); c = V(0, HB + .262, .092); z = lathe([(.05, 0), (.058, .004), (.058, .02), (.048, .025), (.046, .014)], 22, axis='z', mat=BELT, w='head'); z.v = (z.v * V(1.35, .72, 1)) @ q.T + c; M.add(z, sub=0, sharp=40); z = lathe([(0, .014), (.048, .014), (.03, .024), (0, .028)], 22, axis='z', mat=GLOW, w='head'); z.v = (z.v * V(1.35, .72, 1)) @ q.T + c; M.add(z, sub=1)
-stud(M, (.1, HB + .05, .002), (1, 0, .1), 'head', COAT2, .011); stud(M, (-.1, HB + .05, .002), (-1, 0, .1), 'head', COAT2, .011)
+q = rot('x', -.55); c = B(0, -.006) + V(0, .042, -.012); z = lathe([(.05, 0), (.058, .004), (.058, .02), (.048, .025), (.046, .014)], 22, axis='z', mat=BELT, w='head'); z.v = (z.v * V(1.35, .72, 1)) @ q.T + c; M.add(z, sub=0, sharp=40); z = lathe([(0, .014), (.048, .014), (.03, .024), (0, .028)], 22, axis='z', mat=GLOW, w='head'); z.v = (z.v * V(1.35, .72, 1)) @ q.T + c; M.add(z, sub=1)
+ears(M, COAT2, .011)
 save(M, 'tenzin', C)

@@ -32,10 +32,15 @@ M.add(tube(cr([c + V(-.03, .11, .07), c + V(-.05, .2, 0), c + V(-.03, .11, -.07)
 c = at(1.0, .19, .16, -.004, -70, out=.02); M.add(tube([c + V(0, .02, 0), c + V(-.01, -.2, .03)], .013, 8, LEATH, 'hips'), sub=0); M.add(tube([c + V(-.003, -.05, .009), c + V(-.008, -.17, .025)], .027, 10, LINE, 'hips'), sub=0)
 # 아주 짧은 머리, 짧은 수염, 부푼 모자
 head(M); cap(M, .055)
-for i, a in enumerate(np.linspace(-1.25, 1.25, 13)): strand(M, [(math.sin(a) * .088, HB + .035 + .012 * abs(a), math.cos(a) * .058 + .018), (math.sin(a) * .08, HB + .012 + .018 * abs(a), math.cos(a) * .068 + .016), (math.sin(a) * .064, HB - .006 + .026 * abs(a), math.cos(a) * .066 + .01)], .014, HAIR2 if i % 2 else HAIR)
-q = rot('x', -.1) @ rot('z', -.1); hc = V(0, HB + .205, -.012)
-M.add(tube([hc + q @ V(math.sin(a) * .108, .012, math.cos(a) * .127) for a in np.linspace(0, 2 * pi, 27)], .024, 8, RED, 'head', up=Y, flat=.6), sub=1)
-for i in range(14): a = i * 2 * pi / 14; M.add(boxp(hc + q @ V(math.sin(a) * .122, .012, math.cos(a) * .142), (.022, .02, .006), LACE if i % 2 else COAT2, 'head', q @ rot('y', a) @ rot('z', pi / 4)), sub=0)
-v, f = skin([[hc + q @ V(math.sin(a) * r * (1 + .06 * math.cos(a * 8)), y, math.cos(a) * r * 1.14 * (1 + .06 * math.cos(a * 8))) for a in np.linspace(0, 2 * pi, 33)[:-1]] for r, y in ((.1, .025), (.128, .06), (.142, .1), (.12, .14), (.06, .158), (.01, .16))], True, True, True); M.add(Part(v, outward(v, f), COAT, 'head'), sub=1)
-stud(M, (.098, HB + .055, .004), (1, 0, .1), 'head', GOLD, .011); stud(M, (-.098, HB + .055, .004), (-1, 0, .1), 'head', GOLD, .011)
+# 턱선을 따라 붙는 짧은 수염과 콧수염
+hi = lambda a: np.interp(abs(a), [0, .35, .7, 1.05, 1.35, 1.6], [.03, .029, .034, .058, .1, .14]); lo_ = lambda a: np.interp(abs(a), [0, .5, 1.05, 1.35, 1.6], [-.003, .0, .012, .05, .1]); AS = np.linspace(-1.6, 1.6, 33); US = np.linspace(0, 1, 7)
+v = np.array([skull(lo_(a) + (hi(a) - lo_(a)) * u, a, .0005 + .0062 * math.sin(pi * min(1, max(0, .08 + u * .86))) ** .6) for u in US for a in AS]); N = len(AS); fs = [(i * N + j, i * N + j + 1, (i + 1) * N + j + 1, (i + 1) * N + j) for i in range(6) for j in range(N - 1)]; M.add(Part(v, fs, HAIR, 'head'), sub=1)
+for k in (1, -1): M.add(tube([skull(y, a * k, .0035) for y, a in ((.0555, .02), (.0575, .13), (.0555, .26), (.0555, .37), (.0595, .45))], .0046, 6, HAIR, 'head', taper=[.6, 1, 1, .8, .4], flat=.6), sub=1)
+# 머리에 꼭 맞는 띠와 주름 잡힌 모자
+B = band(M, .2, RED, .019, .007, .05)
+for i in range(18): a = i * 2 * pi / 18; M.add(boxp(B(a, .0105), (.017, .017, .005), LACE if i % 2 else COAT2, 'head', rot('y', a) @ rot('z', pi / 4)), sub=0, sharp=30)
+R = []
+for u, y, sx in ((-.004, .012, 0), (.012, .03, .5), (.03, .06, 1), (.036, .092, 1), (.022, .124, .8), (-.02, .148, .4), (-.075, .156, 0)): R.append([(lambda p, r: V(p[0] * r - .012 * ss(.03, .15, y), p[1] + y, (p[2] + .004) * r - .004 - .014 * ss(.03, .15, y)))(B(a), (1 + u / .115) * (1 + .035 * sx * math.cos(a * 14))) for a in np.linspace(0, 2 * pi, 57)[:-1]])
+v, f = skin(R, True, True, True); v = np.array(v); M.add(Part(v, outward(v - np.mean(v, 0), f), COAT, 'head'), sub=1)
+ears(M, GOLD, .011)
 save(M, 'tunde', C)

@@ -6,10 +6,7 @@ common(M, SHIRT, LINE, PANT, .5, False, GLOVE)
 JK = [(1.49, .115, .1, -.012, 10), (1.44, .192, .142, -.01, 5), (1.34, .198, .168, -.004, 2), (1.23, .19, .164, -.004, 2), (1.12, .186, .158, -.004, 2), (1.02, .2, .168, -.004, 3), (.88, .222, .192, -.006, 6), (.76, .24, .212, -.008, 12)]
 W = lambda p: torso(p) if p[1] > 1.0 else tw(1 if p[0] > 0 else -1)(p)
 shell(M, JK, COAT, COAT2, W); arms(M, COAT, COAT2, 1.0, .018)
-def fur(P, r, w, m=LACE, n=1):
-    P = [V(*p) for p in P]; rd = random.Random(len(P)); L = len(P); M.add(tube(P, r, 7, m, w, up=Y), sub=1); mid = np.mean(P, 0)
-    for i in range(0, L - 1, 2 if LOD else 1):
-        for j in range(n + 1): p = P[i] + (P[i + 1] - P[i]) * rd.random(); d = p - mid; d[1] = rd.uniform(-.04, .05); d /= np.linalg.norm(d) + 1e-9; d += V(rd.uniform(-.4, .4), rd.uniform(-.7, .7), rd.uniform(-.4, .4)); strand(M, [p, p + d * r * .9, p + d * r * 1.75 + V(0, -.008, 0)], r * .55, m if (i + j) % 4 else COAT, w, up=V(0, 1, .1))
+def fur(P, r, w, m=LACE, n=1): shut = np.linalg.norm(V(*P[0]) - V(*P[-1])) < .01; fluff(M, P[:-1] if shut else P, r, w, [m, m, m, COAT], len(P), 2, shut)
 fur([at(.765, .244, .216, -.008, d) for d in np.linspace(8, 352, 31)], .028, W)
 for s, k in (('L', 1), ('R', -1)): fur(hoop(AX * k, .995, -.024, .082, .09, 13), .02, 'fore' + s); fur(hoop(LX * k, .47, .0, .076, .083, 13), .02, lambda p, s=s: {'shin' + s: 1 - ss(.45, .57, p[1]), 'leg' + s: ss(.45, .57, p[1])})
 # 앞섶의 무늬 띠와 단추
@@ -38,7 +35,7 @@ for k in (1, -1):
     for j, m in enumerate((RED, GOLD, COAT2)): M.add(tube(hoop(*(R0 + V(.014 * k, -.315 - j * .014, .12)), .019, .019, 11), .008, 6, m, hw, up=Y), sub=0)
     e = R0 + V(.014 * k, -.35, .12)
     for q in (-1, 0, 1): S([e, e + V(.014 * q, -.03, .004), e + V(.018 * q, -.06, 0)], .013, HAIR, hw, up=V(0, 0, 1))
-M.add(tube([(math.sin(a) * .109, HB + .2, math.cos(a) * .128 - .002) for a in np.linspace(0, 2 * pi, 27)], .013, 6, COAT2, 'head', up=Y, flat=.45), sub=1)
-for i in range(16): a = i * 2 * pi / 16; M.add(boxp((math.sin(a) * .117, HB + .2, math.cos(a) * .137 - .002), (.013, .013, .005), GOLD if i % 2 else RED, 'head', rot('y', a) @ rot('z', pi / 4)), sub=0)
-for k in (1, -1): stud(M, (.1 * k, HB + .05, .004), (k, 0, .1), 'head', GLOW, .012)
+B = band(M, .196, COAT2, .011, .005)
+for i in range(18): a = i * 2 * pi / 18; M.add(boxp(B(a, .008), (.014, .014, .006), GOLD if i % 2 else RED, 'head', rot('y', a) @ rot('z', pi / 4)), sub=0, sharp=30)
+ears(M, GLOW, .012)
 save(M, 'anuk', C)

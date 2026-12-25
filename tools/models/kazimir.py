@@ -30,9 +30,9 @@ for i in range(3):
 S = hair(M, 'swept', -.01, .006, 111, .0, 3, 15, .02); T0 = V(0, HB + .03, -.135); tress(M, T0, [(.03, HB - .05, -.16), (.06, HB - .17, -.15), (.05, HB - .3, -.16)], .026, 6, .018, 21); M.add(tube([T0 + V(math.sin(a) * .03, -.012, math.cos(a) * .026) for a in np.linspace(0, 2 * pi, 13)], .011, 6, RED, 'h1', up=Y), sub=0)
 for k in (1, -1): M.add(tube(cr([T0, T0 + V(.05 * k, .02, -.02), T0 + V(.055 * k, -.025, -.018), T0], 4), .012, 6, RED, 'h1', flat=.3), sub=1)
 # 비스듬한 납작 모자와 깃털
-q = rot('z', -.2) @ rot('x', -.1); hc = V(.008, HB + .232, -.012)
-for p, m in (([(.1, .0), (.15, -.004), (.182, .006), (.186, .014), (.15, .008), (.1, .014)], COAT2), ([(.103, .006), (.106, .03), (.108, .085), (.1, .098), (.05, .092), (0, .09)], COAT2), ([(.108, .012), (.112, .014), (.112, .04), (.107, .042)], RED)): z = lathe(p, 30, mat=m, w='head'); z.v = (z.v * V(1, 1, 1.14)) @ q.T + hc; M.add(z, sub=1 if m == COAT2 else 0)
-M.add(tube([hc + q @ V(math.sin(a) * .184, .011, math.cos(a) * .21) for a in np.linspace(0, 2 * pi, 33)], .005, 5, GOLD, 'head', up=Y), sub=0); die(hc + q @ V(.105, .034, .055), .034, 'head', q @ rot('y', 1.0) @ rot('x', .3), LACE, (5, 3, 1))
+q = rot('z', -.15) @ rot('x', -.07); hc = V(.006, HB + .252, -.01)
+for p, m in (([(.1, .0), (.15, -.004), (.182, .006), (.186, .014), (.15, .008), (.1, .014)], COAT2), ([(.112, .004), (.113, .03), (.113, .082), (.105, .096), (.05, .09), (0, .088)], COAT2), ([(.112, .012), (.118, .014), (.118, .04), (.112, .042)], RED)): z = lathe(p, 30, mat=m, w='head'); z.v = (z.v * V(1, 1, 1.14)) @ q.T + hc; M.add(z, sub=1 if m == COAT2 else 0)
+M.add(tube([hc + q @ V(math.sin(a) * .184, .011, math.cos(a) * .21) for a in np.linspace(0, 2 * pi, 33)], .005, 5, GOLD, 'head', up=Y), sub=0); die(hc + q @ V(.103, .03, .072), .034, 'head', q @ rot('y', 1.0) @ rot('x', .3), LACE, (5, 3, 1))
 for i in range(3): b = hc + q @ V(.1, .03, .02); leafp(M, b, b + q @ V(.05 - i * .02, .15 - i * .02, -.09 - i * .03), 'head', [GLOW, COAT, GOLD][i], .02, q @ V(1, 0, .3))
-stud(M, (-.099, HB + .05, .002), (-1, 0, .1), 'head', GLOW, .009)
+ears(M, GLOW)
 save(M, 'kazimir', C)
