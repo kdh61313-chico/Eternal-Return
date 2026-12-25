@@ -20,7 +20,7 @@ aw = lambda p: torso(p) if p[1] > 1.0 else {'hips': ss(.72, 1.0, p[1]), 'cfL': (
 M.add(Part(v, f, LEATH, aw), solid=.012, inner=BELT)
 for k in (1, -1): M.add(tube(cr([(k * w, y, z - .28 * w * w / .1 + .008) for y, w, z, _ in AP], 2), .0045, 5, GOLD, aw), sub=0); M.add(tube(cr([(.06 * k, 1.36, .15), (.082 * k, 1.43, .12), (.085 * k, 1.49, .05), (.06 * k, 1.5, -.05)], 4), .013, 6, LEATH, torso, flat=.3), sub=1)
 for x, m, l in ((-.05, STEEL, .11), (-.02, BRASS, .13), (.012, STEEL, .1), (.044, LEATH, .12)): M.add(tube([(x, .97, .18), (x * 1.05, .97 + l * .6, .162), (x * 1.08, .97 + l, .16)], .006, 6, m, 'hips'), sub=0)
-M.add(boxp((0, .955, .19), (.15, .07, .018), BELT, 'hips', rot('x', -.3)), sub=0, bevel=.007, sharp=45); belt(M, 1.075, .136, .11, w=torso)
+M.add(boxp((0, .955, .19), (.15, .07, .018), BELT, 'hips', rot('x', -.3)), sub=0, bevel=.007, sharp=45); belt(M, 1.075, .152, .122, w=torso)
 cuffs(M, LEATH, GOLD, RED, .985, .93); boots(M, BOOT, LINE, GOLD, .52, 3)
 # 목걸이: 유리 구슬 줄
 for i, a in enumerate(np.linspace(-1.1, 1.1, 9)): M.add(lathe([(0, -.012), (.0085, -.0085), (.012, 0), (.0085, .0085), (0, .012)], 10, (math.sin(a) * .1, 1.43 + .055 * (1 - math.cos(a)) * 1.2, .06 + math.cos(a) * .075), mat=[GLOW, RED, STEEL][i % 3], w='chest'), sub=1)

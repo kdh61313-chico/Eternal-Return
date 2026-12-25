@@ -1,5 +1,5 @@
 # 이그나(굴뚝 청소부): 숯색 짧은 재킷, 끝이 불씨처럼 물든 머리, 보안경, 허리의 불씨통. 실행: python igna.py <저장소 경로>
-import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from body import *
+import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from wear import *
 M = Model(bones([('bell', 'hips', (-.17, 1.02, -.05)), ('h1', 'head', (0, 1.8, -.13)), ('h2', 'h1', (0, 1.62, -.21))]))
 C = {SKIN: (0xe9b48e, .3), HAIR: (0x3a3036, .6), HAIR2: (0x251d22, .4), COAT: (0x2c2a2e, .1), HAIR3: (0xe8662a, .9), GOLD: (0xc8803c, .9), LACE: (0xe6dccb, 0), LINE: (0xc9501f, 0), LEATH: (0x6d4128, .5), SHIRT: (0xddd0bb, 0), PANT: (0x4b423f, .1), BOOT: (0x2a2220, .6), BRASS: (0xd89448, 1), GLOVE: (0x7a4a2a, .4), STEEL: (0x8d949a, 1), BELT: (0x55321f, .5), SOLE: (0x141214, 0), COAT2: (0x3b373a, 0), RED: (0xe0561f, 0), GLOW: (0xffb04a, 0)}
 common(M, SHIRT, LEATH, PANT, .5, False, GLOVE)
@@ -62,10 +62,10 @@ hw = lambda p: {'h1': ss(1.64, 1.74, p[1]), 'h2': 1 - ss(1.64, 1.74, p[1])}
 M.add(tube([(math.sin(a) * .027, HB + .232 + math.cos(a) * .02, -.137 + math.cos(a) * .018) for a in np.linspace(0, 2 * pi, 13)], .012, 6, RED, 'head'), sub=0)
 for d, l, y in ((-.05, .3, .0), (-.02, .37, .02), (.02, .35, .01), (.052, .28, 0), (0, .25, .035)): P = [(d * .3, HB + .235, -.135), (d, HB + .25 + y, -.19), (d * 1.9, HB + .17, -.235), (d * 2.4, HB + .235 - l, -.23)]; S(P, .034, HAIR, hw, up=V(0, 0, -1)); S([V(*q) + V(.012, .002, -.012 if n else 0) for n, q in enumerate(P)], .015, HAIR3, hw, up=V(0, 0, -1))
 # 이마에 올려 쓴 보안경
-GY = HB + .213; M.add(tube([(math.sin(a) * .107, GY + .012 - math.cos(a) * .012, math.cos(a) * .127 - .003) for a in np.linspace(0, 2 * pi, 25)], .013, 6, BELT, 'head', up=Y, flat=.5), sub=1)
+B = band(M, .222, BELT, .011, .005)
 for k in (1, -1):
-    q = rot('y', k * .33) @ rot('x', -.32); c = V(k * .04, GY + .004, .122)
-    for p, m, sb in (([(0, 0), (.035, 0), (.037, .008), (.034, .022), (.027, .024)], BRASS, 0), ([(0, .018), (.027, .02), (.02, .026), (0, .028)], GLOW, 1)): z = lathe(p, 16, axis='z', mat=m, w='head'); z.v = z.v @ q.T + c; M.add(z, sub=sb, sharp=40)
-M.add(tube([(-.013, GY + .004, .142), (0, GY + .008, .147), (.013, GY + .004, .142)], .006, 6, BRASS, 'head', up=Y), sub=0)
+    q = rot('y', k * .36) @ rot('x', -.3); c = B(k * .37, .002)
+    for p, m in (([(.028, 0), (.038, .003), (.036, .024), (.029, .027), (.027, .006)], BRASS), ([(.012, .0245), (.028, .018), (0, .01)][::-1], RED), ([(.013, .024), (.008, .027), (0, .0275)], GLOW)): z = lathe(p, 18, axis='z', mat=m, w='head'); z.v = z.v @ q.T + c; M.add(z, sub=0, sharp=40)
+M.add(tube([B(-.12, .016), B(0, .02), B(.12, .016)], .006, 6, BRASS, 'head'), sub=0)
 for k in (1, -1): e = V(k * .093, HB + .068, 0); M.add(tube([e + V(0, math.cos(a) * .011 - .008, math.sin(a) * .011) for a in np.linspace(0, 2 * pi, 13)], .0024, 5, GOLD, 'head', up=V(1, 0, 0)), sub=0)
 headscale(M, .012); M.write(OUT + ('igna_lo.glb' if LOD else 'igna.glb'), C, KIND)

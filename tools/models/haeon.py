@@ -127,7 +127,7 @@ for k in (1, -1): q = Part(*skin([ring((0, y, 0), a, b, 8) for y, a, b in [(-.03
 def scalp(az, el, r=1.0):
     """머리 표면 위의 점. az 0은 앞, el 90은 정수리"""
     a, e = math.radians(az), math.radians(el); y = .15 + math.sin(e) * .125; hw = .092 * math.cos(e) ** .7; z = math.cos(a); return V(math.sin(a) * hw * r, HB + .15 + math.sin(e) * .126 * r, .0 + z * (.097 if z > 0 else .114) * math.cos(e) ** .7 * r)
-v, f = skin([ring((0, HB + y, .0), hw, zb, 24, 2.2, *g(d), False) for y, hw, zb, d in [(.045, .076, .078, 108), (.075, .083, .092, 98), (.11, .0895, .104, 84), (.15, .0925, .112, 66), (.185, .0925, .1155, 50)]], False); M.add(Part(v, [q[::-1] for q in f], HAIR2, 'head'), solid=.012, offset=0)
+v, f = skin([ring((0, HB + y, .0), hw, zb, 24, 2.2, *g(d), False) for y, hw, zb, d in [(.045, .076, .078, 108), (.075, .083, .092, 98), (.11, .0895, .104, 90), (.15, .0925, .112, 84), (.185, .0925, .1155, 78)]], False); M.add(Part(v, [q[::-1] for q in f], HAIR2, 'head'), solid=.012, offset=0)
 v, f = skin([ring((0, HB + y, -.004), hw, zb, 20, 2.1, zf=zf) for y, hw, zf, zb in [(.172, .09, .092, .112), (.2, .094, .096, .118), (.232, .086, .084, .11), (.26, .062, .058, .084), (.278, .03, .026, .044), (.282, .004, .004, .006)]], True, True, True); M.add(Part(v, outward(v, f), HAIR, 'head'))
 def lock(a, b, w, lift, mat=HAIR, side=0.0, n=7, th=.42, drop=0.0):
     pts = []; a, b = np.array(a), np.array(b); c = V(0, HB + .13, -.01); d = (a + b) / 2 - c; d /= np.linalg.norm(d); sd = np.cross(b - a, d); sd /= np.linalg.norm(sd) + 1e-9

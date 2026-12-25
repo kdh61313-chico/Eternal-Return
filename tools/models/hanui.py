@@ -18,7 +18,7 @@ v = np.array([V(x * w, y, z - 2.6 * (x * w) ** 2) for y, w, z in [(1.38, .07, .1
 aw = lambda p: torso(p) if p[1] > 1.0 else {'hips': ss(.72, 1.0, p[1]), 'cfL': (1 - ss(.72, 1.0, p[1])) * .5, 'cfR': (1 - ss(.72, 1.0, p[1])) * .5}
 M.add(Part(v, fs, COAT2, aw), solid=.011, inner=LINE); hexa((0, 1.31, .168), (0, 0, 1), .032, torso, RED); hexa((-.052, 1.282, .158), (-.2, 0, 1), .024, torso, GLOW); hexa((.052, 1.282, .158), (.2, 0, 1), .024, torso)
 for k in (1, -1): M.add(tube(cr([(.066 * k, 1.38, .155), (.085 * k, 1.45, .115), (.088 * k, 1.5, .03)], 4), .014, 6, COAT2, torso, flat=.3), sub=1); stud(M, (.066 * k, 1.375, .162), (0, 0, 1), torso, GOLD, .012)
-belt(M, 1.065, .152, .122, w=torso)
+v, f = skin([ring((0, 1.065 + dy, -.004), .168 + d, .134 + d, 20, 2.2) for dy, d in [(.022, -.006), (.024, .004), (-.024, .006), (-.027, -.004)]]); M.add(Part(v, outward(v, f), BELT, torso), sub=1)
 # 허리의 꿀단지와 붓
 E0 = V(-.235, .85, -.02)
 for p, m in (([(0, 0), (.04, 0), (.056, .02), (.06, .05), (.054, .08), (.04, .094), (0, .095)], RED), ([(.04, .092), (.046, .098), (.046, .112), (.036, .116), (0, .118)], LEATH), ([(0, .115), (.05, .116), (.056, .122), (.048, .13), (.012, .138), (0, .138)], COAT)): M.add(lathe(p, 16, E0, mat=m, w='bell'), sub=1)
@@ -41,11 +41,11 @@ for k in (1, -1):
     for q in (-1, 0, 1): S([e, e + V(.014 * q, -.03, .004), e + V(.02 * q, -.07, 0)], .014, HAIR3 if q else HAIR, hw, up=V(0, 0, 1))
     flower(M, e + V(0, .004, .022), (0, 0, 1), hw, SHIRT, GOLD, .022, 2, 5)
 # 챙 넓은 밀짚모자, 띠, 꽃, 걷어 올린 망사
-qh = rot('x', -.2); hc = V(0, HB + .225, -.03)
-for p, m, sb in (([(.09, .012), (.105, .0), (.17, -.012), (.235, -.03), (.252, -.022), (.236, -.016), (.17, .004), (.105, .018)], RED, 1), ([(.1, .006), (.106, .03), (.1, .07), (.082, .092), (.04, .1), (0, .1)], RED, 1), ([(.107, .008), (.112, .012), (.112, .036), (.106, .042)], COAT2, 0)): z = lathe(p, 30, mat=m, w='head'); z.v = (z.v * V(1, 1, 1.14)) @ qh.T + hc; M.add(z, sub=sb)
-for r, y in ((.14, -.003), (.175, -.01), (.21, -.021), (.24, -.026)): M.add(tube([hc + qh @ V(math.sin(a) * r, y + .006, math.cos(a) * r * 1.14) for a in np.linspace(0, 2 * pi, 33)], .0032, 4, LINE, 'head', up=Y), sub=0)
-for y in (.05, .066, .082): M.add(tube([hc + qh @ V(math.sin(a) * (.108 - (y - .04) * .4), y, math.cos(a) * (.108 - (y - .04) * .4) * 1.14) for a in np.linspace(0, 2 * pi, 27)], .003, 4, LINE, 'head', up=Y), sub=0)
-for i, a in enumerate((.7, 1.0, 1.3)): flower(M, hc + qh @ V(math.sin(a) * .118, .026, math.cos(a) * .13), qh @ V(math.sin(a), .3, math.cos(a)), 'head', [SHIRT, GLOW, SHIRT][i], GOLD, .03 - .005 * (i != 1), 2, 6)
+qh = rot('x', -.2); hc = V(0, HB + .236, -.014)
+for p, m, sb in (([(.09, .012), (.105, .0), (.17, -.012), (.235, -.03), (.252, -.022), (.236, -.016), (.17, .004), (.105, .018)], RED, 1), ([(.1, .006), (.106, .03), (.1, .07), (.082, .092), (.04, .1), (0, .1)], RED, 1), ([(.107, .008), (.112, .012), (.112, .036), (.106, .042)], COAT2, 0)): z = lathe(p, 30, mat=m, w='head'); z.v = (z.v * V(1, 1, 1.26)) @ qh.T + hc; M.add(z, sub=sb)
+for r, y in ((.14, -.003), (.175, -.01), (.21, -.021), (.24, -.026)): M.add(tube([hc + qh @ V(math.sin(a) * r, y + .006, math.cos(a) * r * 1.26) for a in np.linspace(0, 2 * pi, 33)], .0032, 4, LINE, 'head', up=Y), sub=0)
+for y in (.05, .066, .082): M.add(tube([hc + qh @ V(math.sin(a) * (.108 - (y - .04) * .4), y, math.cos(a) * (.108 - (y - .04) * .4) * 1.26) for a in np.linspace(0, 2 * pi, 27)], .003, 4, LINE, 'head', up=Y), sub=0)
+for i, a in enumerate((.7, 1.0, 1.3)): flower(M, hc + qh @ V(math.sin(a) * .118, .026, math.cos(a) * .142), qh @ V(math.sin(a), .3, math.cos(a)), 'head', [SHIRT, GLOW, SHIRT][i], GOLD, .03 - .005 * (i != 1), 2, 6)
 bee(hc + qh @ V(-.15, .02, .1), 'head', 1.2, -.7)
 for a in np.linspace(1.5, 2 * pi - 1.5, 12 if LOD else 26): M.add(tube(cr([hc + qh @ V(math.sin(a) * .235, -.02, math.cos(a) * .262), V(math.sin(a) * .2, HB + .05, math.cos(a) * .215 - .03), V(math.sin(a) * .17, HB - .05, math.cos(a) * .19 - .03)], 3), .003 if LOD else .0017, 4, SHIRT, 'head'), sub=0)
 for t, y, r in ((.4, .1, .21), (.7, .02, .187), (1, -.05, .172)) if LOD else ((0, .14, .219), (0, .1, .21), (0, .06, .2), (0, .02, .19), (0, -.015, .18), (0, -.05, .172)): M.add(tube([(math.sin(a) * r, HB + y, math.cos(a) * r * 1.09 - .03) for a in np.linspace(1.5, 2 * pi - 1.5, 21)], .0028 if LOD or y < -.04 else .0017, 4, SHIRT, 'head', up=Y), sub=0)

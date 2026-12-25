@@ -16,7 +16,7 @@ for k in (1, -1):
 for y, z, x in ((1.36, .146, .052), (1.28, .139, .05), (1.2, .119, .046), (1.12, .107, .044)):
     for k in (1, -1): stud(M, (x * k, y, z - .002), (.12 * k, 0, 1), torso, RED, .0135, .009); stud(M, (x * k, y, z + .006), (.12 * k, 0, 1), torso, GOLD, .005, .004)
     M.add(tube([(-x, y, z + .001), (0, y - .008, z + .007), (x, y, z + .001)], .0038, 5, GOLD, torso, up=Y), sub=0)
-belt(M, 1.065, .14, .113, mat=LEATH, w=torso)
+belt(M, 1.065, .16, .127, mat=LEATH, w=torso)
 # 짧은 망토: 왼쪽 어깨에서 비스듬히, 가운데를 큰 봉랍으로 여민다
 v, f = skin([ring((0, y, -.014), a, b, 29, 2.0, *g(d), False) for y, a, b, d in [(1.515, .088, .082, 20), (1.49, .155, .116, 22), (1.44, .232, .156, 27), (1.36, .262, .184, 34), (1.27, .284, .206, 42), (1.215, .294, .216, 47), (1.2, .296, .218, 48)]], False)
 M.add(Part(v, [q[::-1] for q in f], [LINE if i // 28 == 5 else (GOLD if i % 28 in (0, 27) else COAT) for i in range(len(f))], yw), solid=.011, inner=LINE)

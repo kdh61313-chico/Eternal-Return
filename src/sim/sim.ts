@@ -19,7 +19,8 @@ const BUFFER = 0.4;
 export interface Actor extends Unit { kind: 'actor'; name: string; lo: Loadout; bot: Brain | null; human: boolean; autoUp: boolean; autoLoot: boolean; stats: Stats; level: number; xp: number; pts: number; sk: Record<'Q' | 'W' | 'E' | 'R', number>; cd: Record<Key, number>; sec: number; bag: Map<number, number>; cons: number[]; equip: ({ id: number; tune: number } | null)[]; order: Order; path: Vec[]; pathAt: number; atkAt: number; atkTarget: number; combatAt: number; hurtAt: number; hurtBy: number; channel: Channel | null; gauge: number; kills: number; assists: number; dealt: number; streak: number; deadAt: number; reviveAt: number; revived: boolean; dash: Dash | null; vel: Vec; hist: Vec[]; echo: number; standAt: number; crafted: Set<number>; reward: { opts: string[]; kind: string; until: number } | null; lineBonus: number; trailAt: number; peek: { d: number; until: number } | null; threadHit: number; place: number; down: number; downs: number; downBy: number; helper: number; ccN: number; mas: Record<D.Mas, number>; fork: number; combo: { uid: number; n: number }; buf?: { k: Key; x: number; z: number; until: number } | null; resume?: Vec | null; spree?: number; spreeAt?: number }
 export interface Beast extends Unit { kind: 'beast'; type: number; home: Vec; camp: number; target: number; atkAt: number; reviveAt: number; atk: number; born: number; weak: number; weakAt: number; owner: number; endAt: number; xp: number; sec: number; hitBy: Map<number, number> }
 interface Dash { dx: number; dz: number; left: number; sp: number; touch?: (u: Unit) => boolean; hits: Set<number>; ghost?: boolean }
-export interface Proj extends Vec { id: number; dx: number; dz: number; sp: number; left: number; r: number; team: number; src: Actor; pierce: boolean; homing: number; look: string; hits: Set<number>; onHit: (u: Unit, p: Proj) => void; onPass?: (p: Proj) => void }
+export interface Proj extends Vec { born: number; id: number; dx: number; dz: number; sp: number; left: number; r: number; team: number; src: Actor; pierce: boolean; homing: number; look: string; hits: Set<number>; onHit: (u: Unit, p: Proj) => void; onPass?: (p: Proj) => void }
+export interface Warn extends Vec { id: number; shape: 'line' | 'circle' | 'cone'; ang: number; len: number; w: number; born: number; hit: number; team: number }
 export interface Zone extends Vec { id: number; look: 'mirror' | 'trap' | 'oil' | 'ward' | 'bag' | 'chest' | 'pad' | 'willow' | 'star' | 'ash' | 'rain' | 'storm' | 'post' | 'dome' | 'whirl' | 'frame' | 'shards' | 'slick' | 'stage' | 'honey' | 'hive' | 'door' | 'vault' | 'squib' | 'kite' | 'bread' | 'flour' | 'oven' | 'icewall' | 'doll' | 'troupe' | 'piton'; pair?: number; held?: number[]; face?: number; dmg?: number; follow?: number; vx?: number; vz?: number; ready?: number; r: number; until: number; team: number; src: number; items?: number[]; used?: boolean; see?: number; st?: number }
 export interface Obj extends Vec { id: number; kind: D.ObjKind; d: number; at: number; state: 'soon' | 'beast' | 'ring' | 'pick' | 'done'; need: number; prog: number; team: number; uid: number; contested: boolean }
 export interface Ev { k: string; x: number; z: number; [k: string]: any }
@@ -52,7 +53,7 @@ export const VISION = 17;
 
 export class Sim {
   tasks: Task[][] = []; taskN = 0; happen: Happen | null = null; happenN = 0; cardN = 0; /** 카드, 의뢰, 사건에 쓰는 난수. 싸움의 난수와 섞이지 않게 따로 둔다 */ xr: Rng;
-  world = new World(); rng: Rng; t = 0; tick = 0; actors: Actor[] = []; beasts: Beast[] = []; projs: Proj[] = []; zones: Zone[] = []; events: Ev[] = [];
+  world = new World(); rng: Rng; t = 0; tick = 0; actors: Actor[] = []; beasts: Beast[] = []; projs: Proj[] = []; /** 곧 떨어질 공격. 봇이 보고 피한다 */ warns: Warn[] = []; private warnId = 0; zones: Zone[] = []; events: Ev[] = [];
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
   phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
@@ -174,9 +175,9 @@ export class Sim {
   revive(a: Actor, p: Vec) { const o = this.world.nearestOpen(p); a.x = o.x; a.z = o.z; a.alive = true; a.hp = a.maxHp * 0.7; a.gauge = 0; a.down = 0; a.downs = 0; a.reviveAt = 0; a.path = []; a.order = { t: 'none' }; a.hist = []; this.giveShield(a, 200, 4); this.ev('revive', a, { uid: a.uid, s: a.name, all: 1 }); }
   // ───────── 투사체, 범위
   shoot(src: Actor, ang: number, o: { sp: number; range: number; r: number; look: string; pierce?: boolean; homing?: number; onHit: Proj['onHit']; onPass?: Proj['onPass']; from?: Vec }) {
-    const p = o.from ?? src; this.projs.push({ id: this.uid++, x: p.x, z: p.z, dx: Math.sin(ang), dz: Math.cos(ang), sp: o.sp, left: o.range, r: o.r, team: src.team, src, pierce: !!o.pierce, homing: o.homing ?? 0, look: o.look, hits: new Set(), onHit: this.keep(o.onHit), onPass: o.onPass && this.keep(o.onPass) });
+    const p = o.from ?? src; this.projs.push({ id: this.uid++, born: this.t, x: p.x, z: p.z, dx: Math.sin(ang), dz: Math.cos(ang), sp: o.sp, left: o.range, r: o.r, team: src.team, src, pierce: !!o.pierce, homing: o.homing ?? 0, look: o.look, hits: new Set(), onHit: this.keep(o.onHit), onPass: o.onPass && this.keep(o.onPass) });
   }
-  tele(a: Actor | null, shape: 'line' | 'circle' | 'cone', p: Vec, ang: number, len: number, w: number, dur: number, look = '') { this.ev('tele', p, { shape, ang: +ang.toFixed(3), len, w, dur, team: a?.team ?? -1, look }); }
+  tele(a: Actor | null, shape: 'line' | 'circle' | 'cone', p: Vec, ang: number, len: number, w: number, dur: number, look = '') { if (look !== 'rewind' && look !== 'parcel' && look !== 'ring') this.warns.push({ id: ++this.warnId, shape, x: p.x, z: p.z, ang, len, w, born: this.t, hit: this.t + dur, team: a?.team ?? -1 }); this.ev('tele', p, { shape, ang: +ang.toFixed(3), len, w, dur, team: a?.team ?? -1, look }); }
   inLine(p: Vec, ang: number, len: number, w: number, u: Unit) { const dx = u.x - p.x, dz = u.z - p.z, f = dx * Math.sin(ang) + dz * Math.cos(ang), s = Math.abs(dx * Math.cos(ang) - dz * Math.sin(ang)); return f > -0.5 && f < len + u.radius && s < w / 2 + u.radius; }
   area(a: Actor, test: (u: Unit) => boolean, dmg: number, after?: (u: Unit) => void, look = 'hit') { let n = 0; for (const u of [...this.foes(a.team)]) if (test(u)) { this.hit(a, u, dmg, true, look); n++; if (u.alive) after?.(u); this.onSkillHit(a, u); } return n; }
   /** 부채꼴 안에 있는지. half는 반각 */
@@ -419,6 +420,7 @@ export class Sim {
     this.downStep(); if (this.rule === 'std') { this.freezeStep(); this.objStep(); } else modeStep(this); extraStep(this); this.tramStep();
     if (this.tick % 3 === 0) this.visionStep();
     const turn = this.tick % 2 ? this.actors : this.actors.slice().reverse(); // 먼저 움직이는 쪽이 유리하지 않게 순서를 번갈아 바꾼다
+    if (this.warns.length) this.warns = this.warns.filter(q => q.hit > this.t);
     for (const a of turn) if (a.bot && a.alive) think(this, a);
     for (const a of turn) this.actorStep(a);
     for (const b of this.beasts) this.beastStep(b);

@@ -37,8 +37,8 @@ for d in (0, .018, .036): cord(M, [(.2 + d * .3, 1.5 - d, .05), (.255, 1.44 - d,
 S = hair(M, 'spike', .045, .022, 13, .06, 2, 17)
 for x, l in ((-.05, .05), (-.02, .075), (.015, .08), (.05, .055)): S([(x * .5, HB + .272, .03), (x, HB + .29 + l * .3, .035), (x * 1.6, HB + .285 + l, .0), (x * 2, HB + .27 + l, -.03)], .024, HAIR if x < 0 else HAIR3)
 # 이마의 둥근 물안경
-GY = HB + .222; M.add(tube([(math.sin(a) * .11, GY + .01, math.cos(a) * .131 - .003) for a in np.linspace(0, 2 * pi, 25)], .014, 6, BELT, 'head', up=Y, flat=.5), sub=1)
-q = rot('x', -.36); c = V(0, GY, .125)
+B = band(M, .224, BELT, .012, .005)
+q = rot('x', -.36); c = B(0, -.004)
 for p, m, sb in (([(.05, 0), (.058, .004), (.058, .022), (.048, .028), (.046, .018)], BRASS, 0), ([(0, .02), (.047, .02), (.03, .03), (0, .034)], GLOW, 1)): z = lathe(p, 22, axis='z', mat=m, w='head'); z.v = (z.v * V(1.25, .8, 1)) @ q.T + c; M.add(z, sub=sb, sharp=40)
 for d in range(6): a = d * pi / 3; stud(M, c + q @ V(math.cos(a) * .067, math.sin(a) * .043, .022), q @ V(0, 0, 1), 'head', STEEL, .0055)
 save(M, 'haemu', C)
