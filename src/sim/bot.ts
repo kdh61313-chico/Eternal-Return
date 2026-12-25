@@ -1,4 +1,4 @@
-import { botEight, fleeEight } from './eight.ts';
+import { botEight, fleeEight } from './eight.ts'; import { botTen, fleeTen } from './ten.ts';
 import { botSix, botWeapon, fleeSix } from './six.ts';
 import * as D from './data.ts';
 import { CENTER, CHARS, DISTRICTS, ITEMS, type Key } from './data.ts';
@@ -9,12 +9,13 @@ import { surfOf, dist, districtAt, districtCenter, type Rng, type Vec } from './
 export interface Brain { /** 시험에서 옛 판단과 견줄 때만 쓴다. 끌 것의 합: 1 피하기, 2 거리, 4 표적과 회복, 8 후퇴, 16 막판 판단 */ dull?: number; chase?: { uid: number; since: number; q: number }; giveUp?: { uid: number; until: number }; lampAt?: number; pickAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
 export const newBrain = (r: Rng, skill: number): Brain => ({ style: r.int(3) as 0, skill, next: r.next(), empty: new Map(), ping: null, route: [], pos: { x: 0, z: 0 }, stuck: 0, roam: null, roamAt: 0, fleeUntil: 0, castAt: 0, goal: '' });
-const REACT = [0.55, 0.34, 0.2], ERR = [2.2, 1.1, 0.45], CASTGAP = [1.5, 0.8, 0.4];
+/** 난이도별 솜씨: 0 쉬움, 1 보통, 2 어려움, 3 매우 어려움 */
+const REACT = [0.75, 0.34, 0.2, 0.13], ERR = [2.9, 1.1, 0.45, 0.2], CASTGAP = [2.2, 0.8, 0.4, 0.22];
 const power = (a: Actor) => (0.25 + a.hp / a.maxHp) * (1 + a.level * 0.09 + a.equip.reduce((s, e) => s + (e ? 0.1 + ITEMS[e.id].tier * 0.11 : 0), 0));
 
 /** 지금 살아 있는 팀이 시간대에 비해 적으면 신중해진다. 장비를 갖추기 전에는 싸움을 아끼고, 마지막 구역에서는 물러서지 않는다 */
 export function caution(s: Sim) { const m = s.t / s.T.k / 60, want = m < 6 ? 1 : m < 18 ? 1 - (m - 6) * 0.03 : m < 26 ? 0.64 - (m - 18) * 0.03 : m < 30 ? 0.4 - (m - 26) * 0.04 : 0, have = s.teams.filter(q => q.alive).length / s.teams.length; return (m < 30 && s.size === 3 ? 1.25 : 1) * Math.max(1, 1.7 - m * 0.03) * (1 + Math.max(0, Math.min(1, (want - have) * 4 + 0.4)) * (m < 30 ? 4 : 0)); }
-const NOTICE = [0.5, 0.3, 0.2], NERVE = [0.25, 0.55, 0.85];
+const NOTICE = [0.7, 0.3, 0.2, 0.13], NERVE = [0.1, 0.55, 0.85, 0.96];
 /** 같은 공격을 같은 봇이 볼 때 늘 같은 값. 0~1 */
 const luck = (id: number, uid: number) => { const h = Math.imul(id * 73856093 ^ uid * 19349663, 0x5bd1e995); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 /** 예고된 자리나 날아오는 것을 보고 비켜선다. 난이도에 따라 알아차리는 때와 확률이 다르고, 못 벗어날 공격은 무시하고 싸운다 */
@@ -144,7 +145,7 @@ function use(s: Sim, a: Actor, u: Unit | undefined, escape = false) {
   const away = (k: Key) => { if (!s.canCast(a, k)) return false; const an = Math.atan2(a.x - u.x, a.z - u.z), ok = s.cast(a, k, a.x + Math.sin(an) * 6, a.z + Math.cos(an) * 6); if (ok) b.castAt = s.t + CASTGAP[b.skill]; return ok; };
   const g = a.lo.gadget, hurt = a.hp / a.maxHp; if (big && s.canCast(a, 'F')) { if ((g === 2 && hurt < 0.45 && q < 9) || (g === 1 && (escape || q > 6)) || (g === 0 && escape && hurt < 0.4) || (g === 3 && q < 6)) { s.cast(a, 'F', u.x, u.z); return; } }
   const ch = a.lo.char, w = a.lo.weapon, clear = s.world.clear(a.x, a.z, u.x, u.z, 'shot');
-  if (escape && (ch > 11 ? fleeEight : fleeSix)(s, a, u, q, c, away)) return; if (escape) { if (ch === 1 && q < 9 && away('E')) return; if (ch === 0 && q < 5 && (c('W') || c('Q'))) return; if (ch === 2 && q < 7 && (c('W') || c('Q') || away('E'))) return; if (ch === 3 && q < 8 && (away('E') || (q < 5 && c('W')))) return; if (ch === 4 && u && q < 6 && c('E')) return; if (ch === 5 && ((hurt < 0.45 && q < 8 && c('R')) || (q < 8 && away('E')) || (q < 5 && w === 10 && c('D')))) return; if (w === 8 && q < 4 && c('D')) return; if (w === 4 && away('D')) return; if (ch === 1 && clear && c('Q')) return; return; }
+  if (escape && (ch > 19 ? fleeTen : ch > 11 ? fleeEight : fleeSix)(s, a, u, q, c, away)) return; if (escape) { if (ch === 1 && q < 9 && away('E')) return; if (ch === 0 && q < 5 && (c('W') || c('Q'))) return; if (ch === 2 && q < 7 && (c('W') || c('Q') || away('E'))) return; if (ch === 3 && q < 8 && (away('E') || (q < 5 && c('W')))) return; if (ch === 4 && u && q < 6 && c('E')) return; if (ch === 5 && ((hurt < 0.45 && q < 8 && c('R')) || (q < 8 && away('E')) || (q < 5 && w === 10 && c('D')))) return; if (w === 8 && q < 4 && c('D')) return; if (w === 4 && away('D')) return; if (ch === 1 && clear && c('Q')) return; return; }
   if (q < 19 && clear) { const ultOk = big && (u.hp / u.maxHp < 0.75 || b.style === 0);
     if (ch === 0) { if (ultOk && q < 9 && c('R', 0.8)) return; if (q > 4 && q < 10 && big && c('E', 0.2)) return; if (q < 5.4 && c('Q', 0.25)) return; if (q < 4.5 && c('W')) return; }
     if (ch === 1) { if (ultOk && q < 15 && c('R', 0.6)) return; if (big && q < 4 && away('E')) return; if (q < 9 && s.canCast(a, 'Q') && c('W')) return; if (q < 12.5 && c('Q', q / 40 + 0.12)) return; }
@@ -152,7 +153,7 @@ function use(s: Sim, a: Actor, u: Unit | undefined, escape = false) {
     if (ch === 3) { const ht = a.heat ?? 0; if (big && q < 4.6 + ht * 0.02 && (ht > 65 || (ht > 35 && u.hp / u.maxHp < 0.35)) && c('R')) return; if (big && q > 3.4 && q < 7.5 && c('E', 0.3)) return; if (q < 4.2 && c('Q', 0.22)) return; if (big && q < 6 && c('W', 0.2)) return; }
     if (ch === 4) { const wet = s.zones.find(z => z.look === 'rain' && z.src === a.uid && dist(z, u) < z.r + 0.6 && z.until > s.t + 0.7); if (ultOk && q < 9 && c('R', 0.5)) return; if (q < 10 && wet && c('W', 0.5)) return; if (big && q < 4 && c('E')) return; if (q < 9.5 && c('Q', 0.35)) return; if (q < 10 && a.cd.Q > s.t + 2.5 && !wet && c('W', 0.6)) return; }
     if (ch === 5) { const low = big ? s.actors.filter(m => m.team === a.team && m.alive && !m.down).sort((x, y) => x.hp / x.maxHp - y.hp / y.maxHp)[0] : a, lh = low.hp / low.maxHp, dl = dist(low, a); if (big && (lh < 0.45 || (q < 3.8 && lh < 0.7)) && c('R')) return; if (big && lh < 0.8 && dl < 8 && s.canCast(a, 'W') && s.cast(a, 'W', low.x, low.z)) { b.castAt = s.t + CASTGAP[b.skill]; return; } if (low !== a && lh < 0.65 && dl < 10 && s.canCast(a, 'Q') && s.cast(a, 'Q', low.x, low.z)) { b.castAt = s.t + CASTGAP[b.skill]; return; } if (q < 10.5 && c('Q', q / 28)) return; if (big && q < 3.2 && c('E')) return; if ((w === 10 && q < 3.8) || (w === 11 && q < 6)) { c('D', 0.15); return; } }
-    if (ch > 5 && (ch > 11 ? botEight : botSix)(s, a, u, q, big, ultOk, c, (k, p) => { if (!s.canCast(a, k) || !s.cast(a, k, p.x, p.z)) return false; b.castAt = s.t + CASTGAP[b.skill]; return true; })) return; if (w > 11) { botWeapon(a, q, c); return; }
+    if (ch > 5 && (ch > 19 ? botTen : ch > 11 ? botEight : botSix)(s, a, u, q, big, ultOk, c, (k, p) => { if (!s.canCast(a, k) || !s.cast(a, k, p.x, p.z)) return false; b.castAt = s.t + CASTGAP[b.skill]; return true; })) return; if (w > 11) { botWeapon(a, q, c); return; }
     if ((w === 8 && q < 3.6 && big) || (w === 9 && q < 8.5)) { c('D', 0.35); return; }
     if ((w === 0 && q < 4.2) || (w === 1 && q < 6 && q > 1.5) || (w === 2 && q < 17 && q > 4) || (w === 3 && q < 9) || (w === 4 && q < 5.5) || (w === 5 && q < 3.2) || (w === 6 && q < 5) || (w === 7 && q < 7.5 && q > 2.6)) c('D', w === 2 ? 0.45 + q / 55 : 0.15); }
 }

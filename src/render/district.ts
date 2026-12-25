@@ -9,6 +9,7 @@ const box = (w: number, h: number, d: number) => new T.BoxGeometry(w, h, d), cyl
 class Kit {
   solid: T.BufferGeometry[] = []; glow: T.BufferGeometry[] = []; private m = new T.Matrix4(); w = 0; d = 0; h = 0;
   constructor(public r: Rng) { }
+  at(x: number, z: number, ry: number) { this.m.makeRotationY(ry).setPosition(x, 0, z); }
   on(b: Block) { this.m.makeRotationY(b.rot).setPosition(b.x, 0, b.z); this.w = b.w; this.d = b.h; this.h = b.tall * 1.28; }
   private put(to: T.BufferGeometry[], g0: T.BufferGeometry, c: number, p: V, r: V = [0, 0, 0], s: V = [1, 1, 1]) { const g = g0.index ? g0.toNonIndexed() : g0; g.deleteAttribute('uv'); g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(...p), new T.Quaternion().setFromEuler(new T.Euler(...r)), new T.Vector3(...s))).applyMatrix4(this.m); const k = new T.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) k.toArray(a, i * 3); g.setAttribute('color', new T.BufferAttribute(a, 3)); to.push(g); }
   add(g: T.BufferGeometry, c: number, p: V, r?: V, s?: V) { this.put(this.solid, g, c, p, r, s); }
@@ -48,8 +49,17 @@ const LOOKS: Look[] = [
   (k, big) => { k.sides((z, q) => { k.add(box(k.w * 0.8, 0.9, 0.7), 0x4a2024, [0, 2.9, z + q * 0.35]); k.add(box(k.w * 0.7, 0.55, 0.06), 0xe0d0b0, [0, 2.9, z + q * 0.72]); for (let i = 0; i < 9; i++) { const x = (i / 8 - 0.5) * k.w * 0.76, on = (i * 7 + (q > 0 ? 1 : 3)) % 4; for (const y of [2.5, 3.3]) (on ? k.lit.bind(k) : k.add.bind(k))(ball(0.08, 6), on ? 0xffd080 : 0x4a4440, [x, y, z + q * 0.74]); } for (const x of [-1, 1]) for (let i = 0; i < 3; i++) k.add(cyl(0.16, 0.2, 2.3, 7), i % 2 ? 0x8a2430 : 0xb03040, [x * (k.w * 0.4 - i * 0.26), 1.3, z + q * 0.12]); }); if (big) { k.add(box(0.2, 3, 0.2), 0x3a2c2c, [-1.5, k.h + 1.5, 0]); k.add(box(0.2, 3, 0.2), 0x3a2c2c, [1.5, k.h + 1.5, 0]); k.add(box(3.6, 1.6, 0.24), 0x702834, [0, k.h + 2.4, 0]); for (const s of [1, -1]) { k.add(cyl(0.55, 0.42, 0.16, 16), 0xf0e4c8, [-0.75, k.h + 2.42, s * 0.18], [PI / 2, 0, 0]); k.add(cyl(0.55, 0.42, 0.16, 16), 0xd8a848, [0.75, k.h + 2.42, s * 0.18], [PI / 2, 0, 0]); for (const x of [-0.75, 0.75]) { for (const e of [-0.18, 0.18]) k.add(box(0.16, 0.08, 0.06), 0x2a1a1c, [x + e, k.h + 2.55, s * 0.28]); k.add(new T.TorusGeometry(0.2, 0.04, 5, 10, PI), 0x2a1a1c, [x, k.h + (x < 0 ? 2.32 : 2.16), s * 0.28], [0, 0, x < 0 ? PI : 0]); } } } else k.lit(cyl(0.3, 0.42, 0.7, 10), 0xf0c890, [0, k.h + 0.5, 0], [0.9, 0, 0.3]); },
 ];
 /** 구역마다 가장 큰 집은 멀리서도 보이는 상징이 되고, 나머지 집에도 같은 소재가 조금씩 붙는다 */
-export function dress(scene: T.Scene, w: World, quality: number) {
+/** 가로등에 다는 구역 깃발의 바탕색과 무늬색 */
+const FLAG: [number, number][] = [[0xb88430, 0x2f5a6c], [0x3f9a5c, 0xe8f4d8], [0xb8562c, 0x2c2e34], [0xe0d0a8, 0x40382e], [0x4c9cc4, 0xf0faff], [0xc43c34, 0xf4d488], [0x2f9c94, 0xe0f8f0], [0xa83c94, 0xf0c050], [0x1f6c70, 0xd86c40], [0x84a83c, 0xf4e8a0], [0x44549c, 0xd8e4ff], [0x8c2438, 0xe4c060], [0xc89838, 0xf8ecc8]];
+/** 거리의 소품. 부딪히지 않도록 가로등 기둥에 붙이거나 바닥에 붙인다 */
+function street(k: Kit, l: { x: number; z: number; ry: number; d: number }[], quality: number) {
+  l.forEach((p, i) => { if (!quality && i % 2) return; k.at(p.x, p.z, p.ry); const [a, b] = FLAG[p.d] ?? FLAG[0], s = p.d % 4;
+    for (const q of [1, -1]) { k.add(box(0.06, 0.06, 0.8), 0x2c2620, [0, 3.35, q * 0.42]); k.add(box(0.05, 1.25, 0.62), a, [0, 2.7, q * 0.46]); if (s === 0) k.add(cyl(0.19, 0.19, 0.07, 14), b, [0, 2.78, q * 0.46], [0, 0, PI / 2]); else if (s === 1) for (const y of [2.45, 2.75, 3.05]) k.add(box(0.07, 0.1, 0.62), b, [0, y, q * 0.46]); else if (s === 2) k.add(box(0.07, 0.34, 0.34), b, [0, 2.76, q * 0.46], [PI / 4, 0, 0]); else k.add(box(0.07, 1.25, 0.17), b, [0, 2.7, q * 0.46]); k.add(new T.ConeGeometry(0.31, 0.3, 4), a, [0, 1.95, q * 0.46], [PI, PI / 4, 0], [0.12, 1, 1.4]); }
+    k.add(cyl(0.3, 0.38, 0.26, 8), 0x2c2a2c, [0, 0.13, 0]); k.add(ring(0.31, 0.045, 14), a, [0, 0.27, 0], [PI / 2, 0, 0]); });
+}
+export function dress(scene: T.Scene, w: World, quality: number, lamps: { x: number; z: number; ry: number; d: number }[] = []) {
   const glow = new T.MeshBasicMaterial({ vertexColors: true });
+  { const k = new Kit(new Rng(7)); street(k, lamps, quality); if (k.solid.length) { const o = new T.Mesh(mergeGeometries(k.solid), cityMat(null, true)); o.castShadow = true; o.receiveShadow = true; scene.add(o); } }
   for (let d = 0; d < 12; d++) { const hs = w.blocks.filter(b => b.d === d && b.kind === 'house').sort((a, b) => b.w * b.h - a.w * a.h), k = new Kit(new Rng(d * 91 + 5)); hs.forEach((b, i) => { if (i > 1 && i % (quality ? 3 : 5) === 1) return; if (!quality && i > 7) return; k.on(b); LOOKS[d](k, i < 2); });
     for (const [l, m, sh] of [[k.solid, cityMat(null, true), true], [k.glow, glow, false]] as const) if (l.length) { const o = new T.Mesh(mergeGeometries(l), m); o.castShadow = o.receiveShadow = sh; scene.add(o); } }
 }
