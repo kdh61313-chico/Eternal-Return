@@ -76,7 +76,7 @@ export class Menu {
           h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `${RULES[last.rule].name} ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
           h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
         h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
-      h('span.ver', {}, '1.5')));
+      h('span.ver', {}, '1.6')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {
@@ -250,7 +250,7 @@ export class Menu {
       화면: () => [row('그래픽 품질', '다음 판부터 바뀝니다', pick(S.quality, ['가볍게', '보통', '높게'], i => { S.quality = i; })), row('자동 화질', '느려지면 해상도를 낮춰 부드럽게 유지합니다', sw('auto')), row('초당 화면 수', '낮추면 배터리와 발열이 줄어듭니다', pick([0, 60, 30].indexOf(S.fps), ['제한 없음', '60', '30'], i => { S.fps = [0, 60, 30][i]; })), row('밝기', '', bar('bright', 0.7, 1.5)), row('카메라 거리', '게임 중 휠로도 바꿉니다', bar('zoom', 0.75, 1.25)), row('화면 흔들림', '', sw('shake')), row('글자와 창 크기', '', bar('hud', 0.8, 1.2)), row('작은 지도 크기', '', bar('mini', 0.8, 1.4)), row('적 표시 색', '빨강과 초록이 비슷해 보이면 주황을 쓰세요', pick(S.palette, ['빨강', '주황'], i => { S.palette = i; }))],
       조작: () => touch ? [row('조준 보조', '가까운 적을 자동으로 겨눕니다', sw('assist')), row('버튼 크기', '', bar('btn', 0.75, 1.25)), row('자동 줍기', '필요한 재료를 하나씩 천천히 줍습니다', sw('autoLoot')), row('스킬 자동 올리기', '', sw('autoUp'))] : [row('스킬 바로 쓰기', '끄면 누르는 동안 범위를 보고 떼면 씁니다', sw('quick')), row('왼쪽 클릭으로 이동', '오른쪽 클릭 이동도 그대로 됩니다', sw('leftMove')), row('화면 끝 밀기', '마우스를 끝에 대면 주변을 둘러봅니다', sw('edge')), row('카메라 풀기', `게임 중 ${keyName(S.keys.cam)}로도 바꿉니다`, sw('camFree')), row('자동 줍기', '필요한 재료를 하나씩 천천히 줍습니다', sw('autoLoot')), row('스킬 자동 올리기', '', sw('autoUp')), h('h3', {}, '단축키', h('button', { onclick: click(() => { S.keys = { ...KEYS }; put(); draw(); }) }, '처음 값으로')), keys()],
       소리: () => [row('전체', '', bar('master', 0, 1)), row('효과음', '', bar('sfx', 0, 1)), row('음악', '', bar('music', 0, 1)), row('주변 소리', '비와 바람', bar('amb', 0, 1)), row('메뉴 소리', '', bar('uiv', 0, 1)), row('다른 창을 볼 때도 재생', '', sw('bg')), h('div.row', {}, h('button', { onclick: () => { initAudio(); play('hammer'); setTimeout(() => play('take'), 350); setTimeout(() => play('bell'), 700); } }, '소리 들어 보기'))],
-      게임: () => [row('길 안내', '다음 재료 구역을 화살표로 알려 줍니다', sw('guide')), row('자동 제작', '재료가 모이고 가만히 서 있으면 알아서 만듭니다', sw('autoCraft')), row('시설 이름표', '', sw('labels')), row('캐릭터 이름', '', sw('names')), row('피해 숫자', '', sw('nums'))],
+      게임: () => [row('길 안내', '다음 재료 구역을 화살표로 알려 줍니다', sw('guide')), row('자동 제작', '재료가 모이면 알아서 만들고 가던 길을 이어 갑니다. 영웅 장비부터는 서 있을 때만 만듭니다', sw('autoCraft')), row('시설 이름표', '', sw('labels')), row('캐릭터 이름', '', sw('names')), row('피해 숫자', '', sw('nums'))],
       기록: () => { const box = h('textarea.sv1', { rows: touch ? 2 : 5, spellcheck: 'false', 'aria-label': '기록 글자', placeholder: '옮겨 온 글자를 여기에 붙여 넣으세요' }) as HTMLTextAreaElement, msg = h('p.hint', { role: 'status' }, '');
         const out = async () => { save(); box.value = exportSave(); box.select(); try { await navigator.clipboard.writeText(box.value); msg.textContent = '복사했습니다. 메모장이나 나에게 보내는 메시지에 붙여 두세요.'; } catch { msg.textContent = '아래 글자를 길게 눌러 모두 복사해 두세요.'; } };
         let sure = false; const inn = () => { if (!readSave(box.value)) { msg.textContent = '알아볼 수 없는 글자입니다. 처음부터 끝까지 모두 붙여 넣었는지 확인하세요.'; return; } if (!sure) { sure = true; msg.textContent = '지금 기기의 기록이 붙여 넣은 기록으로 바뀝니다. 한 번 더 누르면 바꿉니다.'; return; } if (importSave(box.value)) location.reload(); };
