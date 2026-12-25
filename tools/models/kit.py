@@ -55,7 +55,7 @@ class Model:
         for v, n, sn, mat, u in build(p, **k):
             w = p.w(v) if callable(p.w) else {p.w: 1}; w = sorted(w.items(), key=lambda x: -x[1])[:4]; t = sum(x[1] for x in w); j = [s.names.index(x[0]) for x in w] + [0] * (4 - len(w)); q = [int(round(x[1] / t * 255)) for x in w] + [0] * (4 - len(w)); q[0] += 255 - sum(q)
             key = (tuple(np.round(v, 5)), tuple(np.round(n, 2)), mat, tuple(np.round(u, 4))); i = s.rows.get(key)
-            if i is None: i = s.rows[key] = len(s.rows), (v, n, sn, mat, u, j, q)
+            if i is None: i = s.rows[key] = len(s.rows), (v.copy(), n, sn, mat, u, j, q)
             s.idx.append(i[0])
     def write(s, path, colors):
         R = [r[1] for r in s.rows.values()]; n = len(R); buf = b''; views = []; acc = []

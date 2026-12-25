@@ -392,3 +392,11 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 .cutx { position: absolute; inset: 0; background: #05080c; opacity: 0; pointer-events: none; z-index: 3; }
 .cutx.go { animation: cutx .42s ease-out; }
 @keyframes cutx { 0% { opacity: 1; } 100% { opacity: 0; } }
+/* 1.3: 열두 명 */
+#heat.tempo::after{background:repeating-linear-gradient(90deg,transparent 0 calc(25% - 2px),#0a0f16 calc(25% - 2px) 25%)}.again{animation:again .7s infinite alternate}@keyframes again{from{box-shadow:0 0 0 2px #ffd890}to{box-shadow:0 0 0 4px #ffd890aa,0 0 18px #ffd890}}
+.home .shelf .roster{display:grid;grid-template-columns:repeat(6,72px);grid-auto-rows:minmax(0,1fr);gap:6px}.home .shelf .roster button,.home .shelf .roster .on{width:auto;height:auto;min-height:0}
+@media(max-width:1300px) and (min-height:561px){.home .shelf .roster{grid-template-columns:repeat(6,58px)}}
+@media(max-height:560px){.home .shelf .roster{grid-template-columns:repeat(6,44px);gap:4px}.home .shelf .roster button b{display:none}}
+.shelf{height:206px;grid-template-rows:minmax(0,1fr)}.home .shelf .roster{grid-template-rows:repeat(2,minmax(0,1fr));height:100%;min-height:0}.home .shelf .roster button{overflow:hidden;min-width:0}.home .shelf .roster .on{transform:none}.home .shelf .roster img{height:100%}.home .shelf .roster b{font-size:12.5px;padding:2px 0 3px}
+@media(max-height:560px){.shelf{height:112px}}
+.codex aside .mats{display:flex;flex-wrap:wrap;gap:8px 10px;margin-bottom:16px;height:auto}.codex aside .mats>*{flex:none;width:52px;min-width:0;height:auto}.codex aside .mats>* img{max-width:100%}
