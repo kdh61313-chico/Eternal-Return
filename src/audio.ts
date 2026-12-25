@@ -1,4 +1,5 @@
 // 효과음과 음악을 전부 실시간으로 합성한다
+import { perform, SONG, type Band, type Theme } from './music.ts';
 let ac: AudioContext | null = null, amb: GainNode, uig: GainNode, wetIn: GainNode, master: GainNode, music: GainNode, sfx: GainNode, noiseBuf: AudioBuffer, midB: BiquadFilterNode, farB: BiquadFilterNode, duckG: GainNode; export const vol = { master: 1, sfx: 0.7, music: 0.4, amb: 0.5, ui: 0.7, bg: true };
 export function initAudio() { if (ac) { void ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } master = ac.createGain(); master.connect(ac.destination); const c = ac.createDynamicsCompressor(); const lim = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, y = Math.abs(x); cv[i] = Math.sign(x) * (y < 0.6 ? y : 0.6 + 0.36 * Math.tanh((y - 0.6) / 0.36)); } lim.curve = cv; c.connect(lim).connect(master); sfx = ac.createGain(); music = ac.createGain(); amb = ac.createGain(); uig = ac.createGain(); wetIn = ac.createGain(); sfx.connect(c); duckG = ac.createGain(); music.connect(duckG).connect(c);
   // 멀리서 나는 소리는 높은 음이 깎이고 울림이 길다
@@ -131,31 +132,38 @@ export function play(k: string, gain = 1, pan = 0) {
 export function setRain(on: boolean) { pour = on; if (ac) rainG?.gain.setTargetAtTime(on ? 0.2 : 0.045, ac.currentTime, 1.5); } let pour = false;
 let rainG: GainNode | null = null, windG: GainNode | null = null;
 function rain() { const a = ac!; const lane = (f: number, q: number, type: BiquadFilterType, g: number, rate: number) => { const s = a.createBufferSource(), b = a.createBiquadFilter(), v = a.createGain(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = g; s.connect(b).connect(v).connect(amb); s.start(); return v; }; lane(2300, 0.4, 'highpass', 0.028, 1); rainG = lane(900, 0.5, 'bandpass', 0.05, 0.63); windG = lane(210, 1.1, 'bandpass', 0.05, 0.31); }
-// 음악: 장면마다 박자, 화음, 악기가 다른 다섯 곡. 화음은 [바탕음, 세 음]으로 적고 가락은 미리 짜 둔 마디를 돌린다
-export type Theme = 'lobby' | 'day' | 'night' | 'fight' | 'final';
-type Song = { bpm: number; ch: number[][]; mel: (number | null)[][]; };
-const _ = null, SONG: Record<Theme, Song> = {
-  lobby: { bpm: 66, ch: [[45, 60, 64, 71], [41, 60, 64, 69], [48, 59, 64, 67], [43, 59, 62, 69]], mel: [[76, _, _, 74, _, _, 71, _], [72, _, 69, _, _, _, _, _], [67, _, _, 71, _, 74, _, _], [71, _, 69, _, 67, _, _, _]] },
-  day: { bpm: 92, ch: [[50, 57, 62, 65], [46, 58, 62, 65], [53, 57, 60, 65], [48, 55, 60, 64]], mel: [[_, 74, _, 77, _, 74, _, 72], [_, 70, _, 74, _, _, _, _], [_, 72, _, 77, _, 81, _, 77], [79, _, 76, _, 72, _, _, _]] },
-  night: { bpm: 74, ch: [[40, 59, 62, 67], [36, 60, 64, 67], [45, 57, 60, 66], [47, 57, 63, 66]], mel: [[_, _, 79, _, _, _, 78, _], [_, _, _, _, 71, _, _, _], [_, _, 76, _, _, 75, _, _], [_, _, _, _, _, _, 71, _]] },
-  fight: { bpm: 138, ch: [[38, 57, 62, 65], [38, 58, 62, 65], [34, 58, 62, 65], [36, 60, 64, 67]], mel: [[74, _, 74, 77, _, 74, 72, _], [70, _, 74, _, 77, _, 79, _], [81, _, 77, _, 74, 77, _, 74], [72, _, 76, _, 79, _, 76, _]] },
-  final: { bpm: 112, ch: [[36, 60, 63, 67], [44, 60, 63, 68], [41, 60, 65, 68], [43, 59, 62, 67]], mel: [[84, _, _, 83, _, 79, _, _], [80, _, 79, _, 75, _, _, _], [77, _, _, 80, _, 84, _, _], [83, _, 79, _, 74, _, _, _]] },
-};
+// 음악의 악보는 music.ts에 있고, 여기에는 악기만 있다
+export type { Theme };
 let theme: Theme = 'lobby', want: Theme = 'lobby', wantAt = 0, beat = 0, nextT = 0; export const setTheme = (m: Theme) => { if (m !== want) { want = m; wantAt = ac?.currentTime ?? 0; } };
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
+/** 톱니파를 거른 소리. 현과 바탕음, 앞에 서는 가락에 쓴다 */
+function reed(n: number, at: number, d: number, v: number, o: { cut: number; to?: number; atk?: number; pan?: number; wide?: number; type?: OscillatorType }) {
+  const a = ac!, t = Math.max(a.currentTime, a.currentTime + at), f = a.createBiquadFilter(), g = a.createGain(), p = a.createStereoPanner(), atk = o.atk ?? 0.01; f.type = 'lowpass'; f.Q.value = 0.8; f.frequency.automationRate = 'k-rate'; f.frequency.setValueAtTime(o.cut, t); if (o.to) f.frequency.exponentialRampToValueAtTime(o.to, t + d * 0.7);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(v, t + atk); g.gain.setValueAtTime(v, t + Math.max(atk, d * 0.6)); g.gain.linearRampToValueAtTime(0.0001, t + d); p.pan.value = o.pan ?? 0; f.connect(g).connect(p).connect(music);
+  for (const k of o.wide ? [-o.wide, o.wide] : [0]) { const q = a.createOscillator(); q.type = o.type ?? 'sawtooth'; q.frequency.value = hz(n); q.detune.value = k; q.connect(f); q.start(t); q.stop(t + d + 0.02); }
+}
+/** 돌아다니는 동안에는 발소리가 들리도록 곡을 조금 낮춘다 */
+let soft = 1;
+const band: Band = {
+  box: (n, at, v, pan = 0) => { v *= soft; const f = hz(n); tone(f, 1.7, 'sine', v, { at, pan, out: music }); tone(f * 3.01, 0.35, 'sine', v * 0.22, { at, pan, out: music }); },
+  pad: (n, at, d, v, pan = 0, br = 900) => reed(n, at, d, v * soft * 0.5, { cut: br * 0.6, to: br, atk: d * 0.28, pan, wide: 7 }),
+  pluck: (n, at, v, pan = 0) => { v *= soft; reed(n, at, 0.42, v * 0.6, { cut: 2600, to: 420, atk: 0.004, pan }); tone(hz(n), 0.5, 'triangle', v, { at, pan, out: music }); },
+  bass: (n, at, d, v, dirty) => { v *= soft; tone(hz(n), d, 'triangle', v, { at, out: music }); if (dirty) reed(n, at, d, v * 0.42, { cut: 900, to: 220 }); else tone(hz(n + 12), d * 0.5, 'sine', v * 0.2, { at, out: music }); },
+  lead: (n, at, d, v, pan = 0) => reed(n, at, d, v, { cut: 1500, to: 2400, atk: 0.02, pan }),
+  bell: (n, at, v) => { for (const [q, k] of [[1, 1], [2.76, 0.42], [5.4, 0.16], [0.5, 0.5]]) tone(hz(n) * q, 2.8 / Math.max(1, q * 0.8), 'sine', v * k, { at, out: music }); },
+  kick: (at, v) => tone(118, 0.2, 'sine', v, { at, to: 40, out: music }),
+  snare: (at, v) => { hiss(0.13, 1900, v, 0, 0.7, 'bandpass', at, music); tone(205, 0.09, 'triangle', v * 0.8, { at, to: 130, out: music }); },
+  tick: (at, v, f = 5000, pan = 0) => hiss(0.026, f, v, pan, 3, 'bandpass', at, music),
+  wood: (at, v, f, pan = 0) => { tone(f, 0.07, 'triangle', v, { at, to: f * 0.82, pan, out: music }); tone(f * 2.4, 0.03, 'sine', v * 0.4, { at, pan, out: music }); },
+};
+/** 확인용: 한 곡의 몇 마디를 한꺼번에 예약한다 */
+export function rehearse(T: Theme, from: number, bars: number) { soft = T === 'day' || T === 'night' ? 0.76 : 1; const S = SONG[T], st = 15 / S.bpm; for (let i = 0; i < bars * S.steps; i++) perform(T, from * S.steps + i, i * st + 0.05, band); return bars * S.steps * st; }
 function loop() {
   if (!ac) return; if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
   while (nextT < ac.currentTime + 0.5 && ac.state === 'running') {
     // 전투로 들어갈 때는 다음 박자에, 나올 때는 6초 기다렸다가 마디가 바뀔 때 갈아탄다
-    if (theme !== want && (want === 'fight' ? beat % 4 === 0 : beat % 16 === 0 && (theme !== 'fight' || nextT - wantAt > 6))) { theme = want; beat = 0; rainG?.gain.setTargetAtTime(pour ? 0.2 : theme === 'day' ? 0.03 : 0.055, nextT, 2); windG?.gain.setTargetAtTime(theme === 'night' || theme === 'final' ? 0.12 : 0.045, nextT, 2); }
-    const S = SONG[theme], st = 15 / S.bpm, s = beat % 16, bar = Math.floor(beat / 16), c = S.ch[bar % 4], at = nextT - ac.currentTime, o = (x: object = {}) => ({ at, out: music, ...x }), T = theme, full = bar % 8 >= 4;
-    if (s === 0) { for (const [i, n] of [c[1], c[2], c[3]].entries()) { tone(hz(n), st * 17, 'sine', 0.05, o({ atk: st * 3, pan: (i - 1) * 0.4 })); tone(hz(n) * 1.004, st * 16, 'triangle', T === 'night' ? 0.012 : 0.02, o({ atk: st * 4, pan: (1 - i) * 0.4 })); } tone(hz(c[0]), st * 15, 'triangle', 0.1, o({ atk: 0.05 })); }
-    if (T === 'lobby' || T === 'day' || T === 'night') { if (s % 8 === 0) hiss(0.02, 4200, 0.03, -0.3, 4, 'bandpass', at, music); if (s % 8 === 4) hiss(0.02, 3300, 0.024, 0.3, 4, 'bandpass', at, music); }
-    const m = s % 2 === 0 ? S.mel[bar % 4][s / 2] : null; if (m && (T === 'fight' || T === 'final' || full || bar % 2 === 0)) { if (T === 'fight') { tone(hz(m - 12), st * 1.7, 'sawtooth', 0.03, o()); tone(hz(m), st * 1.4, 'square', 0.012, o({ pan: 0.25 })); } else { tone(hz(m), 1.5, 'triangle', T === 'final' ? 0.055 : 0.048, o({ pan: 0.15 })); tone(hz(m) * 2.76, 0.5, 'sine', 0.011, o({ pan: -0.2 })); } }
-    if (T === 'day') { const a = [1, 3, 2, 3][beat % 4]; if (beat % 2 === 0) tone(hz(c[a]), 0.34, 'triangle', 0.035, o({ pan: beat % 4 ? 0.35 : -0.35 })); if (s === 0 || s === 6 || s === 10) tone(hz(c[0]), 0.4, 'triangle', 0.13, o()); if (full && s % 8 === 0) tone(110, 0.16, 'sine', 0.2, o({ to: 46 })); if (full && s % 8 === 4) hiss(0.09, 2100, 0.045, 0, 0.8, 'bandpass', at, music); }
-    if (T === 'night' && s === 8 && bar % 2) { tone(hz(c[0] + 24), 2.6, 'sine', 0.035, o({ pan: -0.5 })); }
-    if (T === 'fight') { if (s % 4 === 0 || s === 14) tone(120, 0.17, 'sine', 0.42, o({ to: 40 })); if (s % 8 === 4) { hiss(0.13, 1900, 0.12, 0, 0.7, 'bandpass', at, music); tone(210, 0.08, 'triangle', 0.1, o({ to: 130 })); } if (s % 2) hiss(0.03, 7600, 0.035, 0.2, 1.5, 'bandpass', at, music); if (beat % 2 === 0) tone(hz(c[0] + (s % 8 === 6 ? 12 : 0)), st * 1.6, 'sawtooth', 0.055, o()); }
-    if (T === 'final') { if (s % 8 === 0) tone(82, 0.4, 'sine', 0.42, o({ to: 34 })); if (s === 3 || s === 11) tone(82, 0.25, 'sine', 0.24, o({ to: 38 })); if (s % 2 === 0) tone(hz(c[1 + (s / 2) % 3] + 12), 0.16, 'triangle', 0.028, o({ pan: s % 4 ? 0.4 : -0.4 })); if (s === 0 && bar % 2 === 0) for (const [q, k] of [[1, 0.07], [2.76, 0.03], [5.4, 0.012]]) tone(hz(c[0] + 12) * q, 3.2 / q, 'sine', k, o()); if (s % 4 === 2) hiss(0.03, 5200, 0.04, -0.2, 3, 'bandpass', at, music); }
+    if (theme !== want && (want === 'fight' || want === 'duel' ? beat % 4 === 0 : beat % SONG[theme].steps === 0 && (theme !== 'fight' || nextT - wantAt > 6))) { theme = want; beat = 0; rainG?.gain.setTargetAtTime(pour ? 0.2 : theme === 'day' ? 0.03 : 0.055, nextT, 2); windG?.gain.setTargetAtTime(theme === 'night' || theme === 'final' ? 0.12 : 0.045, nextT, 2); }
+    soft = theme === 'day' || theme === 'night' ? 0.76 : 1; perform(theme, beat, nextT - ac.currentTime, band); const st = 15 / SONG[theme].bpm;
     beat++; nextT += st;
   }
   setTimeout(loop, 160);

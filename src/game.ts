@@ -150,7 +150,7 @@ export class Game {
       if (v.rule === 'arena') e.push(h('div.vs', {}, h('b.num.us', {}, String(g.w[mt])), h('div.vc', {}, h('b.num', {}, mmss(Math.max(0, g.u - T))), h('span', {}, `${g.n}번째 판, 먼저 3승`)), h('b.num.em', {}, String(g.w[1 - mt]))));
       if (v.rule === 'night') e.push(h('div.lampb', {}, h('b', {}, '등불'), h('div', {}, h('i', { style: `transform:scaleX(${g.c / g.cm})` }), h('span.num', {}, `${g.c} / ${g.cm}`))), h('div.pips', {}, ...WAVES.map((_, i) => h('i' + (i < g.wv ? '.on' : '') + (i === 3 || i === 7 ? '.key' : ''))), h('span.num', {}, g.u > 0 ? `다음 파도 ${Math.max(0, Math.ceil(g.u - T))}초` : `남은 짐승 ${g.f}`)));
       if (v.rule === 'lab') e.push(h('div.labt', {}, h('b', {}, '연습장'), B('대기시간 초기화', 0, '모든 스킬을 바로 쓸 수 있습니다'), B('레벨 +4', 1, '20레벨까지'), B('장비 등급 바꾸기', 2, '일반, 희귀, 영웅, 전설'), B('짐승 부르기', 3, '굴뚝 곰이 덤빕니다'), B('체력 회복', 4, '')));
-      $('#top').replaceChildren(...e); setTheme(v.rule === 'lab' ? 'day' : v.combat || v.rule === 'arena' ? 'fight' : 'night'); });
+      $('#top').replaceChildren(...e); setTheme(v.rule === 'lab' ? 'day' : v.rule === 'arena' || v.rule === 'brawl' ? 'duel' : v.combat ? 'fight' : 'night'); });
   }
   // ───────── HUD
   private hud(v: View) {
