@@ -21,6 +21,10 @@ const half = new Uint16Array(FS * FS * 4), idTex = new Uint8Array(FS * FS * 4); 
 /** 건물 발치의 그늘을 표의 B 칸에 굽는다 */
 function shade(w: World) { for (const b of w.blocks) { if (b.kind === 'glass' || b.kind === 'furn') continue; const R = Math.hypot(b.w, b.h) / 2 + 2.6, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let z = Math.floor(b.z - R); z <= b.z + R; z++) for (let x = Math.floor(b.x - R); x <= b.x + R; x++) { const i = x + FO, j = z + FO; if (i < 0 || j < 0 || i >= FS || j >= FS) continue; const dx = x + 0.5 - b.x, dz = z + 0.5 - b.z, u = Math.max(0, Math.abs(dx * c - dz * s) - b.w / 2), v = Math.max(0, Math.abs(dx * s + dz * c) - b.h / 2), k = Math.max(0, 1 - Math.hypot(u, v) / 2.4), n = (j * FS + i) * 4 + 2; half[n] = T.DataUtils.toHalfFloat(Math.max(T.DataUtils.fromHalfFloat(half[n]), k * k)); } } fieldTex.needsUpdate = true; }
 const fieldTex = new T.DataTexture(half, FS, FS, T.RGBAFormat, T.HalfFloatType); fieldTex.minFilter = fieldTex.magFilter = T.LinearFilter; fieldTex.needsUpdate = true; const zoneTex = new T.DataTexture(idTex, FS, FS); zoneTex.minFilter = zoneTex.magFilter = T.NearestFilter; zoneTex.needsUpdate = true;
+/** 멈춘 구역(R)과 후보(G)의 경계를 부드럽게 번진 표로 만든다. 상태가 바뀔 때만 다시 만든다 */
+const MN = zoneTex.image.width as number, markTex = new T.DataTexture(new Uint8Array(MN * MN * 4), MN, MN); markTex.minFilter = markTex.magFilter = T.LinearFilter; let markKey = '';
+function markZones(fz: boolean[], soon: number[]) { const key = fz.map(Number).join('') + soon; if (key === markKey) return; markKey = key; const z = zoneTex.image.data as Uint8Array, st = z.length / (MN * MN), out = markTex.image.data as Uint8Array;
+  for (const ch of [0, 1]) { let a = new Float32Array(MN * MN); for (let i = 0; i < a.length; i++) { const d = z[i * st]; a[i] = (ch ? soon.includes(d) : fz[d]) ? 255 : 0; } if (a.some(Boolean)) for (let p = 0; p < 4; p++) { const b = new Float32Array(a.length), s = p % 2 ? MN : 1; for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) { const i = y * MN + x, q = p % 2 ? y : x; let v = 0; for (let k = -2; k <= 2; k++) v += a[i + (Math.max(0, Math.min(MN - 1, q + k)) - q) * s]; b[i] = v / 5; } a = b; } for (let i = 0; i < a.length; i++) out[i * 4 + ch] = a[i]; } markTex.needsUpdate = true; }
 const GEO = { uF: { value: fieldTex }, uZ: { value: zoneTex } };
 /** 구역별 바닥 종류와 색 */
 const FLOOR: [number, number][] = [[3, 0x8f9a98], [1, 0x7fa25c], [0, 0x8d8780], [2, 0xa08468], [3, 0x9fb9c4], [2, 0xa87f70], [0, 0x9db0ac], [2, 0x9284a4], [3, 0x748f90], [1, 0x92a552], [3, 0x7c88a6], [2, 0x9c7874], [3, 0xa39c8c]];
@@ -29,10 +33,10 @@ export const wet = { uLamp: { value: [...Array(20)].map(() => new T.Vector3(1e4,
 export class Ground {
   mesh: T.Mesh; private u: Record<string, T.IUniform>;
   constructor() {
-    this.u = { uA: { value: tile(0) }, uB: { value: tile(1) }, uC: { value: tile(2) }, uD: { value: tile(3) }, uFrozen: { value: new Array(13).fill(0) }, uTime: { value: 0 }, uCol: { value: FLOOR.map(f => new T.Color(f[1])) }, uKind: { value: FLOOR.map(f => f[0]) }, uAcc: { value: DISTRICTS.map(d => new T.Color(d.accent)) }, uSite: { value: SITES.map(s => new T.Vector2(s.x, s.z)) }, uLamp: wet.uLamp, uLn: wet.uLn, ...GEO };
+    this.u = { uA: { value: tile(0) }, uB: { value: tile(1) }, uC: { value: tile(2) }, uD: { value: tile(3) }, uFrozen: { value: new Array(13).fill(0) }, uM: { value: markTex }, uTime: { value: 0 }, uCol: { value: FLOOR.map(f => new T.Color(f[1])) }, uKind: { value: FLOOR.map(f => f[0]) }, uAcc: { value: DISTRICTS.map(d => new T.Color(d.accent)) }, uSite: { value: SITES.map(s => new T.Vector2(s.x, s.z)) }, uLamp: wet.uLamp, uLn: wet.uLn, ...GEO };
     const m = new T.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vP; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform sampler2D uF, uZ; uniform vec3 uLamp[20]; uniform float uLn;
+varying vec2 vP; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform sampler2D uM; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform sampler2D uF, uZ; uniform vec3 uLamp[20]; uniform float uLn;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }`)
@@ -57,15 +61,19 @@ if (R < 35.0) { float a12 = mod(deg + 15.0, 30.0) - 15.0, a60 = mod(deg + 3.0, 6
 float pd = R < 34.0 ? 99.0 : length(vP - uSite[di]); col = mix(col, mix(vec3(0.62, 0.6, 0.55), acc, 0.28) * texture2D(uD, uv * 1.3).rgb, 1.0 - smoothstep(7.6 - aa, 7.6 + aa, pd)); col = mix(col, acc * 0.9, (band(pd - 7.6, 0.14, aa) + band(pd - 6.4, 0.06, aa)) * 0.8);
 // 멈춘 구역: 색이 빠지고 서리 결정이 번진다
 if (fz > 0.0) { float g = dot(col, vec3(0.34, 0.5, 0.16)); vec2 q = vP * 0.55; float cr = abs(noise(q) - 0.5) + abs(noise(q * 2.3 + 4.0) - 0.5) * 0.5; vec3 ice = mix(vec3(0.34, 0.31, 0.5), vec3(0.78, 0.76, 0.95), g * 1.5); ice += vec3(0.5, 0.45, 0.7) * (1.0 - smoothstep(0.02, 0.1, cr)) * (0.45 + 0.25 * sin(uTime * 1.4 + n1 * 12.0)); col = mix(col, ice, 0.82 * fz); }
+// 경계선: 멈춘 구역은 붉게, 곧 멈출 후보는 주황으로. 이웃 구역과 상태가 다른 곳에만 긋는다
+vec3 edgeC = vec3(0.0);
+{ vec2 mk = texture2D(uM, fuv).rg; float dash = smoothstep(0.38, 0.46, abs(fract((vP.x + vP.y) * 0.3) - 0.5) * 2.0), wide = 1.0 - smoothstep(0.3, 0.36, abs(mk.r - 0.5)), thin = 1.0 - smoothstep(0.05, 0.09, abs(mk.r - 0.5)), sn = 1.0 - smoothstep(0.2, 0.26, abs(mk.g - 0.5));
+col = mix(col, vec3(0.8, 0.1, 0.08), wide * (0.3 + 0.45 * dash)); edgeC += vec3(0.5, 0.05, 0.04) * wide * 0.25 + vec3(0.9, 0.2, 0.14) * thin * 0.45; col = mix(col, vec3(0.95, 0.55, 0.12), sn * dash * 0.7); edgeC += vec3(0.7, 0.3, 0.04) * sn * dash * (0.16 + 0.1 * sin(uTime * 4.0)); }
 col *= 1.0 - fld.b * 0.52; col = mix(vec3(dot(col, vec3(0.3, 0.56, 0.14))), col, 0.72) * vec3(0.9, 0.95, 1.04); diffuseColor.rgb = pow(col, vec3(1.45));
 // 비가 갠 광장: 젖어 어두워진 바닥, 고인 물, 물에 번진 불빛. 카메라 방향이 고정이라 반사는 화면 앞쪽(+z)으로 늘어진다
-float wt = mix(0.62, 1.0, 1.0 - smoothstep(30.0, 46.0, length(vP - uSite[0]))) * (1.0 - fz); vec3 glowC = vec3(0.0);
+float wt = mix(0.62, 1.0, 1.0 - smoothstep(30.0, 46.0, length(vP - uSite[0]))) * (1.0 - fz); vec3 glowC = edgeC;
 if (wt > 0.0) { float pn = noise(vP * 0.13 + 3.0) * 0.62 + noise(vP * 0.42) * 0.3 + noise(vP * 1.7) * 0.08, pud = smoothstep(0.53, 0.585, pn + road * 0.05) * wt, film = wt * (0.4 + 0.6 * pud); diffuseColor.rgb *= mix(1.0, 0.5, wt * 0.8); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.055, 0.085, 0.13), pud * 0.72);
 glowC += vec3(0.022, 0.036, 0.058) * pud * (0.4 + 0.9 * noise(vP * vec2(0.5, 0.16) + 9.0)); 
 float wob = (noise(vP * vec2(1.2, 3.4)) - 0.5) * 0.7; for (int i = 0; i < 20; i++) { if (float(i) >= uLn) break; vec2 d = vP - uLamp[i].xy; if (abs(d.x) > 5.0 || abs(d.y) > 9.0) continue; d.x += wob * (0.4 + pud); float st = exp(-d.x * d.x * mix(1.1, 3.4, pud)) * exp(-d.y * d.y * 0.07); glowC += vec3(0.7, 0.36, 0.13) * st * film * uLamp[i].z * (0.45 + 0.75 * noise(vP * vec2(0.8, 5.0))); } }`).replace('#include <opaque_fragment>', 'outgoingLight += glowC * 0.85;\n#include <opaque_fragment>'); };
     this.mesh = new T.Mesh(new T.PlaneGeometry(FS - 4, FS - 4), m); this.mesh.rotation.x = -PI / 2; this.mesh.receiveShadow = true;
   }
-  update(dt: number, frozen: boolean[]) { this.u.uTime.value += dt; const f = this.u.uFrozen.value as number[]; for (let i = 0; i < 13; i++) f[i] += ((frozen[i] ? 1 : 0) - f[i]) * Math.min(1, dt * 1.6); }
+  update(dt: number, frozen: boolean[], soon: number[] = []) { this.u.uTime.value += dt; markZones(frozen, soon); const f = this.u.uFrozen.value as number[]; for (let i = 0; i < 13; i++) f[i] += ((frozen[i] ? 1 : 0) - f[i]) * Math.min(1, dt * 1.6); }
 }
 
 /** 화면에서 캐릭터를 가리는 부분만 점점이 지우는 재질 */

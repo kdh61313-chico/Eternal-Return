@@ -62,7 +62,7 @@ export class Menu {
   private rules(on: (q: Rule) => void, cur = this.rule, lab = true) { return h('div.rcards', {}, ...(Object.keys(RULES) as Rule[]).filter(q => lab || q !== 'lab').map(q => { const b = h('button.' + q + (q === cur ? '.on' : ''), { title: RULES[q].desc, onclick: click(() => on(q)) }, h('b', {}, RULES[q].name), h('span', {}, RULES[q].time)); b.insertAdjacentHTML('afterbegin', RULE_ICON[q]); return b; })); }
   private sizes(q: Rule, cur: Mode, on: (m: Mode) => void) { return h('div.seg', {}, h('span', {}, '인원'), ...RULES[q].sizes.map(m => h('button' + (m === cur ? '.on' : ''), { onclick: click(() => on(m)) }, this.sizeName(q, m)))); }
   private lens(cur: boolean, on: (f: boolean) => void) { return h('div.seg', {}, h('span', {}, '한 판 길이'), ...([[false, '정규 30분'], [true, '빠른 판 20분']] as const).map(([f, n]) => h('button' + (f === cur ? '.on' : ''), { onclick: click(() => on(f)) }, n))); }
-  private diffs(cur: number, on: (i: number) => void) { return h('div.seg', {}, h('span', {}, '봇 난이도'), ...DIFF.map((d, i) => h('button' + (i === cur ? '.on' : ''), { onclick: click(() => on(i)) }, d))); }
+  private diffs(cur: number, on: (i: number) => void) { return h('div.seg', {}, h('span', { title: '생존과 대전에서는 봇의 솜씨, 밤샘 경비에서는 몰려오는 짐승의 세기입니다' }, '난이도'), ...DIFF.map((d, i) => h('button' + (i === cur ? '.on' : ''), { onclick: click(() => on(i)) }, d))); }
   /** 홈: 캐릭터를 보여 주는 화면 */
   home() {
     const { lo, route } = this.gear(), c = CHARS[S.char], st = this.stage!; st.on = true; st.show(S.char, lo.weapon, false, S.cos[0], innerWidth < 1000 ? 0.02 : 0.05); this.finding?.(); const r = rankOf(), m = mastery(c.id), last = P.recs[0], T1 = daily(), done = T1.filter(t => progress(t) >= t.n).length, n = claimable();
@@ -76,7 +76,7 @@ export class Menu {
           h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `${RULES[last.rule].name} ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
           h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
         h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
-      h('span.ver', {}, '1.4')));
+      h('span.ver', {}, '1.5')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {
@@ -232,7 +232,7 @@ export class Menu {
     const l = this.lobby!, p = this.player!, host = p instanceof Host, me = l.slots.find(s => s.pid === S.pid)!, size = TEAM_SIZE[l.mode]; const teams = teamsOf(l.rule, l.mode), show = Math.min(teams, Math.max(6, ...l.slots.map(s => s.team + 2)));
     const seat = (q: Lobby['slots'][0]) => h('div.seat', {}, h('img', { src: face(q.lo.char), alt: '' }), h('div', {}, h('b', {}, q.name), h('span' + (q.pid === l.host ? '.brass' : '.dim'), {}, q.pid === l.host ? '방장' : '들어옴')));
     this.stage!.on = false; mount(h('div.screen.lobby.page', {}, h('div.lhead', {}, h('div', {}, h('h1', {}, '친구 방'), h('p', {}, `사람 ${l.slots.length}/${MAX_HUMANS}명. 빈자리는 봇이 채웁니다.` + (host ? ' 방장이 나가면 방이 닫힙니다.' : ''))), h('div.codebox', {}, h('span', {}, '방 코드'), h('div.code', {}, l.code), h('button', { onclick: click(() => { void navigator.clipboard?.writeText(l.code).catch(() => 0); }) }, '복사'))),
-      host ? h('div.lset', {}, this.rules(q => (p as Host).setRoom(l.mode, l.difficulty, l.fast, q), l.rule, false), h('div.rules', {}, this.sizes(l.rule, l.mode, m => (p as Host).setRoom(m, l.difficulty)), this.diffs(l.difficulty, i => (p as Host).setRoom(l.mode, i)), l.rule === 'std' ? this.lens(l.fast, f => (p as Host).setRoom(l.mode, l.difficulty, f)) : null)) : h('div.lset', {}, h('p', {}, `${this.label(l)}, 봇 난이도 ${DIFF[l.difficulty]}. ${RULES[l.rule].desc}`)),
+      host ? h('div.lset', {}, this.rules(q => (p as Host).setRoom(l.mode, l.difficulty, l.fast, q), l.rule, false), h('div.rules', {}, this.sizes(l.rule, l.mode, m => (p as Host).setRoom(m, l.difficulty)), this.diffs(l.difficulty, i => (p as Host).setRoom(l.mode, i)), l.rule === 'std' ? this.lens(l.fast, f => (p as Host).setRoom(l.mode, l.difficulty, f)) : null)) : h('div.lset', {}, h('p', {}, `${this.label(l)}, 난이도 ${DIFF[l.difficulty]}. ${RULES[l.rule].desc}`)),
       h('div.lob', {}, ...[...Array(show).keys()].map(t => { const ss = l.slots.filter(s => s.team === t); return h('button.tm' + (me?.team === t ? '.me' : ''), { onclick: click(() => p.set({ team: t })) }, h('span.tn', {}, `${t + 1}팀`), ...ss.map(seat), ...Array.from({ length: Math.max(0, size - ss.length) }, () => h('div.seat.bot', {}, '봇'))); })),
       h('div.goes', {}, h('button', { onclick: click(() => { p.leave(); this.player = null; this.lobby = null; this.home(); }) }, '나가기'), h('button', { onclick: click(() => this.prep(p)) }, '캐릭터와 루트'), host ? h('button.main', { id: 'call', onclick: click(() => (p as Host).call()) }, '게임 시작') : h('p.dim', {}, '방장이 시작하면 준비 확인이 뜹니다')))); 
   }
