@@ -453,3 +453,13 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 
 /* 1.7 맞은 방향 */
 .edge0{position:absolute;inset:0;opacity:0;pointer-events:none;z-index:0}
+
+/* 1.8: 스무 명 */
+.home .shelf .roster{grid-template-columns:repeat(10,58px);gap:5px}.home .shelf .roster b{font-size:11.5px;letter-spacing:-.05em;white-space:nowrap}
+@media(max-width:1500px) and (min-height:561px){.home .shelf .roster{grid-template-columns:repeat(10,48px);gap:4px}.home .shelf .roster b{font-size:10.5px}.news{grid-template-columns:1fr 1fr}.news .hc:nth-child(3){display:none}}
+@media(max-width:1180px) and (min-height:561px){.home .shelf .roster{grid-template-columns:repeat(10,42px)}.news{grid-template-columns:1fr}.news .hc:nth-child(2){display:none}}
+@media(max-height:560px){.home .shelf .roster{grid-template-columns:repeat(10,34px);gap:3px}}
+.pick{grid-template-columns:repeat(5,1fr);gap:5px}.pick button b{font-size:12.5px}
+@media(max-height:520px){.pick{gap:3px}.pick button b{font-size:10.5px}}
+#heat.dice::before{background:linear-gradient(90deg,#1f7a4c,#58c88a 70%,#e8ffd0)}#heat.dice::after{left:0;width:100%;background:repeating-linear-gradient(90deg,transparent 0 calc(16.666% - 2px),#06140c calc(16.666% - 2px) 16.666%)}#heat.dice.max{border-color:#ffe080;box-shadow:0 0 8px #7cf0b077}
+.team:has(.mate:nth-child(4)){gap:6px}.team:has(.mate:nth-child(4)) .mate{width:auto;flex:1 1 0;min-width:0;display:grid;justify-items:center;gap:3px;padding:5px 4px}.team:has(.mate:nth-child(4)) .mate>div{width:100%;min-width:0;text-align:center}.team:has(.mate:nth-child(4)) .mate :is(b,span){display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -1,12 +1,12 @@
 // 1.3에서 온 여섯 명의 효과: 물, 섬광, 유리, 부채, 벌, 시계. 규칙은 src/sim/six.ts
 import * as T from 'three'; import type { Fx3 } from './fx.ts';
-const PI = Math.PI, B = (c: number, o = 1, add = false) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: T.DoubleSide, ...(add ? { blending: T.AdditiveBlending } : {}) });
-const mesh = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
-const floor = (g: T.BufferGeometry, m: T.Material, y = 0.13) => { const o = mesh(g, m, 0, y); o.rotation.x = -PI / 2; o.renderOrder = 3; return o; };
-const fadeAll = (o: T.Object3D, k: number) => o.traverse(q => { const m = (q as T.Mesh).material as T.MeshBasicMaterial | undefined; if (m?.transparent) { m.userData.o ??= m.opacity; m.opacity = m.userData.o * k; } });
+export const PI = Math.PI, B = (c: number, o = 1, add = false) => new T.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: T.DoubleSide, ...(add ? { blending: T.AdditiveBlending } : {}) });
+export const mesh = (g: T.BufferGeometry, m: T.Material, x = 0, y = 0, z = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); return o; };
+export const floor = (g: T.BufferGeometry, m: T.Material, y = 0.13) => { const o = mesh(g, m, 0, y); o.rotation.x = -PI / 2; o.renderOrder = 3; return o; };
+export const fadeAll = (o: T.Object3D, k: number) => o.traverse(q => { const m = (q as T.Mesh).material as T.MeshBasicMaterial | undefined; if (m?.transparent) { m.userData.o ??= m.opacity; m.opacity = m.userData.o * k; } });
 const SHARD = new T.TetrahedronGeometry(0.2), BEE = new T.SphereGeometry(0.1, 7, 5), WING = new T.CircleGeometry(0.09, 6), HEX = new T.CylinderGeometry(1, 1, 1, 6);
 /** 부채꼴을 바닥에 눕힌 모양. ang은 바라보는 방향, w는 반각 */
-const sector = (r: number, w: number, r0 = 0) => new T.RingGeometry(r0, r, 28, 1, -PI / 2 - w, w * 2);
+export const sector = (r: number, w: number, r0 = 0) => new T.RingGeometry(r0, r, 28, 1, -PI / 2 - w, w * 2);
 const aim = (o: T.Object3D, ang: number) => { const g = new T.Group(); g.add(o); g.rotation.y = ang; return g; };
 export const bees = (n: number, r: number) => { const g = new T.Group(), y = B(0xffc83c), k = B(0x2a1c10), w = B(0xf4f8ff, 0.6); for (let i = 0; i < n; i++) { const b = new T.Group(), a = mesh(BEE, y), s = mesh(BEE, k, 0, 0, -0.09); a.scale.set(1, 1, 1.3); s.scale.set(0.9, 0.9, 0.7); b.add(a, s); for (const q of [-1, 1]) { const m = mesh(WING, w, q * 0.1, 0.1, 0); m.rotation.set(-1.1, 0, q * 0.4); b.add(m); } b.userData.s = [r * (0.45 + (i * 37 % 10) / 18), 2.2 + (i * 53 % 10) / 5, i * 2.4, 0.9 + (i * 29 % 10) / 7]; g.add(b); } return g; };
 export const fly = (g: T.Group, t: number) => g.children.forEach(b => { const [r, v, p, y] = b.userData.s as number[], a = t * v + p; b.position.set(Math.cos(a) * r, y + Math.sin(t * 5 + p) * 0.25, Math.sin(a) * r); b.rotation.y = -a + (v > 0 ? 0 : PI); });
@@ -40,7 +40,7 @@ export function projSix(l: string, mine: boolean): T.Object3D | null {
   else if (l === 'ray') { tail(0xffe8a0, 3.2, 0.16); body.add(mesh(new T.SphereGeometry(0.18, 10, 8), B(0xfffbe0))); }
   else return null; return g;
 }
-interface Host { add(o: T.Object3D, dur: number, up: (k: number) => void): void; f3: Fx3; clock: number; who(uid: number): { x: number; z: number } | undefined; strip(x: number, z: number, tx: number, tz: number, c: number, w?: number, dur?: number, soft?: boolean): void; shakeBy(v: number): void }
+export interface Host { add(o: T.Object3D, dur: number, up: (k: number) => void): void; f3: Fx3; clock: number; who(uid: number): { x: number; z: number } | undefined; strip(x: number, z: number, tx: number, tz: number, c: number, w?: number, dur?: number, soft?: boolean): void; shakeBy(v: number): void }
 export function eventSix(S: Host, e: any) {
   const f = S.f3, x = e.x, z = e.z, r = e.r ?? 2, put = (o: T.Object3D, dur: number, up: (k: number) => void) => { o.position.x = x; o.position.z = z; S.add(o, dur, up); }, at = (d: number, a = e.ang) => [x + Math.sin(a) * d, z + Math.cos(a) * d] as const, follow = (o: T.Object3D, y = 0) => { const u = S.who(e.uid); o.visible = !!u; if (u) o.position.set(u.x, y, u.z); };
   switch (e.l) {
