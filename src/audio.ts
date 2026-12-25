@@ -1,5 +1,6 @@
 // 효과음과 음악을 전부 실시간으로 합성한다
 import { perform, SONG, type Band, type Theme } from './music.ts';
+import { Ambient, type Place } from './ambient.ts';
 let ac: AudioContext | null = null, amb: GainNode, uig: GainNode, wetIn: GainNode, master: GainNode, music: GainNode, sfx: GainNode, noiseBuf: AudioBuffer, midB: BiquadFilterNode, farB: BiquadFilterNode, duckG: GainNode; export const vol = { master: 1, sfx: 0.7, music: 0.4, amb: 0.5, ui: 0.7, bg: true };
 export function initAudio() { if (ac) { void ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } master = ac.createGain(); master.connect(ac.destination); const c = ac.createDynamicsCompressor(); const lim = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, y = Math.abs(x); cv[i] = Math.sign(x) * (y < 0.6 ? y : 0.6 + 0.36 * Math.tanh((y - 0.6) / 0.36)); } lim.curve = cv; c.connect(lim).connect(master); sfx = ac.createGain(); music = ac.createGain(); amb = ac.createGain(); uig = ac.createGain(); wetIn = ac.createGain(); sfx.connect(c); duckG = ac.createGain(); music.connect(duckG).connect(c);
   // 멀리서 나는 소리는 높은 음이 깎이고 울림이 길다
@@ -129,9 +130,12 @@ export function play(k: string, gain = 1, pan = 0) {
 }
 /** 빗소리와 먼 도시의 울림. 끊기지 않게 계속 돈다 */
 /** 비가 쏟아지는 동안 빗소리를 키운다 */
-export function setRain(on: boolean) { pour = on; if (ac) rainG?.gain.setTargetAtTime(on ? 0.2 : 0.045, ac.currentTime, 1.5); } let pour = false;
-let rainG: GainNode | null = null, windG: GainNode | null = null;
-function rain() { const a = ac!; const lane = (f: number, q: number, type: BiquadFilterType, g: number, rate: number) => { const s = a.createBufferSource(), b = a.createBiquadFilter(), v = a.createGain(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; b.type = type; b.frequency.value = f; b.Q.value = q; v.gain.value = g; s.connect(b).connect(v).connect(amb); s.start(); return v; }; lane(2300, 0.4, 'highpass', 0.028, 1); rainG = lane(900, 0.5, 'bandpass', 0.05, 0.63); windG = lane(210, 1.1, 'bandpass', 0.05, 0.31); }
+let air: Ambient | null = null, here: Place | null = null, hereK = '';
+/** 지금 서 있는 자리를 알린다. 바뀔 때만 소리를 갈아탄다 */
+export function setPlace(p: Place) { const k = `${p.d} ${p.hall} ${p.lv} ${p.wx} ${p.night} ${p.frozen}`; if (k === hereK) return; const calm = here !== null && here.wx === p.wx; here = p; if (!air) return; hereK = k; air.set(p, calm ? 0.7 : 1.8); }
+function rain() { air = new Ambient({ ac: ac!, out: amb, wet: wetIn, noise: noiseBuf, tone, hiss }); if (here) air.set(here); setInterval(() => { if (ac?.state === 'running' && vol.amb > 0) air!.tick(); }, 250); }
+/** 확인용: 한 자리의 환경음을 몇 초 동안 미리 예약한다 */
+export function linger(p: Place, sec: number) { air!.set(p, 0.05); for (let t = 0; t < sec; t += 0.25) air!.tick(t); }
 // 음악의 악보는 music.ts에 있고, 여기에는 악기만 있다
 export type { Theme };
 let theme: Theme = 'lobby', want: Theme = 'lobby', wantAt = 0, beat = 0, nextT = 0; export const setTheme = (m: Theme) => { if (m !== want) { want = m; wantAt = ac?.currentTime ?? 0; } };
@@ -162,7 +166,7 @@ function loop() {
   if (!ac) return; if (nextT < ac.currentTime) nextT = ac.currentTime + 0.05;
   while (nextT < ac.currentTime + 0.5 && ac.state === 'running') {
     // 전투로 들어갈 때는 다음 박자에, 나올 때는 6초 기다렸다가 마디가 바뀔 때 갈아탄다
-    if (theme !== want && (want === 'fight' || want === 'duel' ? beat % 4 === 0 : beat % SONG[theme].steps === 0 && (theme !== 'fight' || nextT - wantAt > 6))) { theme = want; beat = 0; rainG?.gain.setTargetAtTime(pour ? 0.2 : theme === 'day' ? 0.03 : 0.055, nextT, 2); windG?.gain.setTargetAtTime(theme === 'night' || theme === 'final' ? 0.12 : 0.045, nextT, 2); }
+    if (theme !== want && (want === 'fight' || want === 'duel' ? beat % 4 === 0 : beat % SONG[theme].steps === 0 && (theme !== 'fight' || nextT - wantAt > 6))) { theme = want; beat = 0; }
     soft = theme === 'day' || theme === 'night' ? 0.76 : 1; perform(theme, beat, nextT - ac.currentTime, band); const st = 15 / SONG[theme].bpm;
     beat++; nextT += st;
   }

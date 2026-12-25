@@ -1,6 +1,6 @@
 import { exportSave, importSave, readSave, buy, claim, claimable, learned, daily, DYES, FOREVER, mastery, owns, P, PLATES, progress, rankOf, recName, SHOP, TITLES, type Item, type Task } from '../profile.ts'; import * as T from 'three'; import { Reflector } from 'three/examples/jsm/objects/Reflector.js'; import { Drops, halos } from '../render/fx.ts'; import { lift, type HeroAnim } from '../render/hero.ts';
 import { chain, COMP, COMPS, rawOf, TIER_COLOR, TIER_NAME, SLOT_NAME, isRareMat, CHARS, CORES, DISTRICTS, GADGETS, ITEMS, LINES, matName, MODE_NAME, planRoute, STAT_NAME, isPct, SUBS, TEAM_SIZE, TUNES, WEAPONS, WEAPON_SKILL, CONSUMABLES, RULES, teamsOf, type Rule, type Loadout, type Mode, type Stats } from '../sim/data.ts';
-import { districtAt, landAt } from '../sim/world.ts'; import { animate, charRig, face, stationMesh, toon, type CharRig } from '../render/models.ts'; import { props } from '../render/assets.ts'; import { itemIcon, matIcon, UI_ICON } from './items.ts'; import { CHAR_ICON, GADGET_ICON, WEAPON_ICON } from './icons.ts'; import { CHECK_TIME, Client, Host, MAX_HUMANS, PICK_TIME, LAB_TIME, cleanLoadout, VERSION, type Lobby, type Player } from '../net/session.ts'; import { makeCode, makeTransport } from '../net/transport.ts'; import { h, $, patch } from './dom.ts'; import { mateChars } from '../sim/setup.ts'; import { drawMap, mapHit } from './map.ts'; import { KEY_LABEL, keyName, KEYS, S, save, touch, applyVol, type Plan } from '../settings.ts'; import { initAudio, play, setTheme, setVol, vol } from '../audio.ts';
+import { districtAt, landAt } from '../sim/world.ts'; import { animate, charRig, face, stationMesh, toon, type CharRig } from '../render/models.ts'; import { props } from '../render/assets.ts'; import { itemIcon, matIcon, UI_ICON } from './items.ts'; import { CHAR_ICON, GADGET_ICON, WEAPON_ICON } from './icons.ts'; import { CHECK_TIME, Client, Host, MAX_HUMANS, PICK_TIME, LAB_TIME, cleanLoadout, VERSION, type Lobby, type Player } from '../net/session.ts'; import { makeCode, makeTransport } from '../net/transport.ts'; import { h, $, patch } from './dom.ts'; import { mateChars } from '../sim/setup.ts'; import { drawMap, mapHit } from './map.ts'; import { KEY_LABEL, keyName, KEYS, S, save, touch, applyVol, type Plan } from '../settings.ts'; import { initAudio, play, setPlace, setTheme, setVol, vol } from '../audio.ts';
 const ic = (s: string, c = '') => { const e = h('span' + c); e.innerHTML = s; return e; };
 const svgBtn = (s: string, label: string, f: () => void) => { const b = h('button.icb', { 'aria-label': label, title: label, onclick: () => { initAudio(); play('ui'); f(); } }); b.innerHTML = s; return b; };
 const tile = (img: string, c: string, name: string, show = false) => { const e = h('span.tile' + (show ? '.nm' : ''), { style: `--c:${c}`, title: name }); e.innerHTML = img; if (show) e.append(h('i', {}, name)); return e; };
@@ -51,7 +51,7 @@ export class Menu {
   private label(l: { rule: Rule; mode: Mode; fast: boolean }) { return l.rule === 'std' ? `생존 ${MODE_NAME[l.mode]}, ${l.fast ? '빠른 판' : '정규 판'}` : l.rule === 'lab' ? '연습장' : `${RULES[l.rule].name}, ${this.sizeName(l.rule, l.mode)}`; }
   private sizeName(q: Rule, m: Mode) { const n = TEAM_SIZE[m]; return q === 'std' ? MODE_NAME[m] : q === 'arena' || q === 'bells' || q === 'brawl' ? `${n}대${n}` : q === 'lab' ? '혼자' : `${n}명`; }
   private canvas() { const o = $('#gl'), n = h('canvas', { id: 'gl' }) as HTMLCanvasElement; o.replaceWith(n); return n; }
-  open() { if (!this.stage) this.stage = new Stage(this.canvas() as HTMLCanvasElement); setTheme('lobby'); this.home(); }
+  open() { if (!this.stage) this.stage = new Stage(this.canvas() as HTMLCanvasElement); setTheme('lobby'); setPlace({ d: -1, hall: false, lv: 0, wx: 0, night: true, frozen: false }); this.home(); }
   private gear() { const lo = this.fit(); return { lo, route: this.way(lo) }; }
   private close(): HTMLCanvasElement { this.stage?.stop(); this.stage = null; ui().innerHTML = ''; return this.canvas() as HTMLCanvasElement; } canvasForGame() { return this.close(); }
   private get lo() { const l = S.los[S.char]; l.cos = S.cos; return l; } private me() { return { pid: S.pid, name: S.name, lo: this.lo, autoUp: S.autoUp }; }
@@ -76,7 +76,7 @@ export class Menu {
           h('button.hc', { onclick: click(() => this.records()) }, h('h3', {}, `봇전 등급 ${r.n}`), h('p', {}, last ? `${RULES[last.rule].name} ${recName(last)}, 처치 ${last.k}` : '첫 판을 마치면 기록이 쌓입니다')),
           h('button.hc', { onclick: click(() => this.routes()) }, h('h3', {}, `루트: ${this.planName()}`), h('p', {}, route.map(d => DISTRICTS[d].name).join(' → ')))),
         h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
-      h('span.ver', {}, '2.5')));
+      h('span.ver', {}, '2.6')));
   }
   /** 플레이: 어떤 판을 할지만 고르는 화면 */
   play() {

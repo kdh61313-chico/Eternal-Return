@@ -20,7 +20,8 @@ export function setupMode(s: Sim) {
     const pool = ways.slice(0, 6); let A = pool[0].d, B = pool[1].d, best = 1e9; for (const x of pool) for (const y of pool) { if (x === y) continue; const v = Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)); if (v < best) { best = v; [A, B] = s.cfg.seed % 2 ? [x.d, y.d] : [y.d, x.d]; } }
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 720;
   } else if (r === 'brawl') { // 가운데와 이어진 세 구역. 종은 한 번에 한 곳에만 있고 60초마다 옮겨 간다
-    const pool = ways.slice(0, 6), A = pool[s.cfg.seed % 3].d, B = pool.filter(q => q.d !== A).sort((x, y) => dist(spot(s, y.d), spot(s, A)) - dist(spot(s, x.d), spot(s, A)))[0].d;
+    // 가운데까지의 길이가 비슷한 짝 셋 가운데 하나. 어느 팀이 어느 쪽에서 나올지도 판마다 바뀐다
+    const pool = ways.slice(0, 7), pairs = pool.flatMap((x, i) => pool.slice(i + 1).map(y => ({ x, y, v: Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)) }))).sort((p, q) => p.v - q.v), P = pairs[(s.cfg.seed >>> 1) % 3], [A, B] = s.cfg.seed % 2 ? [P.x.d, P.y.d] : [P.y.d, P.x.d];
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 600; g.wave = 1;
   } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
