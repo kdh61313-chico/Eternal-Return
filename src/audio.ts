@@ -1,18 +1,25 @@
 // 효과음과 음악을 전부 실시간으로 합성한다
-let ac: AudioContext | null = null, amb: GainNode, uig: GainNode, wetIn: GainNode, master: GainNode, music: GainNode, sfx: GainNode, noiseBuf: AudioBuffer; export const vol = { master: 1, sfx: 0.7, music: 0.4, amb: 0.5, ui: 0.7, bg: true };
-export function initAudio() { if (ac) { void ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } master = ac.createGain(); master.connect(ac.destination); const c = ac.createDynamicsCompressor(); c.connect(master); sfx = ac.createGain(); music = ac.createGain(); amb = ac.createGain(); uig = ac.createGain(); wetIn = ac.createGain(); sfx.connect(c); music.connect(c); amb.connect(c); uig.connect(c);
+let ac: AudioContext | null = null, amb: GainNode, uig: GainNode, wetIn: GainNode, master: GainNode, music: GainNode, sfx: GainNode, noiseBuf: AudioBuffer, midB: BiquadFilterNode, farB: BiquadFilterNode, duckG: GainNode; export const vol = { master: 1, sfx: 0.7, music: 0.4, amb: 0.5, ui: 0.7, bg: true };
+export function initAudio() { if (ac) { void ac.resume(); return; } try { ac = new AudioContext(); } catch { return; } master = ac.createGain(); master.connect(ac.destination); const c = ac.createDynamicsCompressor(); const lim = ac.createWaveShaper(), cv = new Float32Array(2049); for (let i = 0; i < 2049; i++) { const x = i / 1024 - 1, y = Math.abs(x); cv[i] = Math.sign(x) * (y < 0.6 ? y : 0.6 + 0.36 * Math.tanh((y - 0.6) / 0.36)); } lim.curve = cv; c.connect(lim).connect(master); sfx = ac.createGain(); music = ac.createGain(); amb = ac.createGain(); uig = ac.createGain(); wetIn = ac.createGain(); sfx.connect(c); duckG = ac.createGain(); music.connect(duckG).connect(c);
+  // 멀리서 나는 소리는 높은 음이 깎이고 울림이 길다
+  midB = ac.createBiquadFilter(); farB = ac.createBiquadFilter(); midB.type = farB.type = 'lowpass'; midB.frequency.value = 5200; farB.frequency.value = 1900; midB.Q.value = farB.Q.value = 0.4; midB.connect(sfx); farB.connect(sfx); { const w = ac.createGain(); w.gain.value = 0.3; farB.connect(w).connect(wetIn); } amb.connect(c); uig.connect(c);
   // 젖은 골목의 울림: 점점 어두워지는 잡음으로 만든 잔향
-  const rv = ac.createConvolver(), n = Math.floor(ac.sampleRate * 2.4), ir = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const u = i / n; y += ((Math.random() * 2 - 1) - y) * (0.75 - u * 0.6); q[i] = y * (1 - u) ** 3; } } rv.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.55; wetIn.connect(rv).connect(wg).connect(c); const s1 = ac.createGain(), s2 = ac.createGain(); s1.gain.value = 0.16; s2.gain.value = 0.5; sfx.connect(s1).connect(wetIn); music.connect(s2).connect(wetIn); setVol(); noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; rain(); loop(); }
+  const rv = ac.createConvolver(), n = Math.floor(ac.sampleRate * 2.4), ir = ac.createBuffer(2, n, ac.sampleRate); for (let k = 0; k < 2; k++) { const q = ir.getChannelData(k); let y = 0; for (let i = 0; i < n; i++) { const u = i / n; y += ((Math.random() * 2 - 1) - y) * (0.75 - u * 0.6); q[i] = y * (1 - u) ** 3; } } rv.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.55; wetIn.connect(rv).connect(wg).connect(c); const s1 = ac.createGain(), s2 = ac.createGain(); s1.gain.value = 0.16; s2.gain.value = 0.5; sfx.connect(s1).connect(wetIn); duckG.connect(s2).connect(wetIn); setVol(); noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; rain(); loop(); }
 export function setVol() { if (!ac) return; const t = ac.currentTime; for (const [g, v] of [[master, vol.master], [sfx, vol.sfx], [uig, vol.ui], [amb, vol.amb], [music, vol.music * 0.62]] as const) g.gain.setTargetAtTime(v, t, 0.03); }
 document.addEventListener('visibilitychange', () => { if (ac) void (document.hidden && !vol.bg ? ac.suspend() : ac.resume()); });
-function tone(f: number, dur: number, type: OscillatorType, g: number, o: { to?: number; at?: number; out?: AudioNode; pan?: number; atk?: number } = {}) { if (!ac) return; const t = ac.currentTime + (o.at ?? 0), n = ac.createOscillator(), a = ac.createGain(), p = ac.createStereoPanner(); n.type = type; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t + (o.atk ?? 0.005)); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); p.pan.value = o.pan ?? 0; n.connect(a).connect(p).connect(o.out ?? sfx); n.start(t); n.stop(t + dur + 0.02); }
-function hiss(dur: number, f: number, g: number, pan = 0, q = 1, type: BiquadFilterType = 'bandpass', at = 0, out?: AudioNode) { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner(); s.buffer = noiseBuf; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); p.pan.value = pan; s.connect(b).connect(a).connect(p).connect(out ?? sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur); }
+/** 한 소리를 내는 동안의 높이 흔들림과 나가는 길. play가 정하고 되돌린다 */
+let det = 1, bus: AudioNode | null = null;
+/** 큰 순간에 음악이 잠깐 비켜선다 */
+function duck(k: number, d: number) { if (!ac) return; const t = ac.currentTime, g = duckG.gain; g.cancelScheduledValues(t); g.setTargetAtTime(k, t, 0.03); g.setTargetAtTime(1, t + d, 0.35); }
+function tone(f: number, dur: number, type: OscillatorType, g: number, o: { to?: number; at?: number; out?: AudioNode; pan?: number; atk?: number } = {}) { if (!ac) return; const t = ac.currentTime + (o.at ?? 0), n = ac.createOscillator(), a = ac.createGain(), p = ac.createStereoPanner(); n.type = type; f *= det; if (o.to) o.to *= det; n.frequency.setValueAtTime(f, t); if (o.to) n.frequency.exponentialRampToValueAtTime(o.to, t + dur); a.gain.setValueAtTime(0.0001, t); a.gain.exponentialRampToValueAtTime(Math.max(0.0002, g), t + (o.atk ?? 0.005)); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); p.pan.value = o.pan ?? 0; n.connect(a).connect(p).connect(o.out ?? bus ?? sfx); n.start(t); n.stop(t + dur + 0.02); }
+function hiss(dur: number, f: number, g: number, pan = 0, q = 1, type: BiquadFilterType = 'bandpass', at = 0, out?: AudioNode) { if (!ac) return; const t = ac.currentTime + at, s = ac.createBufferSource(), b = ac.createBiquadFilter(), a = ac.createGain(), p = ac.createStereoPanner(); s.buffer = noiseBuf; s.loop = true; b.type = type; f *= det; b.frequency.setValueAtTime(f, t); if (type === 'bandpass' && dur > 0.12 && !out) b.frequency.exponentialRampToValueAtTime(f * 0.55, t + dur); b.Q.value = q; if (dur > 0.45) { a.gain.setValueAtTime(g * 0.25, t); a.gain.linearRampToValueAtTime(g, t + 0.05); } else a.gain.setValueAtTime(g, t); a.gain.exponentialRampToValueAtTime(0.0001, t + dur); p.pan.value = pan; s.connect(b).connect(a).connect(p).connect(out ?? bus ?? sfx); s.start(t, Math.random() * 0.5); s.stop(t + dur); }
 const bell = (f: number, g: number, d = 1.6, pan = 0, at = 0) => { for (const [m, k] of [[1, 1], [2.76, 0.5], [5.4, 0.25], [0.5, 0.4]]) tone(f * m, d / (m > 1 ? m * 0.6 : 1), 'sine', g * k, { pan, at }); };
 let last: Record<string, number> = {};
 let hitAt = -1;
 /** 맞는 소리: 재질마다 다른 겉소리에, 세기만큼 낮은 울림을 겹친다. 매번 높이를 조금씩 바꿔 기계처럼 들리지 않게 한다 */
 export function impact(m: string, p: number, gain = 1, pan = 0, ko = false, ab = false) {
   if (!ac || gain < 0.04) return; const now = ac.currentTime; if (now - hitAt < 0.03 && !ko) return; hitAt = now; const g = gain * 0.3 * (0.65 + p * 0.6), r = 0.92 + Math.random() * 0.16;
+  bus = gain < 0.3 ? farB : gain < 0.62 ? midB : null; if (ko) duck(0.5, 0.4); queueMicrotask(() => { bus = null; });
   if (ab) { tone(1480 * r, 0.12, 'sine', g * 0.4, { to: 1100, pan }); hiss(0.05, 3600, g * 0.6, pan, 2); tone(150, 0.07, 'triangle', g * 0.6, { to: 90, pan }); return; }
   hiss(0.018, 3800 * r, g * 1.2, pan, 0.6);
   if (m === 'b') { tone(165 * r, 0.12 + p * 0.12, 'sine', g * 2.2, { to: 44, pan }); hiss(0.08 + p * 0.06, 520, g * 1.5, pan, 0.7); bell(430 * r, g * 0.22, 0.25, pan); }
@@ -24,6 +31,45 @@ export function impact(m: string, p: number, gain = 1, pan = 0, ko = false, ab =
   if (p > 0.35) tone(96, 0.14 + p * 0.14, 'sine', g * 2 * p, { to: 34, pan });
   if (ko) { tone(74, 0.42, 'sine', g * 2.4, { to: 28, pan }); hiss(0.26, 340, g * 1.4, pan, 0.6); }
 }
+const crowd: number[] = [];
+/** 여럿이 한꺼번에 싸울 때 작은 소리부터 거른다 */
+const crowded = (gain: number) => { const now = ac!.currentTime; while (crowd.length && now - crowd[0] > 0.12) crowd.shift(); if (crowd.length > 3 + gain * 9) return true; crowd.push(now); return false; };
+const route = (gain: number, f: () => void) => { det = 0.965 + Math.random() * 0.07; bus = gain < 0.3 ? farB : gain < 0.62 ? midB : null; try { f(); } finally { det = 1; bus = null; } };
+/** 스킬 효과음. size는 효과의 반지름. 넓을수록 낮은 울림을 겹친다 */
+export function skill(k: string, gain: number, pan: number, size = 0) {
+  if (!ac || gain < 0.04 || crowded(gain)) return; route(gain, () => { play('x_' + k, gain * (LEVEL[k] ?? 1), pan); if (size >= 3.2 && ac!.currentTime - (last.sub ?? -1) > 0.2) { last.sub = ac!.currentTime; const g = gain * 0.3; tone(72, 0.5 + size * 0.04, 'sine', g * 1.3, { to: 30, pan: pan * 0.5 }); hiss(0.3, 260, g * 0.7, pan * 0.5, 0.6); if (gain > 0.55) duck(0.55, 0.35); } });
+}
+type Voice = 'bell' | 'light' | 'blade' | 'fire' | 'wind' | 'paper' | 'water' | 'glass' | 'hum' | 'clock' | 'metal' | 'wood' | 'string' | 'stone' | 'drum';
+/** 시전 소리의 음색과 바탕음. 순서는 CHARS와 같다 */
+const VOICE: [Voice, number][] = [['bell', 55], ['light', 64], ['blade', 62], ['fire', 50], ['wind', 60], ['paper', 65], ['water', 53], ['light', 69], ['glass', 67], ['wind', 67], ['hum', 57], ['clock', 62], ['metal', 60], ['fire', 57], ['paper', 70], ['wood', 55], ['glass', 60], ['string', 58], ['wood', 64], ['metal', 53], ['stone', 48], ['drum', 52], ['blade', 69], ['string', 65], ['water', 60], ['hum', 45], ['glass', 72], ['wind', 53], ['metal', 67], ['string', 50]];
+const STEP: Record<string, number> = { Q: 0, W: 5, E: 7, R: -5, D: 2, F: 12 };
+function voice(v: Voice, f: number, g: number, pan: number, d: number) {
+  switch (v) {
+    case 'bell': bell(f * 2, g * 0.8, 0.45 * d, pan); break;
+    case 'light': tone(f * 2, 0.2 * d, 'sine', g, { to: f * 4, pan }); tone(f * 6, 0.12 * d, 'sine', g * 0.25, { at: 0.05, pan }); break;
+    case 'blade': hiss(0.11 * d, 4600, g * 1.5, pan, 1.8); tone(f * 6, 0.09 * d, 'triangle', g * 0.4, { to: f * 8, pan }); break;
+    case 'fire': hiss(0.24 * d, 900, g * 2.2, pan, 0.7); tone(f * 0.75, 0.2 * d, 'sawtooth', g * 0.35, { to: f * 1.2, pan }); break;
+    case 'wind': hiss(0.28 * d, f * 5, g * 2.4, pan, 1.6); tone(f * 2, 0.22 * d, 'sine', g * 0.35, { to: f * 2.7, atk: 0.05, pan }); break;
+    case 'paper': hiss(0.05, 3200, g * 1.8, pan, 1.2); hiss(0.07 * d, 4300, g * 1.5, pan, 1.4, 'bandpass', 0.06); tone(f * 2, 0.1 * d, 'triangle', g * 0.5, { at: 0.04, pan }); break;
+    case 'water': tone(f * 1.5, 0.12 * d, 'sine', g, { to: f * 3, pan }); tone(f * 2, 0.1 * d, 'sine', g * 0.6, { to: f * 3.6, at: 0.07, pan }); hiss(0.2 * d, 1100, g * 1.2, pan, 0.8); break;
+    case 'glass': tone(f * 4, 0.3 * d, 'sine', g * 0.6, { pan }); tone(f * 6, 0.24 * d, 'sine', g * 0.35, { at: 0.04, pan }); tone(f * 8, 0.16 * d, 'sine', g * 0.2, { at: 0.08, pan }); break;
+    case 'hum': tone(f, 0.24 * d, 'sawtooth', g * 0.5, { to: f * 1.33, atk: 0.03, pan }); tone(f * 1.01, 0.24 * d, 'sawtooth', g * 0.4, { to: f * 1.35, atk: 0.03, pan }); break;
+    case 'clock': tone(f * 6, 0.025, 'square', g * 0.45, { pan }); tone(f * 4.5, 0.03, 'square', g * 0.45, { at: 0.09, pan }); tone(f, 0.18 * d, 'triangle', g * 0.8, { pan }); break;
+    case 'metal': tone(f * 3, 0.14 * d, 'triangle', g * 0.8, { pan }); tone(f * 8.1, 0.07 * d, 'triangle', g * 0.35, { pan }); hiss(0.04, 3800, g * 1.4, pan, 1.6); break;
+    case 'wood': tone(f * 2, 0.07 * d, 'triangle', g * 1.3, { to: f * 1.4, pan }); tone(f * 3, 0.06 * d, 'triangle', g * 0.8, { at: 0.07, to: f * 2.2, pan }); hiss(0.04, 1300, g * 1.3, pan, 1); break;
+    case 'string': tone(f * 2, 0.32 * d, 'triangle', g * 0.9, { pan }); tone(f * 3, 0.26 * d, 'triangle', g * 0.5, { at: 0.045, pan }); hiss(0.02, 2800, g * 1.2, pan, 2); break;
+    case 'stone': hiss(0.2 * d, 480, g * 2.6, pan, 0.7); tone(f, 0.2 * d, 'sine', g * 1.6, { to: f * 0.6, pan }); break;
+    case 'drum': tone(f * 1.5, 0.22 * d, 'sine', g * 2, { to: f * 0.75, pan }); hiss(0.03, 1700, g * 1.2, pan, 0.9); break;
+  }
+}
+/** 스킬을 쓰는 순간. 캐릭터마다 음색이 다르고 Q, W, E는 음높이로 갈린다. R은 숨을 모으는 소리가 앞선다. 상대 것은 한 옥타브 낮다 */
+export function castSound(ch: number, key: string, gain: number, pan: number, foe: boolean) {
+  const id = 'cast' + ch + key; if (!ac || gain < 0.04 || ac.currentTime - (last[id] ?? -1) < 0.06 || crowded(gain)) return; last[id] = ac.currentTime; const [v, n] = VOICE[ch] ?? ['light', 60], big = key === 'R', f = hz(n + (STEP[key] ?? 0) - (foe ? 12 : 0)), g = gain * 0.13 * (big ? 1.5 : 1) * VLEVEL[v];
+  route(gain, () => { voice(v, f, g, pan, big ? 2 : 1); if (big) { const s = gain * 0.2; tone(f * 0.5, 0.42, 'sine', s * 0.4, { to: f, atk: 0.3, pan }); hiss(0.42, 700, s * 0.35, pan, 1); tone(foe ? hz(n - 16) : hz(n + 2), 0.5, 'triangle', s * 0.22, { at: 0.12, atk: 0.12, pan }); if (gain > 0.4) duck(0.6, 0.5); } });
+}
+/** 뽑아서 잰 크기를 고르게 맞추는 값. tools/sound-check.mjs로 잰다 */
+const LEVEL: Record<string, number> = { splash: 1.24, wave: 1.26, burst: 0.68, flash: 1.8, group: 0.96, photo: 2.07, set: 2.41, smoke: 1.82, puff: 1.83, shatter: 1.08, shell: 1.26, frost: 1.5, fan: 2.23, twirl: 1.52, finale: 0.8, swarm: 2.01, hive: 1.99, bees: 3.01, honey: 1.25, thrust: 2.25, stopw: 0.92, gear: 2.19, saw: 2.23, unlock: 1.88, lock: 1.73, latch: 1.5, vault: 0.72, bloom: 1.02, cord: 2.44, gale: 1.22, dough: 1.11, steam: 0.84, crumb: 1.75, icecut: 2.1, berg: 0.82, curtain: 1.57, jab: 2.82, roll: 1.97, pips: 1.99, cards: 2.55, jackpot: 1.74, payout: 0.85, pick: 2.53, avalanche: 0.87, raise: 1.17, fault: 1.15, rubble: 1.22, quarry: 0.89, boom: 0.84, march: 0.72, salt: 1.88, whiten: 1.92, whiteout: 0.75, plot: 1.92, atlas: 0.9, oar: 2.04, eddy: 1.08, tide: 1.29, clamp: 1.48, scrap: 1.79, repel: 1.84, crush: 0.95, punch: 2.14, spritz: 2.01, perfume: 1.0, stroke: 1.55, blot: 1.93, glyph: 0.72, clip: 2.62, platform: 1.19, lasttram: 0.97, water: 1.68, plant: 2.67, sprout: 1.92, vine: 1.95, garden: 0.83, doom: 2.33, midnight: 0.62, shadow: 1.03, cure: 1.56 };
+const VLEVEL: Record<Voice, number> = { bell: 1.38, light: 2.0, blade: 3.25, fire: 2.6, wind: 2.24, paper: 2.21, water: 1.96, glass: 1.61, hum: 2.16, clock: 2.95, metal: 2.96, wood: 2.4, string: 1.74, stone: 1.3, drum: 1.15 };
 export function play(k: string, gain = 1, pan = 0) {
   if (!ac || gain < 0.04) return; const now = ac.currentTime; if (now - (last[k] ?? -1) < 0.045) return; last[k] = now; const g = gain * 0.3;
   switch (k) {
@@ -37,7 +83,7 @@ export function play(k: string, gain = 1, pan = 0) {
     case 'x_smoke': case 'x_puff': hiss(0.45, 620, g * 1.3, pan, 0.6); hiss(0.2, 1700, g * 0.5, pan, 0.8); break;
     case 'x_shatter': for (let i = 0; i < 6; i++) tone(2100 + (i * 733 % 2200), 0.09 + i * 0.025, 'sine', g * 0.26, { at: i * 0.022, pan }); hiss(0.14, 6400, g * 1.1, pan, 2); hiss(0.05, 2400, g * 0.9, pan); break; case 'x_shell': for (let i = 0; i < 4; i++) tone(1320 * 1.19 ** i, 0.3, 'sine', g * 0.2, { at: i * 0.05, pan }); break;
     case 'x_frost': tone(2600, 0.4, 'sine', g * 0.3, { to: 1300, pan }); hiss(0.3, 4600, g * 0.8, pan, 2); break;
-    case 'x_fan': hiss(0.13, 2100, g * 1.3, pan, 1.2); hiss(0.05, 5200, g * 0.6, pan, 2); break; case 'x_twirl': for (let i = 0; i < 4; i++) setTimeout(() => hiss(0.14, 1500 + i * 260, g * 0.9, pan, 1.1), i * 260); break;
+    case 'x_fan': hiss(0.13, 2100, g * 1.3, pan, 1.2); hiss(0.05, 5200, g * 0.6, pan, 2); break; case 'x_twirl': for (let i = 0; i < 4; i++) hiss(0.14, 1500 + i * 260, g * 0.9, pan, 1.1, 'bandpass', i * 0.26); break;
     case 'x_finale': hiss(0.3, 1800, g * 1.4, pan, 0.8); [392, 523, 659, 784].forEach((f, i) => tone(f, 0.4, 'triangle', g * 0.4, { at: i * 0.035, pan })); tone(110, 0.4, 'sine', g * 1.3, { to: 45, pan }); break;
     case 'x_swarm': case 'x_hive': for (let i = 0; i < 3; i++) tone(196 + i * 23, 0.7, 'sawtooth', g * 0.13, { to: 226 + i * 17, at: i * 0.05, pan }); break; case 'x_bees': tone(240, 0.16, 'sawtooth', g * 0.1, { to: 290, pan }); break;
     case 'x_honey': tone(180, 0.22, 'sine', g * 1.1, { to: 70, pan }); hiss(0.18, 480, g * 0.9, pan, 0.8); break;
