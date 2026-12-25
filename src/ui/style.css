@@ -377,3 +377,13 @@ button.main{background:linear-gradient(180deg,#dcb06a,#a97736);box-shadow:inset 
 .sv1{width:100%;box-sizing:border-box;margin:10px 0;padding:10px;background:#0a1017;color:var(--ink,#e8eef2);border:1px solid #3a4854;border-radius:3px;font:12px/1.5 ui-monospace,monospace;resize:none;user-select:text;-webkit-user-select:text}
 .sv1+.row{margin-top:4px}.setc .hint[role=status]{color:var(--brass);font-weight:700;min-height:1.4em}
 .mob .pick button b,.prep .pick button b{white-space:nowrap}@media(max-height:520px){.pick button b{font-size:10.5px}}
+/* 열 칸 보관함 */
+.loot.box10{display:block;max-width:none;width:532px;padding:10px 12px 12px;pointer-events:auto}.box10 .lh{gap:8px;margin-bottom:8px;justify-content:flex-start}.box10 .lh b{font-size:16px;color:#ffe2a8;white-space:nowrap}.box10 .lh em{font-style:normal;font-size:13px;color:#90a4b0;margin-left:7px}.box10 .sp{flex:1;font-size:12px;color:#a8b8c4;text-align:right;white-space:nowrap}.box10 .auto{color:#90a0aa}.box10 .auto.on{color:#9ff0c0;border-color:#5cc08a88}
+.cells{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.lc{position:relative;height:70px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 2px;border:1px solid #ffffff14;border-radius:4px;background:#0a121acc}.lc img{width:44px;height:44px}.lc i{font:600 11.5px/1.2 Pretendard,sans-serif;color:#d4dee4;white-space:nowrap}span.lc{background:#0a121a55;border-style:dashed}
+button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ffe2a8;background:#1c2a36}.lc.want{border-color:#ffc65c;box-shadow:inset 0 0 14px #ffb03c3c}.lc.want i{color:#ffd98c}.lc.rare{background:#14284099}.lc.cmp{background:#2a1c40aa}.lc.leg{background:#40301099}.lc.cons{background:#12302499}.lc.full{opacity:.45}
+.mob .loot.box10{width:min(400px,56vw);padding:6px 7px 7px}.mob .box10 .sp{display:none}.mob .box10 .lh{margin-bottom:5px}.mob .box10 .lh b{flex:1;font-size:13px}.mob .box10 .lh button{min-height:28px;font-size:11.5px;padding:2px 8px}.mob .cells{gap:4px}.mob .lc{height:47px}.mob .lc img{width:28px;height:28px}.mob .lc i{font-size:10px}
+/* 줍기 창은 캐릭터 아래에 낮게 둔다 */
+.loot.box10{width:470px;padding:7px 9px 9px}.box10 .lh{margin-bottom:6px}.box10 .lh button{min-height:28px;padding:3px 9px;font-size:12.5px}.box10 .sp{font-size:11.5px}.lc{height:56px}.lc img{width:36px;height:36px}.lc i{font-size:11px}.cells{gap:5px}
+.mob .loot.box10{width:min(370px,50vw);padding:4px 6px 6px}.mob .box10 .lh{margin-bottom:3px}.mob .box10 .lh button{min-height:26px}.mob .lc{height:38px}.mob .lc img{width:23px;height:23px}.mob .lc i{font-size:9.5px}
+/* 추천 루트 네 개 */
+.rst{grid-template-columns:repeat(4,minmax(0,1fr))}.rtc{padding:6px 11px;gap:1px 12px}.routes{gap:5px}

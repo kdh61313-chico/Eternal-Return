@@ -1,5 +1,5 @@
 // 도시: 땅 셰이더, 건물, 소품. 충돌 모양은 sim/world.ts 가 정하고 여기서는 그 위에 모델을 맞춰 얹는다.
-import { dress } from './district.ts';
+import { dress } from './district.ts'; import { Halls } from './halls.ts';
 import * as T from 'three';
 import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, landAt, offRoad, onBridge, roads, SITES, waters, type Pt } from '../sim/layout.ts';
 import { Rng, type Block, type World } from '../sim/world.ts';
@@ -19,7 +19,7 @@ function tile(kind: number): T.CanvasTexture {
 /** 셰이더 안에서 쓰는 지형 표: R 물가까지의 거리, G 도로까지의 거리, B 멈춤 정도, A 구역 번호 */
 const half = new Uint16Array(FS * FS * 4), idTex = new Uint8Array(FS * FS * 4); for (let i = 0; i < FS * FS; i++) { half[i * 4] = T.DataUtils.toHalfFloat(Math.max(-40, Math.min(40, fields.land[i]))); half[i * 4 + 1] = T.DataUtils.toHalfFloat(Math.min(60, fields.road[i])); half[i * 4 + 3] = T.DataUtils.toHalfFloat(1); idTex[i * 4] = fields.zone[i]; idTex[i * 4 + 3] = 255; }
 /** 건물 발치의 그늘을 표의 B 칸에 굽는다 */
-function shade(w: World) { for (const b of w.blocks) { if (b.kind === 'glass') continue; const R = Math.hypot(b.w, b.h) / 2 + 2.6, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let z = Math.floor(b.z - R); z <= b.z + R; z++) for (let x = Math.floor(b.x - R); x <= b.x + R; x++) { const i = x + FO, j = z + FO; if (i < 0 || j < 0 || i >= FS || j >= FS) continue; const dx = x + 0.5 - b.x, dz = z + 0.5 - b.z, u = Math.max(0, Math.abs(dx * c - dz * s) - b.w / 2), v = Math.max(0, Math.abs(dx * s + dz * c) - b.h / 2), k = Math.max(0, 1 - Math.hypot(u, v) / 2.4), n = (j * FS + i) * 4 + 2; half[n] = T.DataUtils.toHalfFloat(Math.max(T.DataUtils.fromHalfFloat(half[n]), k * k)); } } fieldTex.needsUpdate = true; }
+function shade(w: World) { for (const b of w.blocks) { if (b.kind === 'glass' || b.kind === 'furn') continue; const R = Math.hypot(b.w, b.h) / 2 + 2.6, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let z = Math.floor(b.z - R); z <= b.z + R; z++) for (let x = Math.floor(b.x - R); x <= b.x + R; x++) { const i = x + FO, j = z + FO; if (i < 0 || j < 0 || i >= FS || j >= FS) continue; const dx = x + 0.5 - b.x, dz = z + 0.5 - b.z, u = Math.max(0, Math.abs(dx * c - dz * s) - b.w / 2), v = Math.max(0, Math.abs(dx * s + dz * c) - b.h / 2), k = Math.max(0, 1 - Math.hypot(u, v) / 2.4), n = (j * FS + i) * 4 + 2; half[n] = T.DataUtils.toHalfFloat(Math.max(T.DataUtils.fromHalfFloat(half[n]), k * k)); } } fieldTex.needsUpdate = true; }
 const fieldTex = new T.DataTexture(half, FS, FS, T.RGBAFormat, T.HalfFloatType); fieldTex.minFilter = fieldTex.magFilter = T.LinearFilter; fieldTex.needsUpdate = true; const zoneTex = new T.DataTexture(idTex, FS, FS); zoneTex.minFilter = zoneTex.magFilter = T.NearestFilter; zoneTex.needsUpdate = true;
 const GEO = { uF: { value: fieldTex }, uZ: { value: zoneTex } };
 /** 구역별 바닥 종류와 색 */
@@ -87,14 +87,14 @@ vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y 
 }
 type Put = { x: number; z: number; ry: number; s: [number, number, number]; tint?: number };
 export class City {
-  glass: T.Mesh[] = []; boxes: T.InstancedMesh; stations: T.Group[] = []; bush!: T.InstancedMesh; private boxM: T.Matrix4[] = []; private low = new Set<number>();
+  glass: T.Mesh[] = []; halls: Halls; stations: T.Group[] = []; bush!: T.InstancedMesh;
   constructor(private scene: T.Scene, world: World, quality: number) {
     const put = new Map<string, Put[]>(), add = (n: string, p: Put) => { const l = put.get(n); l ? l.push(p) : put.set(n, [p]); }, rng = new Rng(77);
     /** 모델을 가로·세로가 가장 덜 찌그러지는 방향으로 맞춘다 */
     const fit = (b: Block, names: string[], tall: number | null, pad = 1) => { let best = names[0], turn = 0, score = 1e9; for (const n of names) { const s = props.get(n)!.size; for (const t of [0, 1]) { const a = b.w / (t ? s.z : s.x), c = b.h / (t ? s.x : s.z), v = Math.abs(Math.log(a / c)) + rng.next() * 0.35 + (t && tall ? 0.05 : 0); if (v < score) { score = v; best = n; turn = t; } } } const s = props.get(best)!.size, sx = b.w / (turn ? s.z : s.x) * pad, sz = b.h / (turn ? s.x : s.z) * pad, sy = tall ? tall / s.y : Math.min(sx, sz); add(best, { x: b.x, z: b.z, ry: b.rot + (turn ? PI / 2 : 0) + (rng.next() < 0.5 ? PI : 0), s: turn ? [sz, sy, sx] : [sx, sy, sz] }); };
     const B = (s: string) => [...s].map(c => 'building_' + c), STYLE = [B('ACFG'), B('ABC'), B('BEF'), B('DEGH'), B('ABF'), B('ACEG'), B('ABD'), B('CDFH'), B('BE'), B('AB'), B('ADH'), B('CEFG')];
     const PROP: string[][] = [['car_taxi', 'crates_stacked'], ['barrel_small_stack', 'building_well_red'], ['car_sedan', 'car_stationwagon', 'dumpster'], ['crates_stacked', 'dumpster', 'box_stacked'], ['crates_stacked', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'dumpster'], ['building_well_red', 'crates_stacked'], ['car_hatchback', 'crates_stacked'], ['box_stacked', 'car_hatchback'], ['pillar']];
-    for (const b of world.blocks) { if (b.kind === 'glass' || (b.d === CENTER && b.kind === 'house')) continue;
+    for (const b of world.blocks) { if (b.kind === 'glass' || b.kind === 'room' || b.kind === 'furn' || (b.d === CENTER && b.kind === 'house')) continue;
       if (b.kind === 'wall') { const n = 3, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let i = 0; i < n; i++) { const o = (i - 1) * b.w / n; add('fence', { x: b.x + c * o, z: b.z - s * o, ry: b.rot, s: [b.w / n / 4, 1, 2] }); } continue; }
       if (b.kind === 'prop') { if (b.d === CENTER) add('pillar', { x: b.x, z: b.z, ry: b.rot, s: [2, 1.15, 2] }); else fit(b, PROP[b.d], null); continue; }
       fit(b, STYLE[b.d], b.tall * 1.28, 1.02);
@@ -110,7 +110,7 @@ export class City {
     for (const [n, l] of put) { const p = props.get(n)!, im = new T.InstancedMesh(p.geo, cityMat(p.map), l.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; l.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.tint ?? 0, o.z), q.setFromAxisAngle(UP, o.ry), new T.Vector3(...o.s)))); scene.add(im); this.thin(im); }
     shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); dress(scene, world, quality);
     const ck = stationMesh('clock'); ck.position.set(0, 0, -4); ck.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) { m.material = cityMat(null); m.receiveShadow = true; } }); scene.add(ck); for (const s of world.stations) { const g = stationMesh(s.kind); g.position.set(s.x, 0, s.z); this.stations.push(g); if (s.kind === 'bell') { g.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) m.material = cityMat(null); }); this.bigBell = g.getObjectByName('swing') ?? null; } scene.add(g); }
-    const bp = props.get('trunk_medium_A')!; this.boxes = new T.InstancedMesh(bp.geo, cityMat(bp.map), world.boxes.length); this.boxes.castShadow = true; this.boxes.frustumCulled = false; world.boxes.forEach((b, i) => { const m = new T.Matrix4().compose(new T.Vector3(b.x, 0, b.z), new T.Quaternion().setFromAxisAngle(UP, i * 1.7), new T.Vector3(1.25, 1.25, 1.25)); this.boxM.push(m); this.boxes.setMatrixAt(i, m); }); scene.add(this.boxes);
+    this.halls = new Halls(scene, world);
 
   }
   /** 바다, 안벽, 다리, 난간, 노면 표시, 멈춘 배 */
@@ -146,8 +146,6 @@ float foam = (1.0 - smoothstep(0.0, 0.16, abs(d - 0.75 - w2 * 0.5 - sin(uSeaT * 
   }
   seaT = { value: 0 }; private bigBell: T.Object3D | null = null; private ringT = 0;
   ringBell() { this.ringT = 1; } swing(dt: number, t: number) { if (this.bigBell && this.ringT > 0) { this.ringT = Math.max(0, this.ringT - dt / 5); this.bigBell.rotation.x = Math.sin(t * 5) * 0.55 * this.ringT; } }
-  /** 빈 상자는 납작하게 */
-  setEmpty(em: Set<number>) { let ch = false; const s = new T.Matrix4().makeScale(1, 0.4, 1); for (const i of em) if (!this.low.has(i)) { this.low.add(i); this.boxes.setMatrixAt(i, this.boxM[i].clone().multiply(s)); ch = true; } for (const i of [...this.low]) if (!em.has(i)) { this.low.delete(i); this.boxes.setMatrixAt(i, this.boxM[i]); ch = true; } if (ch) this.boxes.instanceMatrix.needsUpdate = true; }
   private lights(l: Put[]) { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!, gr = g.createRadialGradient(32, 32, 2, 32, 32, 32); gr.addColorStop(0, 'rgba(255,214,140,.85)'); gr.addColorStop(1, 'rgba(255,190,100,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); const m = new T.InstancedMesh(new T.PlaneGeometry(8, 8), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, opacity: 0.5, depthWrite: false, blending: T.AdditiveBlending }), Math.max(1, l.length)), x = new T.Matrix4(); l.forEach((p, i) => m.setMatrixAt(i, x.makeRotationX(-PI / 2).setPosition(p.x, 0.06, p.z))); m.frustumCulled = false; this.scene.add(m);
     const head = l.map(p => { const v = new T.Vector3(1.15, 4.15, 0).applyAxisAngle(UP, p.ry); return { x: p.x + v.x, y: v.y, z: p.z + v.z }; }), bt = this.belfry; if (bt) for (const s of [-1, 1]) for (const q of [-1, 1]) head.push({ x: bt.x + s * 1.75, y: 3.1, z: bt.z + q * 1.75 }); this.head = head; this.scene.add(halos(head, 3.8, 0.62)); const S0 = SITES[0]; const n = head.filter(p => Math.hypot(p.x - S0.x, p.z - S0.z) < 50).sort((a, b2) => Math.hypot(a.x - S0.x, a.z - S0.z) - Math.hypot(b2.x - S0.x, b2.z - S0.z)).slice(0, 20); n.forEach((p, i) => wet.uLamp.value[i].set(p.x, p.z + p.y * 0.71, 1)); wet.uLn.value = n.length; void softTex; }
   private head: { x: number; y: number; z: number }[] = []; private lampAt = new T.Vector2(1e6, 0);

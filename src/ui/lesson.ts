@@ -11,7 +11,7 @@ const STEPS: Step[] = [
   { t: '움직이기', d: touch ? '왼쪽 조작대를 밀어 걸어 보세요.' : '바닥을 우클릭한 채로 끌어 보세요.', ok: (l, v) => { const p = l.at; if (p) l.sum += Math.min(2, Math.hypot(v.me.x - p.x, v.me.z - p.z)); l.at = { x: v.me.x, z: v.me.z }; return l.sum / 8; } },
   { t: '공격하기', d: touch ? '과녁 가까이에서 공격 단추를 누르세요.' : '앞에 선 과녁을 우클릭하세요.', in: l => { l.hits = 0; }, ok: l => l.hits / 4 },
   { t: '스킬 쓰기', d: touch ? 'Q, W, E 단추를 끌어 조준하고 놓으세요.' : `과녁 쪽에 마우스를 두고 ${'Q'}, W, E를 눌러 보세요.`, in: l => l.used.clear(), ok: l => ['Q', 'W', 'E'].filter(k => l.used.has(k)).length / 3 },
-  { t: '상자 열기', d: touch ? '노란 표시가 뜬 상자로 가서 열고, 모두 담으세요.' : `노란 표시가 뜬 상자를 클릭하고 ${'Z'}로 모두 담으세요.`, in: l => { l.send(5); l.seen.box = false; }, ok: (l, v) => l.seen.box ? v.craft >= 0 ? 1 : 0.5 : 0 },
+  { t: '보관함 열기', d: touch ? '노란 표시가 뜬 보관함으로 가서 여세요. 필요한 재료는 저절로 하나씩 줍고, 누르면 바로 줍습니다.' : `노란 표시가 뜬 보관함을 클릭하세요. 필요한 재료는 저절로 하나씩 줍고, 클릭하면 바로 줍습니다.`, in: l => { l.send(5); l.seen.box = false; }, ok: (l, v) => l.seen.box ? v.craft >= 0 ? 1 : 0.5 : 0 },
   { t: '장비 만들기', d: '재료가 모이면 어디서든 바로 만들 수 있습니다. 만들기를 누르세요.', in: l => { l.seen.craft = false; }, ok: l => +l.seen.craft },
   { t: '사냥하기', d: '짐승이 왔습니다. 쓰러뜨리면 경험치와 재료를 얻습니다.', in: l => { l.send(6); l.sum = 0; }, ok: (l, v) => { const b = v.units.find(u => u.k === 'b' && u.ch === 1); if (b) { l.sum = 1; return 1 - b.hp / b.mx - 0.01; } return l.sum ? 1 : 0; } },
   { t: '앉아서 쉬기', d: touch ? '싸움이 끝나고 4초 뒤, 쉼 단추를 눌러 체력을 채우세요.' : '싸움이 끝나고 4초 뒤에 앉으면 체력이 빠르게 찹니다.', in: l => { l.used.delete('rest'); }, ok: (l, v) => { if (v.chan?.w === 'rest') l.used.add('rest'); return +l.used.has('rest'); } },
