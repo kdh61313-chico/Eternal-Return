@@ -26,4 +26,10 @@ for i in range(9): a = 1.95 + i * .3; S([(math.sin(a) * .1, HB + .14, math.cos(a
 for k in (1, -1): S([(.06 * k, HB + .24, .07), (.108 * k, HB + .13, .08), (.112 * k, HB - .02, .078), (.1 * k, HB - .19, .1), (.104 * k, HB - .25, .098)], .03, HAIR if k > 0 else HAIR3)
 B = band(M, .21, COAT2, .009, .005); shard(B(0, .012), (0, .2, 1), 'head', .024, GLOW); [shard(B(a, .01), (math.sin(a), .1, math.cos(a)), 'head', .015, STEEL) for a in (-.75, -.38, .38, .75)]
 for k in (1, -1): shard((.098 * k, HB + .045, .004), (k, 0, .5), 'head', .016, LACE)
+# 3.2에서 다듬은 장식
+MC = [(1.5, .1, .088, -.016, 58), (1.46, .195, .148, -.02, 62), (1.38, .236, .192, -.027, 72), (1.26, .25, .216, -.042, 88)]; cape(M, MC, COAT2, LINE, COAT)
+for j, (y, a, b, z) in enumerate(((1.43, .214, .168, -.022), (1.37, .238, .195, -.029), (1.31, .245, .206, -.036))):
+    for i, d in enumerate(np.linspace(88 + j * 6, 272 - j * 6, 11 - j)): q = math.radians(d); n = V(math.sin(q), .15, math.cos(q)); p = at(y, a, b, z, d, out=.016); u = V(n[2], 0, -n[0]); h = .024 + .006 * ((i * 5 + j) % 3); M.add(Part(np.array([p + Y * h, p + u * h * .55, p - Y * h * .9, p - u * h * .55, p + n * .009]), [(0, 4, 1), (1, 4, 2), (2, 4, 3), (3, 4, 0)][::-1], [GLOW, STEEL, LACE][(i + j) % 3], yw), sub=0, sharp=10)
+for i, a in enumerate(np.linspace(2.0, 4.28, 9)): s, c = math.sin(a), math.cos(a); j = .025 * (1 if i % 2 else -1); S([(s * .1, HB + .16, c * .128), (s * .125 + j, HB - .02, c * .16), (s * .14 - j, HB - .2, c * .19), (s * .13 + j, HB - .4 - .03 * (i % 3), c * .2), (s * .15, HB - .5 - .04 * (i % 3), c * .235)], .021, [HAIR3, HAIR, HAIR2][i % 3], lambda p: {'h1': 1} if p[1] > HB - .05 else ({'h2': 1} if p[1] < HB - .28 else {'h1': .5, 'h2': .5}))
+epaulet(M, LINE, GOLD, .03, 7); stripe(M, LINE, .005); sleeve(M, 1.18, LINE, .078, .006); knees(M, COAT2, LINE, .54, .036)
 save(M, 'asil', C)

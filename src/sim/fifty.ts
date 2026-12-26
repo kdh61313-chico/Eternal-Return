@@ -1,4 +1,4 @@
-// 3.1에서 온 열 명: 오틸리아(수확꾼), 엘리아스(오르간 연주자), 파티마(찻집 주인), 토르벤(벌목꾼), 자밀라(향신료 상인), 베니토(이발사), 하루카(우산 장인), 그레타(광부), 아실(거울 장인), 이네스(활자공)
+// 3.1에서 온 열 명: 오틸리아(시간 징수관), 엘리아스(오르간 연주자), 파티마(찻집 주인), 토르벤(벌목꾼), 자밀라(향신료 상인), 베니토(이발사), 하루카(우산 장인), 그레타(광부), 아실(거울 장인), 이네스(활자공)
 import type { Actor, Beast, Sim, Unit, Zone } from './sim.ts'; import type { Key } from './data.ts'; import { dist, type Vec } from './world.ts'; import type { Ctx } from './six.ts';
 type Out = false | { cd?: number; turn?: boolean };
 const big = (u: Unit) => u.kind === 'beast' && (u as Beast).type >= 3;
@@ -17,11 +17,11 @@ const near = (s: Sim, a: Actor, p: Vec, r: number) => [...s.foes(a.team)].filter
 /** 등이나 옆을 맞았는지 */
 const behind = (a: Actor, u: Unit) => { const q = to(u, a) - ((u as Actor).dir ?? 0); return Math.cos(q) < 0.35; };
 
-/** 오틸리아: 볏단을 베면 회복하고 둘레의 적이 다친다 */
-function reap(s: Sim, a: Actor, z: Zone) { if (z.used) return false; z.used = true; z.until = 0; fx(s, 'reap', z, { r: 2.6 }); s.area(a, u => dist(u, z) < 2.6 + u.radius, 26 + a.level * 8 + a.stats.atk * 0.28, undefined, 'cut'); s.heal(a, 22 + a.level * 5 + a.maxHp * 0.03); return true; }
-const sheaves = (s: Sim, a: Actor, t: (z: Zone) => boolean) => { let n = 0; for (const z of mine(s, a, 'sheaf')) if (t(z) && reap(s, a, z)) n++; return n; };
-/** 오틸리아: 자기 밀밭 안에서 준 피해만큼 회복하는 비율. sim.ts의 피해 계산이 부른다 */
-export const fieldLeech = (s: Sim, a: Actor) => { if (a.lo.char !== 40) return 0; const z = s.zones.find(q => q.look === 'wheat' && q.src === a.uid && q.until > s.t && dist(q, a) < q.r + 0.6); return z ? z.st ?? 0 : 0; };
+/** 오틸리아: 모래시계를 깨면 회복하고 둘레의 적이 다친다. 3초 넘게 모래를 모았으면 절반을 더 얻는다 */
+function reap(s: Sim, a: Actor, z: Zone) { if (z.used) return false; const ripe = z.until - s.t < 5; z.used = true; z.until = 0; const k = ripe ? 1.4 : 0.9; fx(s, 'glassbreak', z, { r: 2.6, f: ripe ? 1 : 0 }); s.area(a, u => dist(u, z) < 2.6 + u.radius, (26 + a.level * 8 + a.stats.atk * 0.28) * k, undefined, 'cut'); s.heal(a, (22 + a.level * 5 + a.maxHp * 0.03) * k); return true; }
+const glasses = (s: Sim, a: Actor, t: (z: Zone) => boolean) => { let n = 0; for (const z of mine(s, a, 'sandglass')) if (t(z) && reap(s, a, z)) n++; return n; };
+/** 오틸리아: 자기 시계판 안에서 준 피해만큼 회복하는 비율. sim.ts의 피해 계산이 부른다 */
+export const fieldLeech = (s: Sim, a: Actor) => { if (a.lo.char !== 40) return 0; const z = s.zones.find(q => q.look === 'dialplate' && q.src === a.uid && q.until > s.t && dist(q, a) < q.r + 0.6); return z ? z.st ?? 0 : 0; };
 /** 토르벤: 나무가 g 쪽으로 넘어간다 */
 function fell(s: Sim, a: Actor, p: Vec, g: number, len: number, v: number, stun: number) { s.tele(a, 'line', p, g, len, 1.9, 0.3); fx(s, 'timber', p, { ang: g, r: len }); s.later(0.3, () => { if (a.alive) s.area(a, u => s.inLine(p, g, len, 1.9, u), v, u => s.add(u, 'stun', 1, stun), 'heavy'); }); }
 /** 아실: 거울에 맞은 빛이 가까운 적에게로 꺾인다 */
@@ -38,7 +38,7 @@ export function markFifty(s: Sim, a: Actor, u: Unit) {
 /** 기본 공격이 맞았을 때 */
 export function basicFifty(s: Sim, a: Actor, u: Unit) {
   const c = a.lo.char, A = a.stats.atk;
-  if (c === 40) { const n = (a.beatAt ?? 0) > s.t ? a.scrap ?? 0 : 0; s.heal(a, (A * (0.045 + n * 0.03) + 2 + a.level * 0.7) * (a.hp < a.maxHp * 0.4 ? 2 : 1) * (u.kind === 'actor' ? 1 : 0.6)); sheaves(s, a, z => dist(z, u) < 2); }
+  if (c === 40) { const n = (a.beatAt ?? 0) > s.t ? a.scrap ?? 0 : 0; s.heal(a, (A * (0.06 + n * 0.035) + 2 + a.level * 0.7) * (a.hp < a.maxHp * 0.4 ? 2 : 1) * (u.kind === 'actor' ? 1 : 0.6)); glasses(s, a, z => dist(z, u) < 2); }
   if (c === 42 && a.beat && (a.beatAt ?? 0) > s.t) { a.beat = 0; s.hit(a, u, 14 + a.level * 4 + A * 0.24, true, 'burn'); }
   if (c === 43 && mark(s, a, u, 3, 5) >= 3) { a.marks!.delete(u.uid); fx(s, 'split', u, { r: 1.4 }); s.hit(a, u, 14 + a.level * 4 + (big(u) ? 40 : u.maxHp * 0.045), true, 'heavy'); }
   if (c === 45 && behind(a, u)) { mark(s, a, u, 1, 3); fx(s, 'nick', u, { r: 1 }); for (let i = 1; i < 4; i++) s.later(i * 0.8, () => { if (a.alive && u.alive) s.hit(a, u, 5 + a.level * 1.6 + A * 0.07, true, 'burn'); }); }
@@ -50,10 +50,10 @@ const warm = (s: Sim, m: Actor, v: number) => { s.heal(m, v); for (let i = 1; i 
 export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): Out {
   const { ang, sin, cos, lv, A, rooted, here, at, dash } = c, ch = a.lo.char, n = (...v: number[]) => v[lv], from = here as Actor;
   if (ch === 40) {
-    if (k === 'Q') { const v = n(36, 54, 72, 90, 108) + A * 0.36, got = new Set<number>(); let twice = false; for (const i of [0, 1]) s.later(0.1 + i * 0.3, () => { if (!a.alive) return; fx(s, 'scythe', a, { ang: a.dir, r: 4.2, f: i }); sheaves(s, a, z => s.inArc(a, a.dir, 4.2, 0.75, asUnit(z))); for (const u of [...s.foes(a.team)]) if (s.inArc(a, a.dir, 4.2, 0.75, u)) { if (got.has(u.uid)) twice = true; got.add(u.uid); s.hit(a, u, v, true, 'cut'); s.onSkillHit(a, u); } if (i && twice) { s.heal(a, n(24, 34, 44, 54, 64) + a.maxHp * 0.025 + A * 0.1); fx(s, 'grain', a, { uid: a.uid, r: 1.6 }); } }); return {}; }
-    if (k === 'W') { cap(mine(s, a, 'sheaf'), 2); const z = zone(s, a, 'sheaf', s.world.nearestOpen(at(6)), 2.4, 8); fx(s, 'bind', z, { r: 2.4 }); s.area(a, u => dist(u, z) < 2.4 + u.radius, n(34, 50, 66, 82, 98) + A * 0.24, u => s.add(u, 'slow', 0.35, 1.4), 'cut'); return {}; }
-    if (k === 'E') { if (rooted) return false; const again = (a.hopAt ?? 0) > s.t; let hit = false; const v = n(44, 66, 88, 110, 132) + A * 0.38, open = () => { if (!hit && !again) { hit = true; a.hopAt = s.t + 4; a.cd.E = s.t + 0.45; } }; a.hopAt = 0; fx(s, 'furrow', a, { ang, r: 5.4 }); dash(5.4, 23, u => { s.hit(a, u, v, true, 'cut'); s.onSkillHit(a, u); open(); return false; }); for (const t of [0.08, 0.17, 0.25]) s.later(t, () => { if (a.alive && sheaves(s, a, z => dist(z, a) < 1.8)) open(); }); return {}; }
-    for (const z of mine(s, a, 'wheat')) z.until = 0; const z = zone(s, a, 'wheat', { x: here.x, z: here.z }, 5.5, 6, n(16, 26, 36) + A * 0.07); z.st = n(0.22, 0.29, 0.36); s.noise(a, '밀밭 일렁이는 소리', a.team); fx(s, 'field', z, { r: 5.5 }); s.add(a, 'haste', 0.2, 2); s.later(5.9, () => { if (!a.alive || z.until <= s.t) return; fx(s, 'harvest', z, { r: 5.5 }); s.area(a, u => dist(u, z) < 5.5 + u.radius, n(110, 175, 240) + A * 0.6, u => s.add(u, 'slow', 0.4, 1.2), 'cut'); }); return { turn: false };
+    if (k === 'Q') { const v = n(36, 54, 72, 90, 108) + A * 0.36, got = new Set<number>(); let twice = false; for (const i of [0, 1]) s.later(0.1 + i * 0.3, () => { if (!a.alive) return; fx(s, 'scythe', a, { ang: a.dir, r: 4.2, f: i }); glasses(s, a, z => s.inArc(a, a.dir, 4.2, 0.75, asUnit(z))); for (const u of [...s.foes(a.team)]) if (s.inArc(a, a.dir, 4.2, 0.75, u)) { if (got.has(u.uid)) twice = true; got.add(u.uid); s.hit(a, u, v, true, 'cut'); s.onSkillHit(a, u); } if (i && twice) { s.heal(a, n(24, 34, 44, 54, 64) + a.maxHp * 0.03 + A * 0.12); fx(s, 'siphon', a, { uid: a.uid, r: 1.6 }); } }); return {}; }
+    if (k === 'W') { cap(mine(s, a, 'sandglass'), 2); const z = zone(s, a, 'sandglass', s.world.nearestOpen(at(6)), 2.4, 8); fx(s, 'pawn', z, { r: 2.4 }); s.area(a, u => dist(u, z) < 2.4 + u.radius, n(34, 50, 66, 82, 98) + A * 0.24, u => s.add(u, 'slow', 0.35, 1.4), 'cut'); return {}; }
+    if (k === 'E') { if (rooted) return false; const again = (a.hopAt ?? 0) > s.t; let hit = false; const v = n(44, 66, 88, 110, 132) + A * 0.38, open = () => { if (!hit && !again) { hit = true; a.hopAt = s.t + 4; a.cd.E = s.t + 0.45; } }; a.hopAt = 0; fx(s, 'secondhand', a, { ang, r: 5.4 }); dash(5.4, 23, u => { s.hit(a, u, v, true, 'cut'); s.onSkillHit(a, u); open(); return false; }); for (const t of [0.08, 0.17, 0.25]) s.later(t, () => { if (a.alive && glasses(s, a, z => dist(z, a) < 1.8)) open(); }); return {}; }
+    for (const z of mine(s, a, 'dialplate')) z.until = 0; const z = zone(s, a, 'dialplate', { x: here.x, z: here.z }, 5.5, 6, n(16, 26, 36) + A * 0.07); z.st = n(0.23, 0.31, 0.39); s.noise(a, '시곗바늘 도는 소리', a.team); fx(s, 'dialopen', z, { r: 5.5 }); s.add(a, 'haste', 0.2, 2); s.later(5.9, () => { if (!a.alive || z.until <= s.t) return; fx(s, 'twelfth', z, { r: 5.5 }); let k = 0; s.area(a, u => dist(u, z) < 5.5 + u.radius, n(110, 175, 240) + A * 0.6, u => { k++; s.add(u, 'slow', 0.4, 1.2); }, 'cut'); if (k) s.heal(a, a.maxHp * 0.04 * Math.min(3, k)); }); return { turn: false };
   }
   if (ch === 41) {
     if (k === 'Q') { const p = at(9); s.tele(a, 'circle', p, 0, 0, 2.4, 0.42); s.later(0.42, () => { if (!a.alive) return; fx(s, 'pipe', p, { r: 2.4 }); s.area(a, u => dist(u, p) < 2.4 + u.radius, n(68, 101, 134, 167, 200) + A * 0.55, u => s.add(u, 'slow', 0.35, 0.9), 'heavy'); }); return {}; }
@@ -126,8 +126,8 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
   if (w === 82) arc('scoop', 4.2, 0.65, dm(50, 0.48), u => { s.shove(u, sin, cos, 1.6); s.add(u, 'slow', 0.3, 1.2); }, 'burn');
   if (w === 83) { round('swingbob', 4, dm(52, 0.5), u => s.add(u, 'slow', 0.3, 1.2)); return { turn: false }; }
   if (w === 84) for (const d of [-0.24, -0.12, 0, 0.12, 0.24]) s.shoot(a, ang + d, { sp: 33, range: 9, r: 0.45, look: 'card', onHit: u => { s.hit(a, u, dm(8, 0.2) * 0.8, true, 'cut'); s.onSkillHit(a, u); } });
-  if (w === 85) { const k = arc('scythe', 5, 0.95, dm(48, 0.5), undefined, 'cut'); sheaves(s, a, z => s.inArc(a, ang, 5, 0.95, asUnit(z))); if (k) s.heal(a, (20 + a.level * 6 + A * 0.16) * Math.min(3, k) * 0.7); }
-  if (w === 86) { if (rooted) return false; let done = false; fx(s, 'furrow', a, { ang, r: 4 }); dash(4, 24, u => { s.hit(a, u, dm(40, 0.42), true, 'cut'); s.onSkillHit(a, u); if (!done) { done = true; s.heal(a, 16 + a.level * 4 + a.maxHp * 0.02); s.add(a, 'swift', 0.35, 3); } return false; }); }
+  if (w === 85) { const k = arc('scythe', 5, 0.95, dm(48, 0.5), undefined, 'cut'); glasses(s, a, z => s.inArc(a, ang, 5, 0.95, asUnit(z))); if (k) s.heal(a, (20 + a.level * 6 + A * 0.16) * Math.min(3, k) * 0.7); }
+  if (w === 86) { if (rooted) return false; let done = false; fx(s, 'secondhand', a, { ang, r: 4 }); dash(4, 24, u => { s.hit(a, u, dm(40, 0.42), true, 'cut'); s.onSkillHit(a, u); if (!done) { done = true; s.heal(a, 16 + a.level * 4 + a.maxHp * 0.02); s.add(a, 'swift', 0.35, 3); } return false; }); }
   if (w === 87) { const k = round('flail', 3.8, dm(44, 0.42), u => s.add(u, 'slow', 0.35, 1.4)); s.giveShield(a, 30 + a.level * 6 + a.maxHp * 0.03 * Math.min(3, k), 3); return { turn: false }; }
   if (w === 88) drop('pipe', 9.5, 2.6, 0.5, dm(66, 0.6), u => s.add(u, 'slow', 0.3, 1.2));
   if (w === 89) ball('chordbolt', 34, 12, dm(56, 0.54), u => s.add(u, 'slow', 0.25, 1.2), true);
@@ -155,8 +155,8 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
 /** 바닥에 남는 스킬. 0.25초마다 부른다 */
 export function zoneFifty(s: Sim, z: Zone) {
   const a = s.actors.find(x => x.uid === z.src); if (!a || z.until <= s.t) return; const v = z.dmg ?? 0, foes = () => [...s.foes(z.team)].filter(u => dist(u, z) < z.r + u.radius * 0.6), half = s.tick % 10 === 0, sec = s.tick % 20 === 0;
-  if (z.look === 'sheaf') for (const u of foes()) s.add(u, 'slow', 0.2, 0.4);
-  if (z.look === 'wheat') { for (const u of foes()) s.add(u, 'slow', 0.18, 0.4); if (sec) for (const u of foes()) s.hit(a, u, v, true, 'cut'); }
+  if (z.look === 'sandglass') for (const u of foes()) s.add(u, 'slow', 0.2, 0.4);
+  if (z.look === 'dialplate') { for (const u of foes()) s.add(u, 'slow', 0.18, 0.4); if (sec) for (const u of foes()) s.hit(a, u, v, true, 'cut'); }
   if (z.look === 'teatable' && (z.st ?? 0) > 0) for (const m of s.mates(a)) if (z.st! > 0 && !z.held!.includes(m.uid) && dist(m, z) < z.r) { z.held!.push(m.uid); z.st!--; fx(s, 'sip', m, { uid: m.uid, r: 1.4 }); warm(s, m, v); s.giveShield(m, v * 0.6, 3); if (!z.st) z.until = s.t + 0.6; }
   if (z.look === 'warmth') { for (const u of foes()) s.add(u, 'slow', 0.28, 0.4); for (const m of s.mates(a)) if (dist(m, z) < z.r) { s.add(m, 'dr', 0.16, 0.4); if (sec) s.heal(m, v); } }
   if (z.look === 'spice') { for (const u of foes()) s.add(u, 'slow', 0.25, 0.4); if (half) for (const u of foes()) { s.hit(a, u, v, true, 'burn'); if (sec) s.onSkillHit(a, u); } }
@@ -171,7 +171,7 @@ export function shadeFifty(s: Sim) { const W = s.zones.filter(z => z.look === 'p
 type C = (k: Key, x?: number) => boolean;
 export function botFifty(s: Sim, a: Actor, u: Unit, q: number, foe: boolean, ult: boolean, c: C, aim: (k: Key, p: Vec) => boolean): boolean {
   const ch = a.lo.char, weak = u.hp / u.maxHp, hurt = a.hp / a.maxHp, back = { x: a.x * 2 - u.x, z: a.z * 2 - u.z }, n = (l: Zone['look'], r = 3) => mine(s, a, l).filter(z => dist(z, u) < r).length;
-  if (ch === 40) return (ult && q < 4 && hurt < 0.75 && c('R')) || (q < 6 && !n('sheaf', 2.6) && c('W', 0.1)) || (q < 4 && c('Q', 0.1)) || (foe && ((a.hopAt ?? 0) > s.t ? q > 1.6 : q > 2.6) && q < 5.8 && c('E', 0.12));
+  if (ch === 40) return (ult && q < 4 && hurt < 0.75 && c('R')) || (q < 6 && !n('sandglass', 2.6) && c('W', 0.1)) || (q < 4 && c('Q', 0.1)) || (foe && ((a.hopAt ?? 0) > s.t ? q > 1.6 : q > 2.6) && q < 5.8 && c('E', 0.12));
   if (ch === 41) return (ult && q < 10 && c('R', 1)) || (q < 9.5 && c('Q', 0.42)) || (q < 9.5 && c('W', 0.4)) || (foe && q < 3.4 && c('E'));
   if (ch === 42) { const m = s.mates(a).filter(x => dist(x, a) < 8 && x.hp / x.maxHp < 0.6)[0]; return (ult && q < 9 && (hurt < 0.6 || !!m) && c('R')) || (foe && (hurt < 0.75 || !!m) && !mine(s, a, 'teatable').length && aim('W', m ?? a)) || (q < 6.4 && c('Q')) || (foe && q < 3 && aim('E', back)); }
   if (ch === 43) return (ult && q < 9 && c('R', 0.7)) || (q < 5 && !n('tree', 6) && aim('W', { x: a.x + (u.x - a.x) * 0.45, z: a.z + (u.z - a.z) * 0.45 })) || (q < 4.2 && c('Q', 0.2)) || (foe && q > 2.4 && q < 6.6 && c('E', 0.2));

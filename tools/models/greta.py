@@ -34,4 +34,13 @@ T = hat(M, [(.156, .2), (.15, .206), (.134, .214), (.134, .25), (.12, .3), (.075
 for a in (-.55, 0, .55): M.add(tube([T(V(math.sin(a) * r * .5, HB + y, -math.cos(t) * r * 1.14 - .008)) for t in np.linspace(.15, pi - .15, 15) for r, y in (((.137, .236 + .108 * math.sin(t)),))], .007, 5, GOLD, 'head', up=V(1, 0, 0)), sub=0)
 c = T(V(0, HB + .262, .16)); z = lathe([(0, -.03), (.03, -.03), (.036, .012), (.03, .018), (.026, .008), (0, .004)], 18, c, axis='z', mat=STEEL, w='head'); M.add(z, sub=0, sharp=40); M.add(lathe([(0, .004), (.027, .008), (.022, .02), (0, .026)], 18, c, axis='z', mat=GLOW, w='head'), sub=1); M.add(tube([c + V(math.cos(a) * .034, math.sin(a) * .034, .014) for a in np.linspace(0, 2 * pi, 21)], .005, 5, GOLD, 'head', up=V(0, 0, 1)), sub=0)
 # 뺨의 반창고
-c = V(.074, HB + .062, .108); M.add(boxp(c, (.034, .012, .003), LINE, 'head', rot('y', .62) @ rot('z', .5)), sub=0); save(M, 'greta', C)
+c = V(.074, HB + .062, .108); M.add(boxp(c, (.034, .012, .003), LINE, 'head', rot('y', .62) @ rot('z', .5)), sub=0);
+# 3.2에서 다듬은 장식
+for k in (1, -1):
+    for j, (y, r) in enumerate(((1.485, .072), (1.452, .086), (1.415, .096))): v, f = skin([ring((AX * k * 1.0, y + dy, -.013), r * q, r * q * 1.08, 20, 2.1) for dy, q in ((.022, .35), (.016, .8), (0, 1.0), (-.012, 1.0), (-.014, .92))], True, True, True); M.add(Part(v, outward(v, f), [LEATH, BELT, LEATH][j], yw), sub=1); [stud(M, (AX * k + math.sin(a) * r * k, y - .004, -.013 + math.cos(a) * r * 1.08), (math.sin(a) * k, .1, math.cos(a)), yw, STEEL, .009, .005) for a in np.linspace(.2, pi - .2, 5)]
+B = hug(M, .2, 0, .02)
+M.add(tube(cr([V(-.12, 1.47, .1), V(-.17, 1.36, .15), V(-.185, 1.2, .14), V(-.2, 1.06, .08)], 5), .013, 6, RED, torso), sub=1)
+for i in range(4): cord(M, [V(-.215 + math.sin(a) * .012, .9 + math.cos(a) * (.075 + i * .006), .03 - i * .013 + math.sin(a) * .06) for a in np.linspace(0, 2 * pi, 21)], 'hips', LINE if i % 2 else GOLD, .008, 1)
+for i, (x, y, h) in enumerate(((.1, .82, .03), (.085, .7, .024), (-.1, .76, .027))): M.add(boxp((x, y, .088), (h * 1.6, h * 1.5, .006), [COAT, RED, LINE][i], 'legL' if x > 0 else 'legR', rot('z', .15 * i)), sub=0, bevel=.002, sharp=40)
+stripe(M, LINE, .005, .96, .6)
+save(M, 'greta', C)

@@ -26,6 +26,13 @@ for i, d in enumerate((-78, -56, -34, 34, 56, 78)):
     else: M.add(tube([p + V(0, .03, 0), p + V(0, .06, 0)], .009, 7, GOLD, 'hips'), sub=0); M.add(tube([p + V(0, .06, 0), p + V(0, .095, 0)], .014, 8, LACE, 'hips', taper=[.7, 1.15]), sub=1)
 for i, (y, l) in enumerate(((.98, .2), (.98, .17))): M.add(tube(cr([V(-.19, y, -.02 - i * .03), V(-.215, y - l * .5, -.03 - i * .03), V(-.21, y - l, -.02 - i * .03)], 4), .026, 6, [LACE, GLOW][i], 'bell', up=V(1, 0, 0), flat=.25), sub=1)
 S = hair(M, 'swept', .11, -.014, 136, .1, 3, 14, .045, .033)
-for i, x in enumerate((-.075, -.045, -.015, .015, .045, .075)): q = 1 - abs(x) * 4; S([(x * .95, HB + .225, .098 - abs(x) * .3), (x * 1.05, HB + .272 + .022 * q, .108 - abs(x) * .35), (x * 1.1, HB + .3 + .016 * q, .04), (x * 1.05, HB + .27, -.06), (x, HB + .2, -.135)], .033, [HAIR2, HAIR, HAIR3, HAIR, HAIR3, HAIR][i])
-for k in (1, -1): M.add(tube(cr([V(.003 * k, HB + .049, .128), V(.026 * k, HB + .042, .126), V(.05 * k, HB + .046, .115), V(.06 * k, HB + .062, .109), V(.05 * k, HB + .069, .114)], 4), .0085, 7, HAIR, 'head', taper=[.55 + .55 * math.sin(pi * min(1, i / 9)) if i < 9 else .62 - .035 * (i - 9) for i in range(17)]), sub=1)
-strand(M, [V(0, HB + .026, .112), V(0, HB + .004, .118), V(0, HB - .02, .112)], .015, HAIR, 'head'); ears(M, GOLD, .008); save(M, 'benito', C)
+for i, x in enumerate(np.linspace(-.082, .082, 9)): q = 1 - (abs(x) / .09) ** 2; S([(x * .9, HB + .222, .096 - abs(x) * .4), (x * 1.0, HB + .262 + .026 * q, .1 - abs(x) * .4), (x * 1.04, HB + .282 + .026 * q, .045), (x * 1.06, HB + .272 + .016 * q, -.03), (x * 1.05, HB + .225, -.1), (x * .9, HB + .14, -.135)], .03, [HAIR, HAIR2, HAIR, HAIR3, HAIR][i % 5], flat=.6)
+for k in (1, -1): M.add(tube(cr([V(.003 * k, HB + .053, .118), V(.024 * k, HB + .047, .115), V(.046 * k, HB + .05, .104), V(.057 * k, HB + .064, .098), V(.049 * k, HB + .071, .102)], 4), .0085, 7, HAIR, 'head', taper=[.55 + .55 * math.sin(pi * min(1, i / 9)) if i < 9 else .62 - .035 * (i - 9) for i in range(17)]), sub=1)
+strand(M, [V(0, HB + .036, .1), V(0, HB + .012, .105), V(0, HB - .014, .098)], .017, HAIR, 'head'); ears(M, GOLD, .008);
+# 3.2에서 다듬은 장식
+stripe(M, LINE, .006, .98, .24); epaulet(M, COAT, LINE, 0)
+v, f = skin([ring((0, y, -.004), a, b, 26, 2.2) for y, a, b in [(1.075, .152, .126), (1.079, .158, .132), (1.13, .156, .132), (1.134, .148, .122)]]); M.add(Part(v, outward(v, f), COAT2, torso), sub=1)
+for d in range(0, 360, 20): M.add(tube([at(1.08, .158, .132, -.004, d, out=.004), at(1.13, .156, .132, -.004, d + 14, out=.004)], .0075, 4, LACE, torso, flat=.4), sub=0)
+M.add(tube(cr([V(.1, 1.36, .15), V(.125, 1.47, .08), V(.13, 1.51, -.02), V(.13, 1.45, -.12), V(.125, 1.3, -.165)], 5), .042, 6, LACE, yw, up=V(1, .3, 0), flat=.16), sub=1); [M.add(tube(cr([V(.1 + q, 1.362, .158), V(.122 + q, 1.392, .144)], 3), .004, 4, COAT2, yw), sub=0) for q in (-.03, 0, .03)]
+flower(M, (-.112, 1.4, .158), (-.3, .1, 1), torso, RED, GOLD, .024, 3, 6)
+save(M, 'benito', C)

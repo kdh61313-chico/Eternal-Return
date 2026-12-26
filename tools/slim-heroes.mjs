@@ -1,0 +1,17 @@
+// 이미 압축한 모델을 더 줄인다: 눈에 안 띄는 점을 합치고(면의 방향, 색, 관절 연결이 다른 점은 남긴다), 색과 방향을 8비트로 줄인다. NW=0.2 node slim.mjs <입력 폴더> <출력 폴더> <오차> <lo 오차> [이름...]
+import { NodeIO } from '@gltf-transform/core'; import { reorder, prune } from '@gltf-transform/functions'; import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions'; import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier as MS } from 'meshoptimizer'; import fs from 'fs'; import path from 'path'; import { gzipSync } from 'zlib';
+await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MS.ready; const [, , SRC, OUT, E1, E2, ...only] = process.argv, io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }); fs.mkdirSync(OUT, { recursive: true });
+const NW = +(process.env.NW ?? 0.15); let A = 0, B = 0, Z = 0;
+for (const n of only) for (const s of ['', '_lo']) {
+  const f = n + s + '.glb', src = path.join(SRC, f), d = await io.read(src), e = +(s ? E2 : E1); let t0 = 0, t1 = 0; if (d.getRoot().listMeshes()[0].listPrimitives()[0].getAttribute('COLOR_0').getArray() instanceof Uint8Array) { console.log(f, '이미 줄였음'); fs.copyFileSync(src, path.join(OUT, f)); continue; }
+  for (const m of d.getRoot().listMeshes()) for (const p of m.listPrimitives()) {
+    const g = k => p.getAttribute(k), P = g('POSITION'), N = P.getCount(), pos = new Float32Array(N * 3), at = new Float32Array(N * 10), jt = [0, 0, 0, 0], wt = [0, 0, 0, 0], H = (j, k) => { const x = Math.sin((j + 1) * (12.9898 + k * 7.13)) * 43758.5453; return x - Math.floor(x); }, v = [0, 0, 0], w = [0, 0, 0, 0]; for (let i = 0; i < N; i++) { P.getElement(i, v); pos.set(v, i * 3); g('NORMAL').getElement(i, v); at.set(v, i * 10); g('COLOR_0').getElement(i, w); at.set(w, i * 10 + 3); g('JOINTS_0').getElement(i, jt); g('WEIGHTS_0').getElement(i, wt); for (let k = 0; k < 3; k++) at[i * 10 + 7 + k] = jt.reduce((s, j, q) => s + H(j, k) * wt[q], 0); }
+    const ix = new Uint32Array(p.getIndices().getArray()); t0 += ix.length / 3; let r = ix;
+    if (e > 0) [r] = MS.simplifyWithAttributes(ix, pos, 3, at, 10, [NW, NW, NW, 0.3, 0.3, 0.3, 0.3, 0.4, 0.4, 0.4], null, 0, e, []); t1 += r.length / 3;
+    const map = new Int32Array(N).fill(-1); let c = 0; const I = new Uint32Array(r.length); for (let i = 0; i < r.length; i++) { if (map[r[i]] < 0) map[r[i]] = c++; I[i] = map[r[i]]; }
+    for (const k of p.listSemantics()) { const a = g(k), z = a.getElementSize(), o = a.getArray(), q = new o.constructor(c * z); for (let i = 0; i < N; i++) if (map[i] >= 0) for (let j = 0; j < z; j++) q[map[i] * z + j] = o[i * z + j]; a.setArray(q); if (k === 'COLOR_0' && q instanceof Uint16Array) a.setArray(Uint8Array.from(q, x => Math.round(x / 257))).setNormalized(true); }
+    p.getIndices().setArray(c < 65535 ? Uint16Array.from(I) : I); }
+  d.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE }); await d.transform(reorder({ encoder: MeshoptEncoder, target: 'size' }));
+  const b = await io.writeBinary(d); fs.writeFileSync(path.join(OUT, f), b); const a0 = fs.statSync(src).size; A += a0; B += b.length; Z += gzipSync(b).length; if (only.length < 6) console.log(f, t0, '→', t1, (a0 / 1024) | 0, '→', (b.length / 1024) | 0, 'KB gz', (gzipSync(b).length / 1024) | 0);
+}
+console.log('합계', (A / 1e6).toFixed(1), '→', (B / 1e6).toFixed(1), 'MB, 압축', (Z / 1e6).toFixed(1));

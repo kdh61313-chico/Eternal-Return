@@ -1,42 +1,67 @@
-# 오틸리아(수확꾼): 이삭 꽂은 넓은 밀짚모자, 땋아 두른 붉은 머리, 걷어 올린 셔츠, 황토색 겹치마와 앞치마, 허리의 숫돌집. 실행: python ottilia.py <저장소 경로>
+# 오틸리아(시간 징수관): 상아색 집행 예복과 짙은 자주 안감, 허리 뒤의 부서진 시계판, 비스듬한 작은 모자의 멈춘 시계, 청록 단발과 외가닥으로 길게 땋은 머리. 실행: python ottilia.py <저장소 경로>
 import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from parts import *
-M = Model(bones([('bell', 'hips', (-.18, 1.03, .05)), ('h1', 'head', (.09, 1.67, -.05)), ('h2', 'h1', (.13, 1.47, .06))]))
-C = colors(skin=(0xf0c09c, .4), hair=(0xc85430, 1), hair2=(0x8c3020, .7), hair3=(0xf89c58, 1), coat=(0x7c3428, .3), coat2=(0xd89c3c, .2), line=(0xf8e8c0, .2), leath=(0x7c4c2c, .5), shirt=(0xfcf4e0, 0), pant=(0x4c2c24, .1), boot=(0x6c3c24, .7), brass=(0xe0ac4c, 1), glove=(0xf0c09c, .4), steel=(0xc8ccd0, 1), belt=(0x4c281c, .5), sole=(0x18100c, 0), red=(0x4c7c44, .2), glow=(0xffd870, .2), gold=(0xf4c454, .5), lace=(0xecd08c, .1))
-common(M, SHIRT, LEATH, SHIRT, .5, True, GLOVE)
-JK = [(1.43, .162, .12, -.01, 46), (1.38, .174, .144, -.006, 30), (1.3, .168, .152, -.004, 16), (1.2, .146, .13, -.004, 9), (1.1, .136, .112, -.004, 7), (1.05, .146, .12, -.004, 7)]
-shell(M, JK, COAT, GOLD); piping(M, JK, torso, GOLD, .0055, out=.008)
-for i in range(6): y = 1.31 - i * .043; o = 15 - i * 1.5; a, b = np.interp(y, [1.05, 1.1, 1.2, 1.3], [.146, .136, .146, .168]), np.interp(y, [1.05, 1.1, 1.2, 1.3], [.12, .112, .13, .152]); cord(M, [at(y - .02 * abs(d) / o * (1 if i % 2 else -1), a, b, -.004, d, out=.013) for d in np.linspace(-o, o, 7)], torso, LINE, .005, 2)
-puff(M, SHIRT, SHIRT, 1.2, .096)
-for s, k in (('L', 1), ('R', -1)):
-    for y in (1.19, 1.168): M.add(tube(hoop(AX * k * 1.01, y, -.013, .074, .08), .014, 7, SHIRT, 'arm' + s, up=Y), sub=1)
-    M.add(tube(hoop(AX * k, .985, -.015, .05, .054), .012, 6, LEATH, 'fore' + s, up=Y, flat=.6), sub=0); M.add(tube(hoop(AX * k, .962, -.015, .047, .051), .006, 5, GOLD, 'fore' + s, up=Y), sub=0)
-collar(M, SHIRT, GOLD, .05, 42); boots(M, BOOT, LINE, GOLD, .5, 4)
-# 겹치마: 안에 흰 단, 위에 붉은 치마, 옆이 열린 황토색 겉치마
-skirt(M, [(1.06, .15, .12), (.9, .2, .172), (.74, .236, .21), (.545, .272, .246)], SHIRT, LINE, [(.565, LACE, .008)], 8, .013)
-skirt(M, [(1.07, .154, .124), (.92, .206, .178), (.76, .244, .218), (.6, .272, .248)], COAT, GOLD, [(.64, GOLD, .008), (.665, LINE, .005)], 7, .014)
-for k in (1, -1): R = [(1.075, .158, .13, -.004, (56, 179)), (.94, .21, .186, -.012, (50, 179)), (.8, .246, .224, -.018, (44, 179)), (.7, .264, .244, -.022, (52, 179))]; frill(M, R, tw(k), COAT2, k, 5, .013, .009, LINE); piping(M, R, tw(k), LINE, .006, side=k, out=.012)
-G = apron(M, [(1.07, .085, .128), (.95, .125, .206), (.82, .145, .246), (.68, .14, .272)], LACE, COAT2, LINE)
-for i, x in enumerate((-.6, -.3, 0, .3, .6)): p = G(.71, x) + V(0, 0, .012); M.add(tube([p, p + V(0, .09 + .02 * (2 - abs(i - 2)), 0)], .003, 4, RED, AW), sub=0); [M.add(tube([p + V(0, .05 + j * .016 + .02 * (2 - abs(i - 2)), 0), p + V(.009 * q, .062 + j * .016 + .02 * (2 - abs(i - 2)), .003)], .0045, 4, GOLD, AW, taper=[1, .3]), sub=0) for j in range(3) for q in (1, -1)]
-v, f = skin([ring((0, y, -.004), a, b, 26, 2.2) for y, a, b in [(1.02, .158, .13), (1.024, .164, .136), (1.07, .156, .13), (1.115, .147, .121), (1.119, .14, .114)]]); M.add(Part(v, outward(v, f), RED, torso), sub=1); [wrap(M, y, a, b, .006, LINE, torso) for y, a, b in ((1.034, .165, .137), (1.105, .151, .125))]
-bow(M, (0, 1.07, -.14), 'hips', RED, .085, None, (0, 0, -1), 2.6)
-# 달 모양 놋쇠 여밈과 숄
-SH = [(1.52, .088, .08, -.012, 18), (1.47, .17, .128, -.013, 22), (1.41, .204, .162, -.015, 30), (1.35, .212, .178, -.018, 42)]
-v, f = skin([ring((0, y, z), a, b, 27, 2.2, *g(o), False) for y, a, b, z, o in SH], False); M.add(Part(v, [q[::-1] for q in f], RED, yw), solid=.01, inner=LINE); M.add(tube([at(1.365, .211, .175, -.017, d, out=.012) for d in np.linspace(40, 320, 37)], .006, 5, GOLD, yw, up=Y), sub=0)
-for i in range(17): d = 45 + i * 16.9; p = at(1.352, .212, .178, -.018, d, out=.006); M.add(tube([p, p - Y * .04], .006, 5, [GOLD, LINE][i % 2], yw), sub=0)
-c = V(0, 1.455, .134); M.add(tube([c + V(math.cos(a) * .034, math.sin(a) * .034, 0) for a in np.linspace(.75, 5.53, 19)], .011, 7, GOLD, 'chest', up=V(0, 0, 1), taper=[.1 + math.sin(pi * i / 18) * 1.1 for i in range(19)]), sub=1); stud(M, c + V(.006, 0, .002), (0, 0, 1), 'chest', GLOW, .012)
-# 허리: 숫돌집, 낫 손질 망치, 밀 한 줌
-c = V(-.205, .95, .05); M.add(lathe([(0, -.09), (.014, -.085), (.034, .0), (.04, .055), (.033, .055), (.028, .02), (0, .0)], 12, c, mat=BRASS, w='bell'), sub=0, sharp=45); M.add(tube([c + V(0, .01, 0), c + V(.004, .105, 0)], .017, 6, STEEL, 'bell', flat=.6, taper=[1, .7]), sub=0)
-c = V(.2, .97, .07); rd = random.Random(3); [wheat(M, c + V(rd.uniform(-.018, .018), -.09, rd.uniform(-.018, .018)), V(rd.uniform(-.3, .3), 1, rd.uniform(-.3, .3)), 'hips', GOLD, .19, .012) for _ in range(8)]; M.add(tube(hoop(c[0], .95, c[2], .02, .02), .008, 5, RED, 'hips', up=Y), sub=0)
-S = hair(M, 'part', .12, .0, 131, -.05, 3, 15, .025)
-# 머리를 두른 땋은 띠와 어깨로 내린 땋은 머리
-B = hug(M, .188); plait(M, [B(a, .004) for a in np.linspace(.75, 2 * pi - .75, 40)], 'head', .016, up=(0, 1, 0), end=1)
-P = cr([(.05, HB + .09, -.13), (.115, HB + .0, -.075), (.14, HB - .11, .03), (.128, HB - .25, .135), (.12, HB - .42, .155), (.128, HB - .54, .15)], 5); w = lambda p: {'h1': 1} if p[1] > HB - .1 else ({'h2': 1} if p[1] < HB - .24 else {'h1': .5, 'h2': .5}); plait(M, P, w, .029)
-e = P[-1]; M.add(tube([e + V(0, .03, 0), e + V(0, -.012, 0)], .033, 8, RED, 'h2'), sub=0); [strand(M, [e, e + V(.01 * i, -.06, .006), e + V(.02 * i, -.13, 0)], .026, [HAIR, HAIR3, HAIR2][i + 1], 'h2') for i in (-1, 0, 1)]; wheat(M, e + V(.0, -.01, .03), (.35, .8, .2), 'h2', GOLD, .09, .01)
-for k in (1, -1): S([(.07 * k, HB + .22, .075), (.112 * k, HB + .12, .075), (.108 * k, HB + .0, .07), (.118 * k, HB - .085, .062)], .02, HAIR3)
-# 밀짚모자: 물결치는 챙, 안쪽이 비치고 이삭과 끈이 달린다
-T = hat(M, [(.262, .215), (.25, .212), (.2, .23), (.15, .243), (.136, .25), (.132, .3), (.118, .335), (.07, .35)], LACE, COAT2, (.138, .265, RED, .016), (0, -.018, -.03), -.2, 'head', 1.1, .012)
-for r in (.245, .215, .185, .158): M.add(loop([T(V(math.sin(a) * r, HB + np.interp(r, [.15, .2, .25], [.248, .236, .219]) + .012 * math.cos(2 * a) * (r / .262) ** 3, math.cos(a) * r * 1.1 - .008)) for a in np.linspace(0, 2 * pi, 37)[:-1]], .003, .003, GOLD, 'head', 5), sub=0)
-for r, y in ((.139, .285), (.134, .305), (.125, .326)): M.add(loop([T(V(math.sin(a) * r, HB + y, math.cos(a) * r * 1.1 - .008)) for a in np.linspace(0, 2 * pi, 29)[:-1]], .003, .003, GOLD, 'head', 5), sub=0)
-for i in range(5): wheat(M, T((.135, HB + .262, .02 + i * .008)), (.55 + i * .1, .75 - i * .14, -.5 + i * .16), 'head', GOLD, .125 - i * .008, .013)
-flower(M, T((.146, HB + .268, .045)), (1, .1, .5), 'head', COAT, GLOW, .03, 2, 6)
-ears(M, GOLD, .013); save(M, 'ottilia', C)
+M = Model(bones([('bell', 'hips', (.19, 1.0, .06)), ('h1', 'head', (0, 1.7, -.14)), ('h2', 'h1', (.02, 1.42, -.2))]))
+C = colors(skin=(0xf6d8c4, .4), hair=(0x1f6468, 1), hair2=(0x123c44, .8), hair3=(0x58b0a8, 1), coat=(0xece4d4, .4), coat2=(0x5c1a34, .5), line=(0xc89448, 1), leath=(0x3a2430, .8), shirt=(0xfbf8f2, .1), pant=(0x2c2030, .3), boot=(0x3c1628, 1), brass=(0xcf9a48, 1), glove=(0x3a1a2c, .7), steel=(0xc8ccd8, 1), belt=(0x4a1a2e, .7), sole=(0x140c10, 0), red=(0xa82c4c, .6), glow=(0x8cf0d8, .5), gold=(0xe0b060, 1), lace=(0xf4ead8, .2))
+common(M, COAT, GLOVE, PANT, .56, True, GLOVE)
+def dial(c, n, r, w, face=LACE, rim=GOLD, gap=0.0, hands=(2.2, 5.6), th=.012, marks=12):
+    """시계판. n은 앞쪽 방향, gap은 깨져 나간 각도"""
+    c, n = V(*c), V(*n); n = n / np.linalg.norm(n); u = np.cross(Y, n); u /= np.linalg.norm(u); q = np.cross(n, u); P = lambda a, k, o=0.0: c + u * math.sin(a) * r * k + q * math.cos(a) * r * k + n * o
+    A = np.linspace(gap / 2, 2 * pi - gap / 2, 33); v = [P(a, k, o) for k, o in ((.99, 0), (.62, th * .5), (.6, th * .2), (.02, th * .5)) for a in A]; m = len(A)
+    M.add(Part(np.array(v), [(i * m + j, (i + 1) * m + j, (i + 1) * m + j + 1, i * m + j + 1) for i in range(3) for j in range(m - 1)], [[face, rim, face][i] for i in range(3) for j in range(m - 1)], w), solid=th * .7, inner=COAT2, sub=0)
+    M.add(tube([P(a, 1, th * .3) for a in A], th * .85, 6, rim, w, up=n), sub=0)
+    for i in range(marks):
+        a = 2 * pi * i / marks
+        if gap / 2 < a < 2 * pi - gap / 2 or not gap: M.add(tube([P(a, .7, th), P(a, .9, th)], th * (.42 if i % 3 else .7), 4, COAT2, w), sub=0)
+    for a, l in zip(hands, (.52, .84)): M.add(tube([P(a + pi, .14, th * 1.5), P(a, l * .7, th * 1.5), P(a, l, th * 1.5)], th * .6, 4, RED, w, taper=[.7, 1.2, .1]), sub=0)
+    stud(M, c + n * th * 1.4, n, w, GOLD, th * 1.1, th * .7)
+# 셔츠 깃 장식과 몸에 붙는 재킷
+JK = [(1.47, .134, .098, -.012, 30), (1.43, .164, .122, -.01, 24), (1.35, .174, .149, -.004, 17), (1.25, .154, .135, -.004, 9), (1.15, .135, .112, -.004, 5), (1.08, .14, .114, -.004, 5), (1.02, .158, .13, -.004, 12)]
+shell(M, JK, COAT, LINE); piping(M, JK, torso, GOLD, .005, out=.008); collar(M, COAT, COAT2, .092, 40)
+for i in range(4): y = 1.33 - i * .062; r = [.156, .147, .132, .119][i]; a = [.17, .158, .142, .134][i]; cord(M, [at(y - .008 * (1 - abs(d) / 24), a, r - .004, -.004, d, out=.012) for d in np.linspace(-24, 24, 7)], torso, GOLD, .0048, 2); [stud(M, at(y, a, r - .004, -.004, 25 * k, out=.012), (.4 * k, 0, 1), torso, GOLD, .011) for k in (1, -1)]
+for y, z, s in ((1.475, .108, 1), (1.44, .142, 1.25), (1.402, .162, 1.05)): [M.add(tube(cr([V(.006 * k, y + .014, z), V(.034 * k * s, y + .004, z + .008), V(.04 * k * s, y - .024, z + .006), V(.008 * k, y - .02, z + .012)], 4), .013, 6, LACE, 'chest', flat=.42), sub=1) for k in (1, -1)]
+stud(M, (0, 1.482, .122), (0, .2, 1), 'chest', GOLD, .021, .009); stud(M, (0, 1.482, .13), (0, .2, 1), 'chest', GLOW, .013, .01)
+# 어깨: 겹친 짧은 망토와 금빛 견장
+for lo, m, o in ((1.33, COAT2, .0), (1.385, COAT, .014)):
+    SH = [(1.505, .092 + o * .4, .08, -.012, 24), (1.47, .165 + o, .125 + o * .5, -.013, 34), (1.43, .204 + o, .158 + o * .6, -.015, 44), (lo, .216 + o * .7, .182 + o * .7, -.02, 54)]
+    v, f = skin([ring((0, y, z), a, b, 29, 2.2, *g(q), False) for y, a, b, z, q in SH], False); M.add(Part(v, [q[::-1] for q in f], m, yw), solid=.009, inner=COAT2); piping(M, SH, yw, GOLD, .0055, out=.008)
+for k in (1, -1):
+    c = V(.176 * k, 1.462, -.012); M.add(tube(cr([V(.115 * k, 1.503, .04), V(.16 * k, 1.497, .05), V(.21 * k, 1.462, .012), V(.205 * k, 1.462, -.045), V(.15 * k, 1.495, -.075)], 4), .011, 6, GOLD, yw, flat=.6), sub=1); chain(M, cr([V(.205 * k, 1.46, .03), V(.17 * k, 1.36, .15), V(.08 * k, 1.37, .175), V(.02 * k, 1.44, .15)], 4), yw, GOLD, .008, .0025)
+# 소매: 검은 천, 벌어진 끝에 진홍 안감과 손목 레이스
+arms(M, COAT, GOLD, 1.02, .034, GOLD); cuffs(M, GLOVE, GOLD, GOLD, 1.0, .945)
+for s, k in (('L', 1), ('R', -1)): M.add(tube(hoop(AX * k, 1.035, -.022, .106, .12), .012, 7, COAT2, 'fore' + s, up=Y), sub=0); M.add(tube(hoop(AX * k, 1.2, -.015, .076, .082), .009, 6, COAT2, 'arm' + s, up=Y, flat=.6), sub=0); M.add(tube(hoop(AX * k, 1.218, -.015, .076, .082), .004, 5, GOLD, 'arm' + s, up=Y), sub=0)
+# 허리: 코르셋 띠, 교차 끈, 큰 시계 버클
+v, f = skin([ring((0, y, -.004), a, b, 28, 2.2) for y, a, b in [(1.03, .15, .122), (1.034, .163, .137), (1.09, .15, .125), (1.15, .147, .125), (1.154, .134, .11)]]); M.add(Part(v, outward(v, f), BELT, torso), sub=1); [wrap(M, y, a, b, .006, GOLD, torso) for y, a, b in ((1.042, .165, .139), (1.147, .15, .128))]
+for i in range(3):
+    for k in (1, -1): M.add(tube([at(1.055 + i * .03, .158, .134, -.004, 26 * k, out=.008), at(1.085 + i * .025, .156, .132, -.004, 10 * k, out=.01)], .004, 4, GOLD, torso), sub=0)
+dial((0, 1.092, .142), (0, .05, 1), .044, torso, LACE, GOLD, hands=(5.2, 1.0), th=.007, marks=4)
+# 치마: 주름진 진홍 속치마, 앞이 트인 검은 겉치마, 뒤로 길게 끌리는 자락
+skirt(M, [(1.05, .152, .124), (.93, .195, .168), (.8, .228, .204), (.665, .25, .228)], COAT2, GOLD, [(.69, LACE, .008), (.715, GOLD, .004)], 13, .014)
+for k in (1, -1): R = [(1.055, .16, .133, -.004, (22, 179)), (.95, .206, .18, -.012, (30, 179)), (.84, .238, .214, -.018, (40, 179)), (.74, .256, .236, -.024, (54, 179))]; frill(M, R, tw(k), COAT, k, 6, .012, .009, COAT2); piping(M, R, tw(k), GOLD, .006, side=k, out=.013)
+TR = [(1.04, .162, .134, -.006, (112, 178)), (.88, .222, .206, -.024, (116, 176)), (.68, .268, .262, -.05, (122, 172)), (.48, .29, .3, -.075, (130, 164)), (.34, .29, .315, -.09, (142, 156))]; tails(M, TR, COAT, edge=COAT2)
+for k in (1, -1): piping(M, TR[:-1], tw(k), GOLD, .0055, side=k, hem=False, out=.009)
+# 허리 뒤: 깨져 나간 큰 시계판이 날개처럼 선다
+dial((0, 1.1, -.215), (0, .12, -1), .235, 'hips', LACE, GOLD, 1.5, (2.5, 4.2), .014)
+M.add(tube([V(0, 1.08, -.12), V(0, 1.09, -.21)], .026, 8, GOLD, 'hips'), sub=0)
+for a, d in ((.42, .03), (-.3, .035)): q = V(-math.sin(a) * .22, 1.09 + math.cos(a) * (.235 + d), -.245); M.add(tube([q, q + V(.012, .034, 0), q + V(.004, .06, .002)], .02, 4, [GOLD, COAT, LACE][int(abs(a) * 5) % 3], 'hips', flat=.4, taper=[.3, 1, .1]), sub=0)
+# 허리에 늘어진 시계 셋과 장부
+for k, a0, a1, y in ((1, 30, 78, .93), (-1, 34, 84, .945), (1, 60, 110, .955)): chain(M, [at(1.03 - math.sin(t * pi) * (1.03 - y), .175 + .03 * math.sin(t * pi), .15 + .03 * math.sin(t * pi), -.006, k * (a0 + (a1 - a0) * t), out=.014) for t in np.linspace(0, 1, 8)], 'hips', GOLD, .009, .0028)
+dial((.2, .9, .095), (.75, 0, .7), .042, 'bell', LACE, GOLD, hands=(1, 3.4), th=.008, marks=4); M.add(tube([V(.19, 1.02, .08), V(.2, .945, .095)], .006, 5, GOLD, 'bell'), sub=0); dial((.235, .84, .03), (1, 0, .2), .03, 'bell', LACE, STEEL, hands=(4, 2), th=.006, marks=4); M.add(tube([V(.21, 1.0, .03), V(.235, .87, .03)], .004, 4, GOLD, 'bell'), sub=0)
+q = rot('y', -.9); c = V(-.215, .93, .07); M.add(boxp(c, (.105, .14, .03), COAT2, 'hips', q), sub=0, bevel=.006, sharp=40); M.add(boxp(c + q @ V(.006, 0, 0), (.1, .128, .034), LACE, 'hips', q), sub=0); M.add(boxp(c + q @ V(0, 0, .016), (.03, .142, .006), GOLD, 'hips', q), sub=0); stud(M, c + q @ V(0, 0, .02), q @ V(0, 0, 1), 'hips', GLOW, .012)
+# 다리: 허벅지까지 오는 장화와 금빛 태엽 띠
+boots(M, BOOT, GOLD, GOLD, .56, 4)
+for s, k in (('L', 1), ('R', -1)): M.add(tube(hoop(LX * k, .585, 0, .079, .086), .01, 6, COAT2, 'leg' + s, up=Y), sub=0); stud(M, (LX * k, .5, .088), (0, 0, 1), 'shin' + s, GOLD, .017); stud(M, (LX * k, .5, .095), (0, 0, 1), 'shin' + s, GLOW, .009)
+# 머리: 한쪽이 긴 단발과 왼쪽 어깨 뒤에서 허리까지 땋아 내린 외가닥
+S = hair(M, 'swept', .03, .022, 61, -.0, 3, 13, .025, .04)
+S([(.07, HB + .23, .07), (.114, HB + .13, .076), (.118, HB + .0, .08), (.112, HB - .09, .094), (.094, HB - .15, .106)], .034); S([(.074, HB + .22, .076), (.121, HB + .12, .084), (.124, HB - .02, .09), (.106, HB - .12, .108)], .013, HAIR3)
+S([(-.07, HB + .23, .07), (-.113, HB + .13, .074), (-.115, HB + .03, .08), (-.1, HB - .035, .092)], .028)
+P = cr([(.03, HB + .08, -.13), (.075, HB - .02, -.17), (.1, HB - .16, -.2), (.085, HB - .34, -.225), (.1, HB - .52, -.25), (.09, HB - .7, -.25)], 5); w = lambda p: {'h1': 1} if p[1] > HB - .16 else ({'h2': 1} if p[1] < HB - .34 else {'h1': .5, 'h2': .5}); plait(M, P, w, .034, (HAIR, HAIR3, HAIR, HAIR2), (0, 0, -1), .75)
+e = P[-1]; M.add(tube([e + V(0, .035, 0), e + V(0, -.02, 0)], .036, 8, GOLD, 'h2'), sub=0); [strand(M, [e, e + V(.014 * i, -.07, -.004), e + V(.026 * i, -.16, .004)], .028, [HAIR, HAIR3, HAIR2][i + 1], 'h2') for i in (-1, 0, 1)]
+for u in (.3, .62): c = V(*P[int(len(P) * u)]); M.add(tube([c + Y * .016, c - Y * .016], .035, 8, COAT2, w), sub=0); stud(M, c + V(0, 0, -.034), (0, 0, -1), w, GOLD, .013)
+bow(M, V(*P[1]) + V(.012, 0, -.03), 'h1', COAT2, .06, GOLD, (.3, .1, -1), 1.6)
+# 비스듬히 얹은 작은 모자와 멈춘 시계, 검은 깃
+T = hat(M, [(.112, .252), (.108, .247), (.08, .262), (.068, .27), (.066, .33), (.072, .362), (.066, .368)], COAT2, COAT, (.071, .28, LINE, .011), (.052, .012, .012), .12, 'head', 1.0, .004, 40)
+for r, y in ((.111, .251), (.074, .361)): M.add(loop([T(V(math.sin(a) * r, HB + y, math.cos(a) * r - .008)) for a in np.linspace(0, 2 * pi, 29)[:-1]], .0045, .0045, GOLD, 'head', 5), sub=0)
+dial(T((.0, HB + .318, .07)), (0, .0, 1), .036, 'head', LACE, GOLD, hands=(0, .0), th=.006, marks=4)
+for i in range(3): strand(M, [T((.06, HB + .285, -.02)), T((.1 + i * .012, HB + .345 - i * .02, -.05)), T((.135 + i * .02, HB + .355 - i * .05, -.1)), T((.14 + i * .018, HB + .3 - i * .06, -.15))], .021, [COAT2, LACE, RED][i], 'head', flat=.3)
+ears(M, GOLD, .012); [M.add(tube([(.104 * k, HB + .07, 0), (.106 * k, HB + .03, .002), (.106 * k, HB + .008, .002)], .008, 5, GLOW, 'head', taper=[.3, 1.1, .1]), sub=0) for k in (1, -1)]
+save(M, 'ottilia', C)

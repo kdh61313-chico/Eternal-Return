@@ -48,3 +48,27 @@ def plait(M, pts, w, r, mats=(HAIR, HAIR3, HAIR, HAIR2), up=(0, 0, 1), end=.8):
     for i in range(n):
         s = d[-1] * (i + .2) / n; c = at_(s); t = at_(min(d[-1], s + .01)) - at_(max(0, s - .01)); t /= np.linalg.norm(t) + 1e-9; x = np.cross(t, up); x /= np.linalg.norm(x) + 1e-9; z = np.cross(x, t); k = 1 if i % 2 else -1; q = r * (1 - (1 - end) * i / n)
         M.add(tube([c + x * k * q * .95 - t * q * .75, c + x * k * q * .72 + z * q * .22 + t * q * .15, c + x * k * q * .1 + z * q * .3 + t * q * 1.05, c - x * k * q * .3 + t * q * 1.7], q * .72, 7, mats[i % len(mats)], w, up=z, taper=[.35, 1.05, .95, .2]), sub=1)
+# ── 3.2에서 더한 장식 도구
+def cape(M, rows, mat, edge, inner, w=yw, n=31, r=.0055):
+    """어깨에 얹는 짧은 망토. rows는 (높이, 반폭, 앞뒤, 앞뒤 자리, 앞이 열린 각도)"""
+    v, f = skin([ring((0, y, z), a, b, n, 2.2, *g(o), False) for y, a, b, z, o in rows], False); M.add(Part(v, [q[::-1] for q in f], mat, w), solid=.01, inner=inner); piping(M, rows, w, edge, r, out=.009)
+def wave(M, y, a, b, z, d0, d1, mat, w, amp=.008, n=9, r=.0034, out=.014):
+    """천 위에 수놓은 물결 한 줄"""
+    M.add(tube([at(y + amp * math.sin(t * n * 2 * pi), a, b, z, d0 + (d1 - d0) * t, out=out) for t in np.linspace(0, 1, n * 6 + 1)], r, 4, mat, w, up=Y), sub=0)
+def dots(M, y, a, b, z, D, mat, w, r=.008, out=.013):
+    for d in D: q = math.radians(d); stud(M, at(y, a, b, z, d, out=out), (math.sin(q), 0, math.cos(q)), w, mat, r, .004)
+def sleeve(M, y, mat, r=.078, th=.006, amp=0.0, n=7):
+    """위팔을 두르는 띠. amp를 주면 물결친다"""
+    for s, k in (('L', 1), ('R', -1)): M.add(tube([(AX * k * 1.01 + math.sin(t) * r, y + amp * math.sin(t * n), -.013 + math.cos(t) * r * 1.07) for t in np.linspace(0, 2 * pi, 43 if amp else 21)], th, 5, mat, 'arm' + s, up=Y, flat=.7), sub=0)
+def epaulet(M, mat, edge, drop=.035, n=7):
+    """어깨 장식과 늘어진 술"""
+    for k in (1, -1):
+        M.add(lathe([(0, .012), (.05, .009), (.062, 0), (.055, -.006), (0, -.004)], 18, (.2 * k, 1.482, -.012), mat=mat, w=yw), sub=1); M.add(tube(hoop(.2 * k, 1.482, -.012, .061, .061), .007, 6, edge, yw, up=Y), sub=0)
+        if drop:
+            for i in range(n): a = pi * i / (n - 1); p = V((.2 + math.sin(a) * .06) * k, 1.478, -.012 + math.cos(a) * .06); M.add(tube([p, p + V(.008 * k, -drop, 0)], .0085, 5, edge, yw, taper=[.8, 1.15]), sub=0)
+def knees(M, mat, edge, y=.545, r=.05):
+    """무릎받이"""
+    for s, k in (('L', 1), ('R', -1)): w = lambda p, s=s: {'leg' + s: .5, 'shin' + s: .5}; c = V(LX * k, y, .066); q = lathe([(0, .022), (r * .6, .017), (r, 0), (0, -.004)], 16, axis='y', mat=mat, w=w); q.v = q.v @ rot('x', pi / 2).T * V(1, 1.2, 1) + c; M.add(q, sub=1); M.add(tube([c + V(math.sin(a) * r, math.cos(a) * r * 1.2, .002) for a in np.linspace(0, 2 * pi, 19)], .005, 5, edge, w, up=V(0, 0, 1)), sub=0); M.add(tube(hoop(LX * k, y, 0, .072, .078), .008, 5, edge, w, up=Y, flat=.7), sub=0)
+def stripe(M, mat, r=.0045, y0=.98, y1=.52, side=1):
+    """바지 옆선"""
+    for s, k in (('L', 1), ('R', -1)): M.add(tube([V(LX * k + k * (.0765 - (y0 - y) * .03), y, 0) for y in np.linspace(y0 - .06, y1, 8)], r, 4, mat, 'leg' + s, flat=.5), sub=0)

@@ -23,4 +23,12 @@ v, f = skin(rows, False); hw = lambda p: {'head': 1} if p[1] > HB + .02 else ({'
 for k in (1, -1): M.add(tube(cr([rows[i][-1 if k < 0 else 0] for i in range(1, 9)], 4), .006, 5, GOLD, hw), sub=0)
 B = hug(M, .218, .1); chain(M, [B(a, .02) for a in np.linspace(-1.05, 1.05, 11)], 'head', GOLD, .008, .0022); [stud(M, B(a, .012) - Y * (.02 if i != 2 else .028), (math.sin(a), 0, math.cos(a)), 'head', GOLD if i != 2 else GLOW, .009 if i != 2 else .013, .004) for i, a in enumerate((-.5, -.25, 0, .25, .5))]
 for k in (1, -1): p = V(.1 * k, HB + .06, .012); M.add(tube([p + V(0, math.cos(a) * .02 - .02, math.sin(a) * .02) for a in np.linspace(0, 2 * pi, 17)], .003, 4, GOLD, 'head', up=V(1, 0, 0)), sub=0)
+# 3.2에서 다듬은 장식
+VL = [(-.1, .16, .147, -.045, 84), (-.2, .171, .134, -.07, 101), (-.3, .166, .122, -.09, 114), (-.4, .156, .108, -.106, 124)]
+for j, (y, a, b, z, o) in enumerate(VL): wave(M, HB + y, a, b, z, o + 6, 354 - o, [GOLD, COAT, GOLD, COAT2][j], hw, .012, 10 - j, .0042, .013); dots(M, HB + y - .035, a, b, z - .006, np.linspace(o + 10, 350 - o, 11 - j), [LINE, GOLD][j % 2], hw, .008, .016)
+for d in (150, 180, 210): flower(M, at(HB + .16, .137, .149, -.027, d, out=.002), (math.sin(math.radians(d)), 0, math.cos(math.radians(d))), 'head', RED, GOLD, .03, 2, 6)
+for d in np.linspace(134, 226, 9): p = at(HB - .462, .15, .1, -.115, d, out=.004); tassel(M, p, hw, RED, GOLD, .045, .009)
+for y, m, q in ((1.36, GOLD, .008), (1.33, LINE, 0), (1.14, GOLD, .007)): sleeve(M, y, m, .083 if y > 1.2 else .095, .0042, q, 9)
+for i in range(3): chain(M, [at(1.44 - i * .022, .1 + .03 * i, .118 + .01 * i, .0, d, out=.02 + .006 * i) for d in np.linspace(-34, 34, 7)], torso, GOLD, .007, .0022)
+stud(M, (0, 1.385, .172), (0, 0, 1), torso, GOLD, .022); stud(M, (0, 1.385, .179), (0, 0, 1), torso, GLOW, .013); epaulet(M, RED, GOLD, .03, 7)
 save(M, 'fatima', C)

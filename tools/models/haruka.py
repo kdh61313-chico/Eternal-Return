@@ -31,4 +31,9 @@ S = hair(M, 'blunt', .13, .0, 137, -.05, 3, 15, .03)
 for k in (1, -1): S([(.075 * k, HB + .22, .07), (.114 * k, HB + .1, .07), (.112 * k, HB - .04, .062), (.104 * k, HB - .13, .06)], .032); S([(.08 * k, HB + .2, .075), (.117 * k, HB + .08, .076), (.114 * k, HB - .05, .068)], .012, HAIR3)
 tress(M, (0, HB + .255, -.115), [(0, HB + .24, -.21), (0, HB + .06, -.265), (0, HB - .16, -.25), (0, HB - .36, -.215), (0, HB - .46, -.23)], .042, 9, .034, 11); M.add(tube([V(math.sin(a) * .034, HB + .243 + math.cos(a) * .026, -.15 - math.cos(a) * .014) for a in np.linspace(0, 2 * pi, 17)], .013, 7, LINE, 'head', up=V(0, .3, 1)), sub=1)
 M.add(tube([V(-.12, HB + .29, -.13), V(.12, HB + .245, -.12)], .0055, 6, GOLD, 'head'), sub=0); [stud(M, (-.125, HB + .29 - j * .022, -.13), (-1, 0, .2), 'head', [GLOW, LACE, GLOW][j], .013 - j * .002, .012) for j in range(3)]; flower(M, (.1, HB + .255, -.095), (.8, .4, .4), 'head', LINE, GOLD, .036, 2, 6)
-ears(M, GLOW, .011); save(M, 'haruka', C)
+ears(M, GLOW, .011);
+# 3.2에서 다듬은 장식
+for s, k in (('L', 1), ('R', -1)):
+    for y, a, b, z, m in ((1.13, .085, .131, -.047, COAT2), (1.1, .086, .137, -.051, GLOW)): M.add(tube([(AX * k + math.sin(t) * a, y + .008 * math.sin(t * 11), z + math.cos(t) * b) for t in np.linspace(0, 2 * pi, 67)], .0045, 4, m, lambda p, s=s: {'fore' + s: .7, 'arm' + s: .3}, up=Y), sub=0)
+bow(M, (0, 1.13, -.175), 'hips', LINE, .1, GOLD, (0, .05, -1), 1.5); epaulet(M, COAT, LINE, 0)
+save(M, 'haruka', C)

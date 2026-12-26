@@ -6,7 +6,7 @@ import { newBrain } from '../sim/bot.ts';
 import { Rng } from '../sim/world.ts';
 import type { Conn, Transport } from './transport.ts';
 
-export const VERSION = 'v3.1', CHECK_TIME = 12, PICK_TIME = 45, LAB_TIME = 600, MAX_HUMANS = 6;
+export const VERSION = 'v3.2', CHECK_TIME = 12, PICK_TIME = 45, LAB_TIME = 600, MAX_HUMANS = 6;
 export interface Slot { pid: string; name: string; team: number; lo: Loadout; ready: boolean; autoUp: boolean; on: boolean }
 /** 방 진행: room 대기, check 준비 확인, pick 캐릭터와 루트 고르기. left 는 남은 초 */
 export interface Lobby { code: string; mode: Mode; rule: Rule; difficulty: number; fast: boolean; slots: Slot[]; host: string; started: boolean; phase: 'room' | 'check' | 'pick'; left: number; bots: { name: string; team: number }[] }

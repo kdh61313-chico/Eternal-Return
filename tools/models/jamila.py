@@ -28,4 +28,12 @@ for i in range(7):
     a = 1.9 + i * .41; r = V(math.sin(a) * .05, HB + .235, -.115 + math.cos(a) * .02); e = V(math.sin(a) * .15, HB - .2 - (i % 2) * .06, -.13 + math.cos(a) * .06); Q = cr([r, V(math.sin(a) * .12, HB + .19, -.15 + math.cos(a) * .04), V(math.sin(a) * .145, HB + .02, -.155 + math.cos(a) * .05), e], 5); hw = lambda p: {'h1': 1} if p[1] > HB + .05 else {'h2': min(1, (HB + .05 - p[1]) / .15), 'h1': 1 - min(1, (HB + .05 - p[1]) / .15)}; cord(M, Q, hw, [HAIR, HAIR2, HAIR3][i % 3], .02, 2); M.add(tube([e + V(0, .016, 0), e - V(0, .014, 0)], .018, 8, GOLD, 'h2'), sub=0)
 M.add(tube([V(math.sin(a) * .07, HB + .225, -.115 + math.cos(a) * .045) for a in np.linspace(0, 2 * pi, 17)], .015, 7, COAT, 'head', up=Y), sub=1)
 for k in (1, -1): p = V(.1 * k, HB + .055, 0); M.add(tube([p + V(0, math.cos(a) * .026 - .02, math.sin(a) * .026) for a in np.linspace(0, 2 * pi, 17)], .0042, 5, GOLD, 'head', up=V(1, 0, 0)), sub=0)
+# 3.2에서 다듬은 장식
+SW = [(1.505, .1, .086, -.014, 52), (1.46, .19, .144, -.017, 54), (1.41, .222, .178, -.02, 60), (1.345, .232, .194, -.026, 70)]; cape(M, SW, COAT2, GOLD, COAT)
+wave(M, 1.4, .223, .18, -.021, 68, 292, GOLD, yw, .009, 13, .0045); dots(M, 1.362, .23, .19, -.024, range(76, 290, 13), LINE, yw, .007)
+for d in range(76, 290, 15): tassel(M, at(1.34, .232, .195, -.026, d, out=.004), yw, [RED, LINE, LACE][d // 15 % 3], GOLD, .038, .009)
+sleeve(M, 1.22, COAT2, .1, .01); sleeve(M, 1.245, GOLD, .094, .0045, .006, 10)
+for s, k in (('L', 1), ('R', -1)):
+    for i in range(4): M.add(tube(hoop(AX * k, .985 + i * .014, -.015, .049, .053), .005, 5, [GOLD, LINE][i % 2], 'fore' + s, up=Y), sub=0)
+    x = LX * k; [stud(M, (x + math.sin(a) * .066, .3, math.cos(a) * .072), (math.sin(a), 0, math.cos(a)), 'shin' + s, GOLD, .011, .005) for a in np.linspace(-1.4, 1.4, 6)]
 save(M, 'jamila', C)

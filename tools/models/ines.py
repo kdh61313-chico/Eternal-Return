@@ -35,4 +35,13 @@ c = V(-.012, HB + .262, -.012); q = rot('z', .2) @ rot('x', -.12); T = lambda *p
 v = np.array([T(-L * .85, 0, 0), T(L * .85, 0, 0), T(0, 0, W), T(0, 0, -W), T(-L * .6, Hh * .5, 0), T(L * .6, Hh * .5, 0), T(0, Hh, 0), T(-L * .45, 0, W * .75), T(L * .45, 0, W * .75), T(-L * .45, 0, -W * .75), T(L * .45, 0, -W * .75)]); f = [(0, 7, 4), (7, 2, 6, 4), (2, 8, 5, 6), (8, 1, 5), (0, 4, 9), (9, 4, 6, 3), (3, 6, 5, 10), (10, 5, 1)]; M.add(Part(v, outward(v - T(0, .03, 0), f), LACE, 'head'), sub=0, solid=.004, inner=LINE, sharp=5)
 for z_ in (1, -1): v2 = [T(x, y, z_ * (W * (1 - abs(x) / L) + .012 - y * .5)) for x, y in ((-L * .9, -.004), (-L * .45, -.006), (0, -.008), (L * .45, -.006), (L * .9, -.004), (L * .82, .032), (L * .42, .034), (0, .034), (-L * .42, .034), (-L * .82, .032))]; o = Part(np.array(v2), [(i, i + 1, 8 - i, 9 - i) for i in range(4)] if z_ > 0 else [(9 - i, 8 - i, i + 1, i) for i in range(4)], COAT, 'head'); M.add(o, sub=0, solid=.004, inner=LINE); [M.add(tube([T(x, .008 + .009 * i, z_ * (W * (1 - abs(x) / L) + .016 - .004 * i)) for x in np.linspace(-.1, .1, 7)], .0016, 4, LINE, 'head'), sub=0) for i in range(3)]
 M.add(tube(cr([T(.08, .0, .05), T(.13, .06, .02), T(.16, .15, -.05)], 5), .019, 5, RED, 'head', up=V(0, .4, 1), flat=.18, taper=[.12, .2, .7, 1, 1.05, 1, .95, .85, .7, .45, .08]), sub=0)
-ears(M, STEEL, .01); save(M, 'ines', C)
+ears(M, STEEL, .01);
+# 3.2에서 다듬은 장식
+IC = [(1.505, .1, .086, -.014, 30), (1.46, .184, .138, -.016, 38), (1.4, .212, .172, -.02, 46), (1.355, .218, .182, -.023, 52)]; cape(M, IC, COAT, LACE, COAT2)
+wave(M, 1.385, .216, .177, -.021, 54, 306, LACE, yw, .01, 14, .005)
+for i, d in enumerate((72, 98, 124, 150, 210, 236, 262, 288)): q = math.radians(d); p = at(1.43, .204, .16, -.018, d, out=.012); M.add(boxp(p, (.026, .03, .01), [LACE, LINE][i % 2], yw, rot('y', q)), sub=0, bevel=.004, sharp=40); M.add(boxp(p + V(math.sin(q), 0, math.cos(q)) * .006, (.014 if i % 2 else .005, .005 if i % 3 else .018, .004), COAT2, yw, rot('y', q)), sub=0)
+for y, m, t in ((1.3, COAT, .007), (1.34, LINE, .004), (1.26, LINE, .004)): sleeve(M, y, m, .1, t)
+for s, k in (('L', 1), ('R', -1)):
+    x = LX * k; [M.add(tube(hoop(x, y, 0, .083 - (.8 - y) * .03, .09 - (.8 - y) * .03), .006, 5, COAT, 'leg' + s, up=Y, flat=.6), sub=0) for y in (.72, .68, .64, .6)]; bow(M, (AX * k * 1.0 + .09 * k, 1.235, .01), 'arm' + s, LINE, .036, GOLD, (k, 0, .3), 1.1)
+bow(M, (0, 1.05, -.19), 'hips', COAT, .09, GOLD, (0, .05, -1), 1.6)
+save(M, 'ines', C)

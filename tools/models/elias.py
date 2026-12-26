@@ -27,5 +27,11 @@ chain(M, [V(.03, 1.27, .152), V(.075, 1.22, .148), V(.11, 1.27, .125)], torso, G
 S = hair(M, 'swept', .02, .012, 132, -.01, 3, 14, .02, .036)
 for i, a in enumerate((2.5, 2.9, 3.3, 3.7)): S([(math.sin(a) * .1, HB + .1, math.cos(a) * .12), (math.sin(a) * .11, HB + .02, math.cos(a) * .14), (math.sin(a) * .12, HB - .055, math.cos(a) * .17), (math.sin(a) * .15, HB - .08, math.cos(a) * .2)], .03, [HAIR, HAIR2][i % 2], 'h1')
 # 한쪽 눈의 외알 안경
-c = V(-.043, HB + .1, .127); M.add(tube([c + V(math.cos(a) * .028, math.sin(a) * .028, 0) for a in np.linspace(0, 2 * pi, 25)], .0036, 5, GOLD, 'head', up=V(0, 0, 1)), sub=0); chain(M, [c + V(-.028, 0, -.004), V(-.108, HB + .02, .07), V(-.11, HB - .06, .06), V(-.09, 1.5, .1)], 'head', GOLD, .0045, .0014)
-ears(M, GOLD, .009); save(M, 'elias', C)
+c = V(-.043, HB + .1, .112); M.add(tube([c + V(math.cos(a) * .028, math.sin(a) * .028, 0) for a in np.linspace(0, 2 * pi, 25)], .0036, 5, GOLD, 'head', up=V(0, 0, 1)), sub=0); chain(M, [c + V(-.028, 0, -.004), V(-.108, HB + .02, .07), V(-.11, HB - .06, .06), V(-.09, 1.5, .1)], 'head', GOLD, .0045, .0014)
+ears(M, GOLD, .009);
+# 3.2에서 다듬은 장식
+CP = [(1.51, .095, .083, -.014, 40), (1.465, .185, .142, -.016, 46), (1.41, .222, .178, -.02, 52), (1.31, .232, .2, -.03, 58)]; cape(M, CP, COAT2, GOLD, COAT)
+for i in range(5): y = 1.425 - i * .02; M.add(tube([at(y, np.interp(y, [1.31, 1.41, 1.465], [.232, .222, .185]), np.interp(y, [1.31, 1.41, 1.465], [.2, .178, .142]), -.021, d, out=.012) for d in np.linspace(64, 296, 45)], .0026, 4, LINE, yw, up=Y), sub=0)
+for i, d in enumerate((74, 92, 108, 124, 236, 252, 268, 286)): y = 1.35 + (i * 7 % 4) * .02; p = at(y, .23, .194, -.024, d, out=.016); n = V(math.sin(math.radians(d)), 0, math.cos(math.radians(d))); stud(M, p, n, yw, GOLD, .011, .004); M.add(tube([p, p + Y * .05], .003, 4, GOLD, yw), sub=0)
+stripe(M, GOLD); knees(M, COAT2, GOLD, .53, .036); sleeve(M, 1.16, GOLD, .078, .005); bow(M, (0, HB + .005, -.165), 'h1', COAT2, .05, GOLD, (0, .1, -1), 1.6)
+save(M, 'elias', C)
