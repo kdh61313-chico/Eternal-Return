@@ -1,7 +1,7 @@
 # 오틸리아(달밤의 사냥꾼): 끝이 남색으로 물든 은회색 짧은 머리와 밤새 깃털, 짧은 앞섶의 남색 사냥 외투, 한쪽 어깨에만 두른 털가죽, 허리의 덫과 칼, 무릎 위까지 오는 장화. 실행: python ottilia.py <저장소 경로>
 import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from parts import *
 M = Model(bones([('bell', 'hips', (.19, 1.0, .06)), ('h1', 'head', (0, 1.72, -.13)), ('h2', 'h1', (0, 1.54, -.17))]))
-C = colors(skin=(0xf4d4c0, .4), hair=(0xb4b4c8, 1), hair2=(0x3c4688, .9), hair3=(0xe4e4f0, 1), coat=(0x2c3568, .4), coat2=(0x181c3c, .5), line=(0xb8c4e8, .7), leath=(0x7c4c34, .7), shirt=(0xe8e4ec, .1), pant=(0x24243c, .3), boot=(0x4c2f28, .9), brass=(0xb8bccc, 1), glove=(0x4c2f28, .7), steel=(0xc4cce0, 1), belt=(0x5c3828, .7), sole=(0x120e12, 0), red=(0xb83c4c, .4), glow=(0xffc070, .5), gold=(0xd0b078, 1), lace=(0xd8d4e0, .1))
+C = colors(skin=(0xf4d4c0, .4), hair=(0xb4b4c8, 1), hair2=(0x646c9c, .9), hair3=(0xe4e4f0, 1), coat=(0x363c5c, .4), coat2=(0x1c1e34, .5), line=(0xb8c4e8, .7), leath=(0x7c4c34, .7), shirt=(0xe8e4ec, .1), pant=(0x24243c, .3), boot=(0x4c2f28, .9), brass=(0xb8bccc, 1), glove=(0x4c2f28, .7), steel=(0xc4cce0, 1), belt=(0x5c3828, .7), sole=(0x120e12, 0), red=(0xb83c4c, .4), glow=(0xffc070, .5), gold=(0xd0b078, 1), lace=(0xd8d4e0, .1))
 common(M, SHIRT, GLOVE, PANT, .58, True, GLOVE)
 v, f = skin([ring((0, y, -.004), a, b, 26, 2.2) for y, a, b in [(1.45, .15, .112), (1.35, .168, .144), (1.24, .15, .132), (1.13, .134, .112), (1.05, .14, .114)]], True); M.add(Part(v, outward(v, f), SHIRT, torso), sub=1)
 # 가슴의 엇갈린 가죽끈
@@ -34,12 +34,21 @@ chain(M, [c + V(0, .075, 0), c + V(.02, .12, .01)], 'hips', STEEL, .009, .0028);
 q = rot('x', .5); c = V(.215, .93, -.07); M.add(boxp(c - V(0, .06, -.03), (.022, .19, .042), LEATH, 'hips', q), sub=0, bevel=.007, sharp=45); M.add(tube([c + V(0, .035, -.02), c + V(0, .115, -.063)], .013, 7, COAT2, 'hips'), sub=0); M.add(boxp(c + V(0, .032, -.017), (.034, .012, .055), STEEL, 'hips', q), sub=0, bevel=.003, sharp=45); stud(M, c + V(0, .12, -.066), (0, .8, -.5), 'hips', GLOW, .014)
 pouch(M, (-.19, .95, .11), LEATH, BELT, STEEL, (.07, .075, .045), 'hips', -.9); pouch(M, (.16, .95, .135), LEATH, BELT, STEEL, (.06, .07, .04), 'hips', .8)
 c = V(.225, .84, .06); M.add(lathe([(0, -.045), (.028, -.045), (.028, -.035), (.02, -.033), (.02, .02), (.03, .022), (.012, .045), (0, .047)], 10, c, mat=STEEL, w='bell'), sub=0, sharp=40); M.add(lathe([(0, -.03), (.024, -.03), (.026, 0), (.022, .018), (0, .018)], 12, c, mat=GLOW, w='bell'), sub=0); chain(M, [c + V(0, .05, 0), V(.2, .99, .07)], 'bell', STEEL, .008, .0026)
+# 등: 은실 솔기, 어깨끈, 소매 자수와 팔꿈치 덧댐, 자락의 풀잎 자수
+BK = lambda d, y: at(y, .162 - (1.25 - y) * .06, .142 - (1.25 - y) * .08, -.004, 180 + d, out=.014)
+for k in (1, -1): M.add(tube(cr([BK(k * 30, 1.3), BK(k * 24, 1.2), BK(k * 20, 1.09)], 6), .0036, 5, LINE, torso), sub=0)
+M.add(tube([at(1.43 - .3 * u, .178 - .018 * u, .152 - .012 * u, -.006, -28 - 150 * u, out=.02) for u in np.linspace(0, 1, 15)], .014, 6, LEATH, torso, flat=.4), sub=1)
+sleeve(M, 1.3, LINE, .08, .0042, .008, 8); sleeve(M, 1.275, LINE, .0805, .0026); sleeve(M, 1.2, LEATH, .077, .009)
+for k in (1, -1):
+    for d in (100, 124, 148): p = at(.62, .264, .256, -.05, d * k, out=.016); [M.add(tube(cr([p, p + V(q * .012, .04, 0), p + V(q * .026, .066, 0)], 4), .0034, 4, LINE, tw(k), taper=[1, 1, 1, .8, .7, .6, .5, .3, .2][:9]), sub=0) for q in (-1, 0, 1)]
 # 장화: 무릎 위까지, 털 테두리와 끈
 boots(M, BOOT, LEATH, STEEL, .56, 5)
 for s, k in (('L', 1), ('R', -1)): fluff(M, [V(LX * k + math.sin(a) * .08, .575, math.cos(a) * .088) for a in np.linspace(0, 2 * pi, 13)[:-1]], .021, 'leg' + s, [LACE, HAIR], 6, 2, True)
 for y in (.69, .655): M.add(tube(hoop(-LX, y, 0, .083, .09), .008, 6, LEATH, 'legR', up=Y, flat=.7), sub=0); stud(M, (-LX - .03, y, .084), (-.3, 0, 1), 'legR', STEEL, .01)
 # 머리: 층을 낸 짧은 머리, 끝은 남색, 밤새 깃털 셋
-S = hair(M, 'swept', .05, .02, 128, .02, 3, 13, .035, .038)
+S = hair(M, 'swept', .05, .02, 128, .02, 3, 13, .035, .044)
+for x, d in ((-.07, -.02), (-.035, .012), (.0, -.012), (.04, .014), (.075, -.008)): S([(x * .5, HB + .272, .05), (x * .9, HB + .232, .112), (x * 1.05 + d * .4, HB + .178, .136), (x * 1.1 + d, HB + .128, .14)], .025, [HAIR, HAIR3][x > 0])
+for k in (1, -1): S([(.05 * k, HB + .262, .03), (.098 * k, HB + .215, .062), (.114 * k, HB + .16, .076), (.112 * k, HB + .1, .084)], .028, HAIR)
 hb = lambda p: {'head': 1} if p[1] > HB + .04 else ({'h1': 1} if p[1] > HB - .08 else {'h1': .4, 'h2': .6})
 for i, a in enumerate(np.linspace(1.75, 4.53, 11)): s, c = math.sin(a), math.cos(a); o = .018 * (1 if i % 2 else -1); L = .06 + .05 * (i * 5 % 3) / 2; S([(s * .108, HB + .15, c * .13), (s * .118, HB + .05, c * .148), (s * .112 + o, HB - .035, c * .15), (s * .135 + o * 2, HB - .06 - L, c * .182)], .031, [HAIR, HAIR3, HAIR][i % 3], hb)
 for i, a in enumerate(np.linspace(1.9, 4.38, 8)): s, c = math.sin(a), math.cos(a); o = .02 * (1 if i % 2 else -1); S([(s * .105, HB + .02, c * .135), (s * .11, HB - .06, c * .14), (s * .125 + o, HB - .13, c * .165), (s * .155 + o * 2, HB - .2 - .02 * (i % 3), c * .2)], .027, HAIR2, hb)
