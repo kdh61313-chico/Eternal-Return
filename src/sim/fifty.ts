@@ -17,10 +17,15 @@ const near = (s: Sim, a: Actor, p: Vec, r: number) => [...s.foes(a.team)].filter
 /** 등이나 옆을 맞았는지 */
 const behind = (a: Actor, u: Unit) => { const q = to(u, a) - ((u as Actor).dir ?? 0); return Math.cos(q) < 0.35; };
 
-/** 오틸리아: 체력이 절반 아래면 다친 사냥감이다. 덫에 묶인 적도 사냥감으로 친다 */
-const prey = (s: Sim, u: Unit) => u.hp < u.maxHp * 0.5 || s.has(u, 'root');
-/** 덫이 물린다: 걸린 적이 모두 다치고 묶이며, 추격이 돌아온다 */
-function bite(s: Sim, a: Actor, p: Vec, us: Unit[], v: number) { fx(s, 'snap', p, { r: 1.8 }); s.noise(p, '덫 물리는 소리', a.team); us.forEach((u, i) => { s.hit(a, u, v, true, 'cut'); if (!i) s.onSkillHit(a, u); s.add(u, 'root', 1, 0.9); s.add(u, 'reveal', 1, 4); }); a.cd.E = Math.min(a.cd.E ?? 0, s.t + 0.2); }
+/** 오틸리아: 체력이 절반 아래이거나 던진 낫에 베여 모습이 드러난 적이 사냥감이다 */
+const prey = (s: Sim, u: Unit) => u.hp < u.maxHp * 0.5 || s.has(u, 'reveal');
+/** 던진 낫: 곧게 날아갔다가 던진 사람의 손으로 돌아온다. 가는 길과 오는 길에 한 번씩 벤다 */
+function boomerang(s: Sim, a: Actor, ang: number, v: number, back: (k: number) => void) {
+  const z = zone(s, a, 'moonblade', a, 1.25, 3), sin = Math.sin(ang), cos = Math.cos(ang); let gone = 0, home = false; const cut = [new Set<number>(), new Set<number>()];
+  const go = () => { if (!a.alive || z.until <= s.t) { z.until = 0; return; } if (!home) { const d = 20 * 0.05; z.x += sin * d; z.z += cos * d; gone += d; if (gone >= 8) home = true; } else { const g = to(z, a), L = dist(z, a), d = Math.min(L, 23 * 0.05); z.x += Math.sin(g) * d; z.z += Math.cos(g) * d; if (L - d < 0.9) { z.until = 0; fx(s, 'catch', a, { uid: a.uid, r: 1.5 }); back(cut[1].size); return; } }
+    const got = cut[home ? 1 : 0]; for (const u of [...s.foes(a.team)]) if (!got.has(u.uid) && dist(u, z) < 1.25 + u.radius) { got.add(u.uid); s.hit(a, u, v, true, 'cut'); s.add(u, 'slow', 0.25, 1); s.add(u, 'reveal', 1, 3); if (got.size === 1) s.onSkillHit(a, u); } s.later(0.05, go); };
+  s.later(0.05, go);
+}
 const chase = (s: Sim, a: Actor, u: Unit) => { if (prey(s, u)) s.add(a, 'haste', 0.14, 1.5); };
 /** 오틸리아: 달무리가 떠 있는 동안 준 피해만큼 회복하는 비율. sim.ts의 피해 계산이 부른다 */
 export const fieldLeech = (s: Sim, a: Actor) => { if (a.lo.char !== 40) return 0; const z = s.zones.find(q => q.look === 'moonfield' && q.src === a.uid && q.until > s.t); return z ? z.st ?? 0 : 0; };
@@ -53,7 +58,7 @@ export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): O
   const { ang, sin, cos, lv, A, rooted, here, at, dash } = c, ch = a.lo.char, n = (...v: number[]) => v[lv], from = here as Actor;
   if (ch === 40) {
     if (k === 'Q') { const v = n(36, 54, 72, 90, 108) + A * 0.36, got = new Set<number>(); let twice = false; for (const i of [0, 1]) s.later(0.1 + i * 0.3, () => { if (!a.alive) return; fx(s, 'scythe', a, { ang: a.dir, r: 4.2, f: i }); for (const u of [...s.foes(a.team)]) if (s.inArc(a, a.dir, 4.2, 0.75, u)) { if (got.has(u.uid)) twice = true; got.add(u.uid); s.hit(a, u, v, true, 'cut'); s.onSkillHit(a, u); } if (i && twice) { s.heal(a, n(24, 34, 44, 54, 64) + a.maxHp * 0.03 + A * 0.12); fx(s, 'bloodtrail', a, { uid: a.uid, r: 1.6 }); } }); return {}; }
-    if (k === 'W') { const p = s.world.nearestOpen(at(7)), v = n(50, 76, 102, 128, 154) + A * 0.36; s.tele(a, 'circle', p, 0, 0, 1.8, 0.32); fx(s, 'toss', a, { tx: +p.x.toFixed(1), tz: +p.z.toFixed(1) }); s.later(0.32, () => { if (!a.alive) return; const us = near(s, a, p, 1.8); if (us.length) return void bite(s, a, p, us, v); cap(mine(s, a, 'snare'), 2); zone(s, a, 'snare', p, 1.6, 20, v); fx(s, 'setsnare', p, { r: 1.6 }); }); return {}; }
+    if (k === 'W') { const v = n(40, 60, 80, 100, 120) + A * 0.32, h = n(16, 23, 30, 37, 44) + A * 0.08 + a.maxHp * 0.018; fx(s, 'moonthrow', a, { ang, r: 2 }); s.later(0.1, () => { if (a.alive) boomerang(s, a, ang, v, k => { if (!k) return; s.heal(a, h * Math.min(3, k)); fx(s, 'bloodtrail', a, { uid: a.uid, r: 1.4 }); a.cd.E = Math.min(a.cd.E ?? 0, Math.max(s.t + 0.2, (a.cd.E ?? 0) - 4)); }); }); return {}; }
     if (k === 'E') { if (rooted) return false; const again = (a.hopAt ?? 0) > s.t; let hit = false; const v = n(44, 66, 88, 110, 132) + A * 0.38; a.hopAt = 0; fx(s, 'pounce', a, { ang, r: 5.6 }); dash(5.6, 24, u => { const p = prey(s, u); s.hit(a, u, v * (p ? 1.25 : 1), true, 'cut'); s.onSkillHit(a, u); if (p) s.heal(a, n(16, 24, 32, 40, 48) + a.maxHp * 0.015); if (!hit && !again) { hit = true; a.hopAt = s.t + 4; a.cd.E = s.t + 0.45; } return false; }); return {}; }
     for (const z of mine(s, a, 'moonfield')) z.until = 0; const z = zone(s, a, 'moonfield', a, 4.8, 6, n(16, 26, 36) + A * 0.07); z.follow = 1; z.st = n(0.22, 0.3, 0.38); s.noise(a, '밤새가 날아오르는 소리', a.team); fx(s, 'moonrise', z, { r: 4.8 }); s.add(a, 'haste', 0.25, 2.5); s.later(5.9, () => { if (!a.alive || z.until <= s.t) return; fx(s, 'moonfall', a, { r: 4.8 }); let k = 0; s.area(a, u => dist(u, a) < 4.8 + u.radius, n(110, 175, 240) + A * 0.6, u => { k++; s.add(u, 'slow', 0.4, 1.2); }, 'cut'); if (k) s.heal(a, a.maxHp * 0.04 * Math.min(3, k)); }); return { turn: false };
   }
@@ -157,7 +162,6 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
 /** 바닥에 남는 스킬. 0.25초마다 부른다 */
 export function zoneFifty(s: Sim, z: Zone) {
   const a = s.actors.find(x => x.uid === z.src); if (!a || z.until <= s.t) return; const v = z.dmg ?? 0, foes = () => [...s.foes(z.team)].filter(u => dist(u, z) < z.r + u.radius * 0.6), half = s.tick % 10 === 0, sec = s.tick % 20 === 0;
-  if (z.look === 'snare' && !z.used) { const us = foes(); if (us.length) { z.used = true; z.until = s.t; bite(s, a, z, us, v); } }
   if (z.look === 'moonfield') { for (const u of foes()) s.add(u, 'slow', 0.18, 0.4); if (sec) for (const u of foes()) s.hit(a, u, v, true, 'cut'); }
   if (z.look === 'teatable' && (z.st ?? 0) > 0) for (const m of s.mates(a)) if (z.st! > 0 && !z.held!.includes(m.uid) && dist(m, z) < z.r) { z.held!.push(m.uid); z.st!--; fx(s, 'sip', m, { uid: m.uid, r: 1.4 }); warm(s, m, v); s.giveShield(m, v * 0.6, 3); if (!z.st) z.until = s.t + 0.6; }
   if (z.look === 'warmth') { for (const u of foes()) s.add(u, 'slow', 0.28, 0.4); for (const m of s.mates(a)) if (dist(m, z) < z.r) { s.add(m, 'dr', 0.16, 0.4); if (sec) s.heal(m, v); } }
@@ -173,7 +177,7 @@ export function shadeFifty(s: Sim) { const W = s.zones.filter(z => z.look === 'p
 type C = (k: Key, x?: number) => boolean;
 export function botFifty(s: Sim, a: Actor, u: Unit, q: number, foe: boolean, ult: boolean, c: C, aim: (k: Key, p: Vec) => boolean): boolean {
   const ch = a.lo.char, weak = u.hp / u.maxHp, hurt = a.hp / a.maxHp, back = { x: a.x * 2 - u.x, z: a.z * 2 - u.z }, n = (l: Zone['look'], r = 3) => mine(s, a, l).filter(z => dist(z, u) < r).length;
-  if (ch === 40) return (ult && q < 4 && hurt < 0.75 && c('R')) || (q < 6 && !n('snare', 2.4) && c('W', 0.1)) || (q < 4 && c('Q', 0.1)) || (foe && ((a.hopAt ?? 0) > s.t || s.has(u, 'root') ? q > 1.6 : q > 2.6) && q < 5.8 && c('E', 0.12));
+  if (ch === 40) return (ult && q < 4 && hurt < 0.75 && c('R')) || (q < 7.5 && c('W', 0.12)) || (q < 4 && c('Q', 0.1)) || (foe && ((a.hopAt ?? 0) > s.t || s.has(u, 'reveal') ? q > 1.6 : q > 2.6) && q < 5.8 && c('E', 0.12));
   if (ch === 41) return (ult && q < 10 && c('R', 1)) || (q < 9.5 && c('Q', 0.42)) || (q < 9.5 && c('W', 0.4)) || (foe && q < 3.4 && c('E'));
   if (ch === 42) { const m = s.mates(a).filter(x => dist(x, a) < 8 && x.hp / x.maxHp < 0.6)[0]; return (ult && q < 9 && (hurt < 0.6 || !!m) && c('R')) || (foe && (hurt < 0.75 || !!m) && !mine(s, a, 'teatable').length && aim('W', m ?? a)) || (q < 6.4 && c('Q')) || (foe && q < 3 && aim('E', back)); }
   if (ch === 43) return (ult && q < 9 && c('R', 0.7)) || (q < 5 && !n('tree', 6) && aim('W', { x: a.x + (u.x - a.x) * 0.45, z: a.z + (u.z - a.z) * 0.45 })) || (q < 4.2 && c('Q', 0.2)) || (foe && q > 2.4 && q < 6.6 && c('E', 0.2));
