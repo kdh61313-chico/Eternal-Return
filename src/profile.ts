@@ -18,6 +18,8 @@ export const FOREVER: Task[] = [{ id: 'f1', name: '생존에서 첫 우승', s: 
 export const P = { coin: 150, own: [] as string[], recs: [] as Rec[], tot: {} as Record<string, number>, day: '', dv: {} as Record<string, number>, got: [] as string[], xp: [0, 0, 0] as number[], rank: 0, /** 가진 캐릭터 */ has: [] as number[], /** 초대장: 한 장으로 원하는 캐릭터 한 명을 고른다 */ tk: 0 };
 try { const j = JSON.parse(localStorage.getItem('stillhour-p') ?? '{}'); if (j && typeof j === 'object') for (const k in P) if (typeof j[k] === typeof (P as any)[k] && Array.isArray(j[k]) === Array.isArray((P as any)[k])) (P as any)[k] = j[k]; } catch { /* 깨진 저장값은 버린다 */ }
 export const keep = () => { try { localStorage.setItem('stillhour-p', JSON.stringify(P)); } catch { /* 저장 불가 환경 */ } };
+/** 이만큼 판을 마칠 때마다 초대장 한 장 */
+export const TICKET_EVERY = 6;
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 /** 오늘의 과제 세 개. 날짜로 정하므로 앱을 껐다 켜도 같다 */
 export function daily(): Task[] { const t = today(); if (P.day !== t) { P.day = t; P.dv = {}; P.got = P.got.filter(g => !g.startsWith('d')); keep(); } let h = 7; for (const c of t) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = DAY.slice(1), out = [DAY[0]]; while (out.length < 4) out.push(...pool.splice(h % pool.length, 1)), h = (h * 1103515245 + 12345) >>> 0; return out; }
@@ -35,10 +37,10 @@ export const RANKS = ['초승', '상현', '보름', '하현', '새벽', '정오'
 /** 한 판이 끝났을 때 한 번만 부른다 */
 export function record(v: View, rule: Rule, mode: Mode, diff: number, ch: number, obj: number): Rec | null {
   if (rule === 'lab') return null; daily(); const m = v.me, of = rule === 'std' ? v.alive[3] : 2, won = m.place === 1, tier = v.equip.map((e: any) => e ? ITEMS[e.id].tier : -1) as number[], std = rule === 'std', q = 1 - (m.place - 1) / Math.max(1, of - 1), min = v.t / 60;
-  const coin = Math.round(Math.min(40, min * 2) + (std ? 60 * q : won ? 35 : 12) + Math.min(30, m.k * 3)), r: Rec = { at: Date.now(), rule, mode, ch, place: m.place, of, k: m.k, as: m.as, dmg: m.dmg, t: Math.round(v.t), lv: m.lv, coin };
+  const coin = Math.round(Math.min(56, min * 2.6) + (std ? 80 * q : won ? 48 : 20) + Math.min(40, m.k * 4)), r: Rec = { at: Date.now(), rule, mode, ch, place: m.place, of, k: m.k, as: m.as, dmg: m.dmg, t: Math.round(v.t), lv: m.lv, coin };
   const add: Record<Stat, number> = { games: 1, wins: won ? 1 : 0, kills: m.k, assists: m.as, dmg: m.dmg, epic: std ? tier.filter(t => t >= 2).length : 0, legend: std ? tier.filter(t => t === 3).length : 0, obj, top3: std && q > 0.7 ? 1 : 0, min };
   for (const d of [P.dv, P.tot]) for (const s in add) for (const k of [s, rule + ':' + s]) d[k] = (d[k] ?? 0) + add[s as Stat];
-  if (P.tot.games % 10 === 0) { P.tk++; r.tk = 1; }
+  if (P.tot.games % TICKET_EVERY === 0) { P.tk++; r.tk = 1; }
   P.coin += coin; P.xp[ch] = (P.xp[ch] ?? 0) + Math.round(20 + min * 4 + (won ? 40 : 0) + m.k * 6); if (std) P.rank = Math.max(0, P.rank + Math.round((q - 0.45) * 70 * [0.6, 1, 1.4][diff]) + m.k * 2); P.recs.unshift(r); P.recs.length = Math.min(40, P.recs.length); keep(); return r;
 }
 export const recName = (r: Rec) => r.rule === 'std' ? `${r.place}위 / ${r.of}` : r.rule === 'night' ? (r.place === 1 ? '지켜 냈습니다' : '등불이 꺼졌습니다') : r.place === 1 ? '승리' : '패배';

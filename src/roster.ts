@@ -1,13 +1,13 @@
 // 캐릭터 얻기. 동전과 초대장은 플레이와 과제로만 모은다. 실제 돈과 뽑기는 없고, 늘 원하는 캐릭터를 직접 고른다
-import { CHARS } from './sim/data.ts'; import { FOREVER, keep, P } from './profile.ts';
+import { CHARS } from './sim/data.ts'; import { FOREVER, keep, P, TICKET_EVERY } from './profile.ts';
 /** 처음부터 가진 여덟 명. 탱커, 원거리, 암살, 근접, 마법, 지원, 시야, 기동 */
 export const STARTERS = [0, 1, 2, 3, 4, 5, 14, 19];
-export const priceOf = (c: number) => c < 12 ? 300 : c < 30 ? 400 : 500;
+export const priceOf = (c: number) => c < 12 ? 250 : c < 30 ? 320 : c < 40 ? 400 : 450;
 /** 몇 번째 주인지. 월요일 0시에 바뀐다 */
 const week = (now = new Date()) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return Math.floor((Math.round(d.getTime() / 864e5 - d.getTimezoneOffset() / 1440) + 3) / 7); };
 export const daysLeft = (now = new Date()) => 7 - (now.getDay() + 6) % 7;
-/** 이번 주에 무료로 쓰는 네 명. 여덟 주면 나머지 서른두 명이 한 번씩 돌아온다 */
-export function trials(w = week()): number[] { const rest = CHARS.map(c => c.id).filter(c => !STARTERS.includes(c)), n = rest.length, step = 13; return [0, 1, 2, 3].map(i => rest[(((w * 4 + i) * step) % n + n) % n]); }
+/** 이번 주에 무료로 쓰는 여섯 명. 일곱 주면 나머지 마흔두 명이 한 번씩 돌아온다 */
+export function trials(w = week()): number[] { const rest = CHARS.map(c => c.id).filter(c => !STARTERS.includes(c)), n = rest.length, step = 13; return [0, 1, 2, 3, 4, 5].map(i => rest[(((w * 6 + i) * step) % n + n) % n]); }
 export const has = (c: number) => P.has.includes(c);
 export const canUse = (c: number) => has(c) || trials().includes(c);
 export const usable = () => CHARS.map(c => c.id).filter(canUse);
@@ -19,6 +19,5 @@ export function adopt(sel: number, plans: unknown[][]) {
   const s = new Set(STARTERS); if (old) { P.xp.forEach((x, c) => { if (x > 0 && CHARS[c]) s.add(c); }); P.recs.forEach(r => { if (CHARS[r.ch]) s.add(r.ch); }); if (CHARS[sel]) s.add(sel); plans.forEach((p, c) => { if (CHARS[c] && p?.some(Boolean)) s.add(c); }); P.tk = P.got.filter(g => g === 'lesson' || FOREVER.some(f => f.id === g)).length + Math.floor((P.tot.games ?? 0) / TICKET_EVERY); }
   P.has = [...s].sort((a, b) => a - b); keep(); return old;
 }
-/** 이만큼 판을 마칠 때마다 초대장 한 장 */
-export const TICKET_EVERY = 10;
+export { TICKET_EVERY };
 export const nextTicket = () => TICKET_EVERY - (P.tot.games ?? 0) % TICKET_EVERY;

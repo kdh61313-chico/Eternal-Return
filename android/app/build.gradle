@@ -8,7 +8,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode(1000 + (System.getenv("BUILD_NO") ?: "0").toInteger()) // 손으로 만든 1.0 후보 1이 100이라 그보다 커야 업데이트된다
-        versionName "3.0"
+        versionName "3.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

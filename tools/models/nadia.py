@@ -1,5 +1,5 @@
 # 나디아(직조공): 줄무늬를 엮어 넣은 숄과 치마, 실타래를 꽂은 허리띠, 적갈색 긴 땋은 머리. 실행: python nadia.py <저장소 경로>
-import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from wear import *
+import sys, os; sys.path.insert(0, os.path.dirname(__file__)); from parts import *
 M = Model(bones([('bell', 'hips', (.17, 1.03, .06)), ('h1', 'head', (.08, 1.68, -.06)), ('h2', 'h1', (.11, 1.48, .06))]))
 C = colors(skin=(0xecc0a0, .3), hair=(0x9c4c3c, .9), hair2=(0x642c2c, .6), hair3=(0xd88460, 1), coat=(0x7c58b4, .2), coat2=(0x3c2c68, .2), line=(0xf4e4c4, .1), leath=(0x8c5c44, .4), shirt=(0xfaf2e4, 0), pant=(0x3c2c50, .1), boot=(0x6c3c50, .5), brass=(0xdcb060, 1), glove=(0xecc0a0, .3), steel=(0xd0d4e0, 1), belt=(0x4c2c48, .4), sole=(0x181018, 0), red=(0xe0586c, .2), glow=(0x7cdcd0, .1), gold=(0xf0c868, .6), lace=(0xffffff, .1))
 common(M, SHIRT, COAT2, SHIRT, .42, True, GLOVE)
@@ -22,8 +22,16 @@ for i, (d, m) in enumerate(((48, RED), (66, GLOW), (84, GOLD), (-60, LINE), (-78
     p = at(1.03, .176, .146, -.004, d, out=.028); M.add(lathe([(0, -.042), (.024, -.042), (.024, -.034), (.011, -.032), (.011, .032), (.024, .034), (.024, .042), (0, .042)], 12, p, mat=LEATH, w='hips'), sub=0, sharp=40); M.add(lathe([(.011, -.031), (.022, -.024), (.024, 0), (.022, .024), (.011, .031)], 12, p, mat=m, w='hips'), sub=0)
 M.add(tube(cr([at(1.03, .176, .146, -.004, 66, out=.05), V(.23, .9, .1), V(.2, .82, .14), V(.24, .74, .13)], 5), .004, 4, GLOW, 'bell'), sub=0)
 S = hair(M, 'part', .03, .0, 123, -.03, 3, 15, .03)
-P = cr([(.06, HB + .06, -.12), (.115, HB - .02, -.06), (.13, HB - .12, .04), (.12, HB - .26, .13), (.115, HB - .42, .15), (.12, HB - .52, .15)], 5); w = lambda p: {'h1': 1} if p[1] > HB - .1 else ({'h2': 1} if p[1] < HB - .24 else {'h1': .5, 'h2': .5}); cord(M, P, w, HAIR, .031, 3); cord(M, P[6:], w, RED, .006, 2)
-e = P[-1]; M.add(tube([e + V(0, .025, 0), e + V(0, -.012, 0)], .03, 8, GOLD, 'h2'), sub=0); strand(M, [e, e + V(0, -.06, .004), e + V(.01, -.12, 0)], .036, HAIR3, 'h2')
 B = band(M, .205, COAT, .017, .006)
 for i in range(13): a = -1.5 + i * .25; stud(M, B(a, .009), (math.sin(a), 0, math.cos(a)), 'head', [GOLD, RED, GLOW][i % 3], .0075)
-ears(M, GLOW, .013); save(M, 'nadia', C)
+P = cr([(.06, HB + .06, -.12), (.115, HB - .02, -.06), (.13, HB - .12, .04), (.12, HB - .26, .13), (.115, HB - .42, .15), (.12, HB - .52, .15)], 5); w = lambda p: {'h1': 1} if p[1] > HB - .1 else ({'h2': 1} if p[1] < HB - .24 else {'h1': .5, 'h2': .5}); plait(M, P, w, .027)
+e = P[-1]; M.add(tube([e + V(0, .025, 0), e + V(0, -.012, 0)], .03, 8, GOLD, 'h2'), sub=0); strand(M, [e, e + V(0, -.06, .004), e + V(.01, -.12, 0)], .036, HAIR3, 'h2')
+ears(M, GLOW, .013)
+# 3.1에서 더한 파츠
+# 머리의 북바늘 비녀와 꽃, 팔의 무늬 띠, 겹 속치마
+for a, m in ((.28, GOLD), (-.2, LINE)): d = V(math.cos(a) * .9, .35 + a, -.1); d /= np.linalg.norm(d); p = V(-.04, HB + .245, -.1); M.add(tube([p - d * .1, p + d * .13], .006, 6, m, 'head', taper=[.3, 1]), sub=0); stud(M, p + d * .13, d, 'head', GLOW if a > 0 else RED, .013, .014)
+for i, (x, y, z, m) in enumerate(((.1, .235, .05, RED), (.112, .215, .02, GOLD), (.09, .255, .02, GLOW))): flower(M, (x, HB + y, z), (.9, .4, .4), 'head', m, LINE, .026, 2, 6)
+for s, k in (('L', 1), ('R', -1)):
+    for y, m in ((1.27, COAT), (1.25, GOLD), (1.23, RED)): M.add(tube(hoop(AX * k, y, -.015, .076, .082), .009, 6, m, 'arm' + s, up=Y, flat=.6), sub=0)
+skirt(M, [(1.0, .17, .14), (.8, .232, .202), (.58, .27, .244)], SHIRT, GOLD, [(.6, RED, .007), (.615, GLOW, .004)], 9, .012)
+save(M, 'nadia', C)
