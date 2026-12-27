@@ -11,6 +11,8 @@ export const TONES: Tone[] = [
   { name: '맑은 종', desc: '스킬 가속 +22', color: 0x8fdcff, s: { haste: 22 } }, { name: '달군 종', desc: '공격력 +14, 스킬 피해 +10%', color: 0xff8a4d, s: { atk: 14, skill: 0.1 } }, { name: '납종', desc: '방어력 +28', color: 0xa9b4c4, s: { def: 28 } },
   { name: '바람종', desc: '이동 속도 +0.5', color: 0x9be8b0, s: { ms: 0.5 } }, { name: '핏빛 종', desc: '피해 흡혈 +9%', color: 0xf0647c, s: { ls: 0.09 } }, { name: '잰 종', desc: '공격 속도 +25%', color: 0xffdc6b, s: { as: 0.25 } },
 ];
+/** 종 쟁탈전의 금빛 울림: 처음 시각, 간격, 미리 알림, 이어지는 시간, 점수 배수. 합주: 종 셋을 지켜야 하는 시간과 점수 */
+export const GOLD = { first: 60, every: 75, warn: 12, len: 30, mul: 3 }, CHOIR = { need: 8, pts: 8 };
 /** 뒤처진 팀이 종을 지키면 점수를 더 얻는다 */
 export const BEHIND = 60, CATCH = 1.3;
 export const POINT = 300, HOP = 60, SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
@@ -62,7 +64,13 @@ export function modeStep(s: Sim) {
     if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 7); if (t > 150) upgrade(s, 2); if (t > 360) upgrade(s, 3);
     for (const b of g.bells) { const n = [0, 0]; for (const a of s.actors) if (a.alive && dist(a, b) < 6) n[a.team]++; if (n[0] === n[1]) { if (!n[0]) { if (b.prog > 0 && b.team !== b.by) b.prog = Math.max(0, b.prog - DT * 0.7); } continue; }
       const q = n[0] > n[1] ? 0 : 1; if (b.team === q) { b.prog = 0; continue; } if (b.by !== q) { b.by = q; b.prog = 0; } b.prog += DT * (0.7 + 0.3 * Math.abs(n[0] - n[1])); if (b.prog >= 5) { b.team = q; b.prog = 0; s.ev('capture', b, { all: 1, team: q, d: b.d }); s.stat.objs++; for (const a of s.actors) if (a.team === q && dist(a, b) < 7) s.xp(a, 90); } }
-    if (s.tick % 20 === 0) { for (const b of g.bells) if (b.team >= 0) g.score[b.team] += 0.13; const w = g.score[0] >= SCORE || g.score[1] >= SCORE || t >= g.until; if (w) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
+    // 금빛 울림: 가운데, 한쪽, 반대쪽 차례로 종 하나가 잠시 금빛이 된다
+    if (g.gold >= 0 && t >= g.goldAt + GOLD.len) { g.gold = -1; g.goldN++; } const next = GOLD.first + g.goldN * GOLD.every;
+    if (g.gold < 0 && t >= next - GOLD.warn) { const side = s.cfg.seed & 2 ? 2 : 0; g.gold = [1, side, 2 - side][g.goldN % 3]; g.goldAt = next; s.ev('gold', g.bells[g.gold], { all: 1, d: g.bells[g.gold].d, on: 0 }); }
+    if (g.gold >= 0 && !g.goldOn && t >= g.goldAt) { g.goldOn = true; s.ev('gold', g.bells[g.gold], { all: 1, d: g.bells[g.gold].d, on: 1 }); } if (g.gold < 0) g.goldOn = false;
+    // 합주: 종 셋을 모두 지켜 내면 크게 울리고 모두 비워진다. 상대가 종을 두드리는 동안에는 멈춘다
+    const own = g.bells[0].team, all = own >= 0 && g.bells.every(b => b.team === own); if (!all) g.choir = 0; else if (g.bells.every(b => b.prog === 0)) { g.choir += DT; if (g.choir >= CHOIR.need) { g.choir = 0; g.score[own] += CHOIR.pts; for (const b of g.bells) { b.team = -1; b.by = -1; b.prog = 0; } s.ev('choir', g.bells[1], { all: 1, team: own }); } }
+    if (s.tick % 20 === 0) { for (const b of g.bells) if (b.team >= 0) g.score[b.team] += 0.13 * (g.gold === g.bells.indexOf(b) && t >= g.goldAt ? GOLD.mul : 1); const w = g.score[0] >= SCORE || g.score[1] >= SCORE || t >= g.until; if (w) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
   } else if (r === 'brawl') {
     if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 9); if (t > 130) upgrade(s, 2); if (t > 320) upgrade(s, 3);
     const i = 1 + Math.floor(Math.max(0, t - 25) / HOP), at = roam(s, i); if (i !== g.round) { g.round = i; g.wave = at; const b = g.bells[at]; for (const q of g.bells) { q.team = -1; q.prog = 0; } }
@@ -105,7 +113,7 @@ export function modeGoal(s: Sim, a: Actor): { foe?: Unit; go: Vec; r: number } {
   if (s.rule === 'arena') return { foe: foes[0], go: s.ring ?? g.spot, r: 4 };
   if (s.rule === 'night') { const l = s.beasts.filter(b => b.alive).sort((x, y) => dist(x, a) + dist(x, g.spot) * 0.6 - dist(y, a) - dist(y, g.spot) * 0.6); return { foe: l[0] && dist(l[0], g.spot) < 26 ? l[0] : undefined, go: g.spot, r: 7 }; }
   if (s.rule === 'brawl') { const b = g.bells[g.wave], in2 = dist(a, b) < 9; return { foe: foes.find(x => dist(x, a) < (in2 ? 12 : 9)) , go: b, r: 4 }; }
-  const mates = s.actors.filter(x => x !== a && x.team === a.team && x.alive), want = g.bells.map(b => ({ b, v: dist(b, a) * 0.6 + (b.team === a.team ? (b.prog > 0 ? 6 : 55) : 0) + mates.filter(m => dist(m, b) < 9).length * 16 })).sort((x, y) => x.v - y.v)[0].b;
+  const mates = s.actors.filter(x => x !== a && x.team === a.team && x.alive), want = g.bells.map(b => ({ b, v: dist(b, a) * 0.6 + (b.team === a.team ? (b.prog > 0 ? 6 : 55) : 0) + mates.filter(m => dist(m, b) < 9).length * 16 - (g.gold >= 0 && g.bells[g.gold] === b ? (b.team === a.team ? 34 : 14) : 0) })).sort((x, y) => x.v - y.v)[0].b;
   const f = foes.find(x => dist(x, a) < 13 && (dist(x, want) < 16 || dist(x, a) < 8)); return { foe: f, go: want, r: 3.5 };
 }
 export const placeName = (p: Vec) => DISTRICTS[districtAt(p.x, p.z)].name;
