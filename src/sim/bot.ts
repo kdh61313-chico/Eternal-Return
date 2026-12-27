@@ -129,7 +129,7 @@ export function think(s: Sim, a: Actor) {
   const camp = hunt(s, a, leader ? 16 : 60, leader ?? undefined); if (camp && a.hp > a.maxHp * 0.45 && !doomed(districtAt(camp.x, camp.z))) return attack(s, a, camp);
   if (leader) { if (dist(a, leader) > 6) return go(leader, '따라가기'); return; }
   if (s.final >= 0 && !a.shield) { const pad = s.zones.find(z => z.look === 'pad' && s.t >= z.ready! - 1 && s.safe(z.x, z.z) && dist(z, a) < 30); if (pad) return go(pad, '쉬는 종'); }
-  if (R) return go({ x: R.x + s.rng.range(-4, 4), z: R.z + s.rng.range(-4, 4) }, '등불 지키기', true);
+  if (R) return go({ x: R.x + s.rng.range(-2.6, 2.6), z: R.z + s.rng.range(-2.6, 2.6) }, '등불 지키기', true);
   if (!b.roam || s.t > b.roamAt || dist(a, b.roam) < 4 || doomed(districtAt(b.roam.x, b.roam.z))) { const o = [...Array(13).keys()].filter(d => !doomed(d)); const close = o.filter(d => dist(districtCenter(d), surfOf(a)) < 100); const d = s.final >= 0 ? s.final : s.rng.pick(close.length ? close : o.length ? o : [CENTER]); const c = d === CENTER ? { x: 0, z: 13 } : districtCenter(d); b.roam = { x: c.x + s.rng.range(-14, 14), z: c.z + s.rng.range(-14, 14) }; b.roamAt = s.t + 40; }
   go(b.roam, '순찰', true);
 }

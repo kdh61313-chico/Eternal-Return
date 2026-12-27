@@ -56,7 +56,7 @@ export class Sim {
   tasks: Task[][] = []; taskN = 0; happen: Happen | null = null; happenN = 0; cardN = 0; /** 카드, 의뢰, 사건에 쓰는 난수. 싸움의 난수와 섞이지 않게 따로 둔다 */ xr: Rng;
   world = new World(); rng: Rng; t = 0; tick = 0; actors: Actor[] = []; beasts: Beast[] = []; projs: Proj[] = []; /** 곧 떨어질 공격. 봇이 보고 피한다 */ warns: Warn[] = []; private warnId = 0; zones: Zone[] = []; events: Ev[] = [];
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
-  phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null; /** 온 도시가 멈춘 뒤 켜지는 등불. 그 불빛 안에서만 시간이 흐른다 */ lamps: { x: number; z: number; r: number; dim: boolean }[] = []; dark = false;
+  phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null; /** 온 도시가 멈춘 뒤 켜지는 등불. 그 불빛 안에서만 시간이 흐른다 */ lamps: { x: number; z: number; r: number; dim: boolean; /** 돌본 시간(초), 지금 돌보는 팀(-1 없음, -2 다툼) */ fed: number; by: number; run: number }[] = []; dark = false;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
   stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0, tasks: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], gates: [] as number[], flare: false, wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
   uid = 1; private jobs: { at: number; fn: () => void }[] = [];
@@ -454,12 +454,17 @@ export class Sim {
   /** 마지막 등불: 자리 예고, 온 도시 정지, 꺼질 등불 예고, 하나만 남기, 불빛이 사그라들기 */
   private lampStep() {
     const t = this.t, k = this.T.k, S = this.T.shrink, L = D.LAMPS;
-    if (!this.lamps.length && t >= S - L.warn * k) { this.lamps = this.lampSpots().map(p => ({ x: p.x, z: p.z, r: L.r, dim: false })); this.ev('lamps', this.lamps[0], { all: 1, n: Math.round(S - t) }); }
+    if (!this.lamps.length && t >= S - L.warn * k) { this.lamps = this.lampSpots().map(p => ({ x: p.x, z: p.z, r: L.r, dim: false, fed: 0, by: -1, run: 0 })); this.ev('lamps', this.lamps[0], { all: 1, n: Math.round(S - t) }); }
     if (!this.dark && t >= S) { this.dark = true; this.frozen.fill(true); for (const b of this.beasts) { b.alive = false; b.reviveAt = 0; } this.dens = []; this.ev('blackout', { x: 0, z: 0 }, { all: 1 }); }
-    if (!this.dark) return;
-    if (this.lamps.length > 1 && !this.lamps.some(l => l.dim) && t >= S + L.judge * k) { const l = this.rng.pick(this.lamps); l.dim = true; this.ev('lampdim', l, { all: 1, n: Math.round((L.out - L.judge) * k) }); }
+    if (!this.dark) return; for (const l of this.lamps) this.tend(l);
+    if (this.lamps.length > 1 && !this.lamps.some(l => l.dim) && t >= S + L.judge * k) { const [p, q] = this.lamps, l = Math.abs(p.fed - q.fed) < 1 ? this.rng.pick(this.lamps) : p.fed < q.fed ? p : q; l.dim = true; this.ev('lampdim', l, { all: 1, n: Math.round((L.out - L.judge) * k) }); }
     if (this.lamps.length > 1 && t >= S + L.out * k) { const l = this.lamps.find(q => q.dim)!; this.lamps = this.lamps.filter(q => q !== l); this.ev('lampout', l, { all: 1 }); }
     if (this.lamps.length === 1) { const l = this.lamps[0], a = S + L.last * k; l.r = L.r * (1 - Math.max(0, Math.min(1, (t - a) / (this.T.end - a)))); this.ring = { x: l.x, z: l.z, r: l.r }; }
+  }
+  /** 불씨 돌보기: 한 팀만 등불 곁에 서면 불씨가 자란다. 8초를 이어서 돌보면 불빛 안의 팀원이 회복한다 */
+  private tend(l: Sim['lamps'][number]) {
+    const T = new Set(this.actors.filter(a => a.alive && !a.down && dist(a, l) < D.LAMPS.tend).map(a => a.team)), by = T.size > 1 ? -2 : T.size ? [...T][0] : -1; if (by !== l.by) { l.by = by; l.run = 0; } if (by < 0) return;
+    l.fed += DT; l.run += DT; if (l.run < D.LAMPS.feed) return; l.run = 0; for (const a of this.actors) if (a.alive && !a.down && a.team === by && dist(a, l) < l.r) { this.heal(a, a.maxHp * 0.08); a.gauge = Math.max(0, a.gauge - 15); } this.ev('lampfed', l, { team: by });
   }
   /** 이 사람이 가야 할 불빛: 꺼질 등불은 빼고 가까운 곳 */
   haven(a: Vec) { if (!this.lamps.length || (!this.dark && this.t < this.T.shrink - 22 * this.T.k)) return this.ring; const q = surfOf(a as Actor); const near = this.lamps.filter(l => !l.dim).sort((x, y) => dist(x, q) - dist(y, q)); /* 팀마다 등불을 나눠 고른다. 이미 불빛 안이면 머문다 */ const want = this.lamps[('team' in a ? (a as Actor).team : 0) % this.lamps.length]; return near.length > 1 && dist(near[0], q) > near[0].r && dist(want, q) < dist(near[0], q) + 40 ? want : near[0] ?? this.ring; }
