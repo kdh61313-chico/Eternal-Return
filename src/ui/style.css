@@ -503,4 +503,4 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 .mob .fed{top:31%;left:10px;gap:4px}.mob .fed div{min-width:138px;padding:4px 8px 5px;font-size:11.5px}
 
 .top .tones{display:flex;gap:6px;justify-content:center;margin:3px 0}.top .tones span{font-size:12.5px;color:#aebcc6;background:#0c131be0;padding:3px 10px;border-left:3px solid var(--t)}.top .tones b{color:var(--t);margin-right:5px;font-weight:700}.top .tones .now{color:#eef4f7}.mob .top .tones span{font-size:10px;padding:1px 6px}
-.tgt.low{top:134px}.mob .tgt.low{top:96px}
+.tgt.low{top:134px}.mob .tgt.low{top:96px;left:calc(158px + env(safe-area-inset-left))}.top .tones+small{display:inline-block;background:#0c131be0;padding:2px 10px;color:#ffdd96}
