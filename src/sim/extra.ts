@@ -31,8 +31,8 @@ const newTask = (s: Sim, k: TaskKind): Task => { const z = s.size, n = { box: 10
 export function setupExtra(s: Sim) { if (s.rule !== 'std') return; const early: TaskKind[] = ['box', 'hunt', 'comp', 'visit', 'herb', 'lamp'], two = s.xr.shuffle(early).slice(0, 2); s.tasks = s.teams.map(() => two.map(k => newTask(s, k))); }
 export function taskHit(s: Sim, a: Actor | null, k: TaskKind, d = -1) {
   if (!a || !s.tasks.length) return; for (const t of s.tasks[a.team]) { if (t.done || t.k !== k) continue; if (k === 'visit') { if (!t.ds!.includes(d)) continue; t.ds = t.ds!.filter(q => q !== d); }
-    if (++t.v < t.n) { s.ev('task', a, { team: a.team, k, v: t.v, n: t.n }); continue; }
-    t.done = true; s.stat.tasks++; s.ev('taskdone', a, { team: a.team, k }); const to = a.human ? a : s.actors.find(x => x.team === a.team && x.human && x.alive) ?? a; (to.wait ??= []).push('task'); }
+    if (++t.v < t.n) { s.ev('task', a, { team: a.team, tk: k, v: t.v, n: t.n }); continue; }
+    t.done = true; s.stat.tasks++; s.ev('taskdone', a, { team: a.team, tk: k }); const to = a.human ? a : s.actors.find(x => x.team === a.team && x.human && x.alive) ?? a; (to.wait ??= []).push('task'); }
 }
 /** 의뢰 보상은 앞의 보상 창이 닫힌 뒤에 나온다 */
 function payTasks(s: Sim) { for (const a of s.actors) if (a.wait?.length && !a.reward && a.alive && !a.down) { a.wait.shift(); a.reward = { opts: TASK_OPTS, kind: 'task', until: s.t + 20 }; if (a.bot) s.later(0.6, () => s.pick(a, s.need(a).size > 2 ? 0 : s.t - a.combatAt < 8 ? 2 : 1)); } }
@@ -63,6 +63,6 @@ export function extraStep(s: Sim) {
   if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
   if (s.tick % 20) return; for (const a of s.actors) if (a.alive && !a.down && hasCard(a, 11) && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.014);
   if (s.rule !== 'std') return; happenStep(s); payTasks(s); for (const a of s.actors) if (a.alive && !a.down) { const d = districtAt(a.x, a.z), b = s.tasks[a.team]?.some(t => !t.done && t.k === 'visit' && t.ds!.includes(d)); if (b && dist(a, districtCenter(d)) < 22) taskHit(s, a, 'visit', d); }
-  if (s.taskN === 0 && s.t >= 600 * k) { s.taskN = 1; const q = s.xr.pick(['kill', 'den'] as TaskKind[]); for (const l of s.tasks) l.push(newTask(s, q)); s.ev('tasknew', { x: 0, z: 0 }, { all: 1, k: q }); }
+  if (s.taskN === 0 && s.t >= 600 * k) { s.taskN = 1; const q = s.xr.pick(['kill', 'den'] as TaskKind[]); for (const l of s.tasks) l.push(newTask(s, q)); s.ev('tasknew', { x: 0, z: 0 }, { all: 1, tk: q }); }
 }
 void DT;

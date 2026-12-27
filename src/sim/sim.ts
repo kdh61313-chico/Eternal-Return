@@ -113,7 +113,7 @@ export class Sim {
   }
   giveShield(u: Unit, v: number, dur: number) { u.shield = Math.max(u.shieldUntil > this.t ? u.shield : 0, v); u.shieldUntil = this.t + dur; this.ev('shield', u, { uid: u.uid }); }
   heal(a: Actor, v: number) { v *= (1 - this.val(a, 'ah')) * (this.wx === 5 ? 1.2 : 1) * (hasCard(a, 15) ? 1.15 : 1); a.hp = Math.min(a.maxHp, a.hp + v); }
-  ev(k: string, p: Vec, o: object = {}) { this.events.push({ k, x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o }); }
+  ev(k: string, p: Vec, o: object = {}) { this.events.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o, /* 알림 이름은 덧붙인 값이 덮어쓰지 못한다 */ k }); }
   noise(p: Vec, what: string, team: number, r = 45) { if (this.wx === 1) r *= 0.5; this.ev('noise', p, { what, team, r }); }
   /** 나중에 일어나는 일도 어느 스킬에서 나왔는지 기억한다 */
   private keep<A extends unknown[], R>(fn: (...a: A) => R) { const c = this.ck; return (...a: A): R => { const o = this.ck; this.ck = c; try { return fn(...a); } finally { this.ck = o; } }; }
