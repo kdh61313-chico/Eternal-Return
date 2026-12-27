@@ -25,7 +25,9 @@ const fieldTex = new T.DataTexture(half, FS, FS, T.RGBAFormat, T.HalfFloatType);
 const MN = zoneTex.image.width as number, markTex = new T.DataTexture(new Uint8Array(MN * MN * 4), MN, MN); markTex.minFilter = markTex.magFilter = T.LinearFilter; let markKey = '';
 function markZones(fz: boolean[], soon: number[]) { const key = fz.map(Number).join('') + soon; if (key === markKey) return; markKey = key; const z = zoneTex.image.data as Uint8Array, st = z.length / (MN * MN), out = markTex.image.data as Uint8Array;
   for (const ch of [0, 1]) { let a = new Float32Array(MN * MN); for (let i = 0; i < a.length; i++) { const d = z[i * st]; a[i] = (ch ? soon.includes(d) : fz[d]) ? 255 : 0; } if (a.some(Boolean)) for (let p = 0; p < 4; p++) { const b = new Float32Array(a.length), s = p % 2 ? MN : 1; for (let y = 0; y < MN; y++) for (let x = 0; x < MN; x++) { const i = y * MN + x, q = p % 2 ? y : x; let v = 0; for (let k = -2; k <= 2; k++) v += a[i + (Math.max(0, Math.min(MN - 1, q + k)) - q) * s]; b[i] = v / 5; } a = b; } for (let i = 0; i < a.length; i++) out[i * 4 + ch] = a[i]; } markTex.needsUpdate = true; }
-const GEO = { uF: { value: fieldTex }, uZ: { value: zoneTex } };
+/** 켜진 등불(x, z, 반지름). 그 안은 멈춘 도시의 색이 돌아온다 */
+export const wake = { value: [new T.Vector3(0, 0, -1), new T.Vector3(0, 0, -1)] };
+const GEO = { uWake: wake, uF: { value: fieldTex }, uZ: { value: zoneTex } };
 /** 구역별 바닥 종류와 색 */
 /** 구역마다 다른 지붕 기와 색(어두운 빛 배수)과 가로등 불빛. 지붕과 불빛만 보고도 어디인지 알게 한다 */
 const ROOF = [[0.42, 0.36, 0.26], [0.24, 0.42, 0.32], [0.44, 0.29, 0.22], [0.40, 0.35, 0.30], [0.42, 0.50, 0.56], [0.52, 0.25, 0.22], [0.25, 0.42, 0.44], [0.42, 0.27, 0.48], [0.20, 0.35, 0.38], [0.36, 0.44, 0.22], [0.27, 0.32, 0.58], [0.44, 0.21, 0.27], [0.44, 0.38, 0.26]].map(c => new T.Vector3(...c as [number, number, number]));
@@ -39,14 +41,14 @@ export class Ground {
     this.u = { uA: { value: tile(0) }, uB: { value: tile(1) }, uC: { value: tile(2) }, uD: { value: tile(3) }, uFrozen: { value: new Array(13).fill(0) }, uM: { value: markTex }, uTime: { value: 0 }, uCol: { value: FLOOR.map(f => new T.Color(f[1])) }, uKind: { value: FLOOR.map(f => f[0]) }, uAcc: { value: DISTRICTS.map(d => new T.Color(d.accent)) }, uGlow: { value: LAMP.map(c => new T.Color(c)) }, uSite: { value: SITES.map(s => new T.Vector2(s.x, s.z)) }, uLamp: wet.uLamp, uLn: wet.uLn, ...GEO };
     const m = new T.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vP; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform sampler2D uM; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform vec3 uGlow[13]; uniform sampler2D uF, uZ; uniform vec3 uLamp[20]; uniform float uLn;
+varying vec2 vP; uniform vec3 uWake[2]; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform sampler2D uM; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform vec3 uGlow[13]; uniform sampler2D uF, uZ; uniform vec3 uLamp[20]; uniform float uLn;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
 float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }`)
         .replace('#include <map_fragment>', `
 float R = length(vP), deg = mod(degrees(atan(vP.x, -vP.y)) + 360.0, 360.0), aa = fwidth(vP.x) + fwidth(vP.y) + 0.015;
 vec2 fuv = (vP + ${FO}.0) / ${FS}.0; vec4 fld = texture2D(uF, fuv); if (fld.r < 0.0) discard; int di = int(texture2D(uZ, fuv).r * 255.0 + 0.5);
-vec3 base = uCol[di], acc = uAcc[di]; float kind = uKind[di], fz = uFrozen[di];
+vec3 base = uCol[di], acc = uAcc[di]; float kind = uKind[di], fz = uFrozen[di]; for (int i = 0; i < 2; i++) fz *= smoothstep(uWake[i].z - 0.6, uWake[i].z + 0.6, distance(vP, uWake[i].xy));
 vec2 uv = vP / 8.0; vec3 tx = kind < 0.5 ? texture2D(uA, uv).rgb : kind < 1.5 ? texture2D(uB, uv * 1.4).rgb : kind < 2.5 ? texture2D(uC, uv).rgb : texture2D(uD, uv).rgb;
 float n1 = noise(vP * 0.16), n2 = noise(vP * 0.7); vec3 col = base * tx * (0.86 + n1 * 0.2 + n2 * 0.08);
 // 풀밭 구역의 흙길 얼룩
@@ -88,10 +90,10 @@ const mats = new Map<T.Texture | null | string, T.MeshToonMaterial>();
 export function cityMat(map: T.Texture | null, vivid = false): T.MeshToonMaterial {
   const id = vivid ? 'vivid' : map; let m = mats.get(id); if (m) return m; m = new T.MeshToonMaterial({ map, gradientMap: toon.gradientMap, vertexColors: !map }); mats.set(id, m); if (vivid) m.customProgramCacheKey = () => 'vivid';
   m.onBeforeCompile = s => { Object.assign(s.uniforms, cut, { uRoof: { value: ROOF } }); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp;').replace('#include <project_vertex>', '#include <project_vertex>\nvec4 wq = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nwq = instanceMatrix * wq;\n#endif\nvWp = (modelMatrix * wq).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uEye; uniform float uFl; uniform vec2 uRes; uniform float uFz[13]; uniform vec3 uRoof[13]; uniform sampler2D uZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWp; uniform vec3 uWake[2]; uniform vec3 uEye; uniform float uFl; uniform vec2 uRes; uniform float uFz[13]; uniform vec3 uRoof[13]; uniform sampler2D uZ;').replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
 vec2 sp = gl_FragCoord.xy / uRes - uEye.xy; sp.x *= uRes.x / uRes.y; float hole = 1.0 - smoothstep(0.075, 0.15, length(sp * vec2(1.0, 0.85)));
 if (vWp.y > 0.5 && gl_FragCoord.z < uEye.z) { float d = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (d < hole * 0.86) discard; }`)
-      .replace('#include <opaque_fragment>', `int wi = int(texture2D(uZ, (vWp.xz + ${FO}.0) / ${FS}.0).r * 255.0 + 0.5); float fz = vWp.z > 174.0 ? uFl : uFz[wi > 12 ? 0 : wi];
+      .replace('#include <opaque_fragment>', `int wi = int(texture2D(uZ, (vWp.xz + ${FO}.0) / ${FS}.0).r * 255.0 + 0.5); float fz = vWp.z > 174.0 ? uFl : uFz[wi > 12 ? 0 : wi]; for (int i = 0; i < 2; i++) fz *= smoothstep(uWake[i].z - 0.6, uWake[i].z + 0.6, distance(vWp.xz, uWake[i].xy));
 float lum = dot(outgoingLight, vec3(0.3, 0.56, 0.14)); outgoingLight = mix(vec3(lum), outgoingLight, ${vivid ? '0.82' : '0.3'}) * ${vivid ? 'vec3(0.74, 0.76, 0.84)' : 'vec3(0.6, 0.68, 0.82)'}; outgoingLight *= mix(0.6, 1.0, smoothstep(0.0, 2.6, vWp.y));
 // 지붕: 젖은 기와와 고인 물. 위를 보는 면만 어둡게 하고 이음매를 긋는다
 vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y > ${vivid ? '99.0' : '2.4'}) { vec2 q = vWp.xz * vec2(0.9, 1.5); q.x += mod(floor(q.y), 2.0) * 0.5; vec2 e = abs(fract(q) - 0.5); float seam = smoothstep(0.44, 0.49, max(e.x, e.y)), id = fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453), wet = smoothstep(0.1, 0.75, sin(vWp.x * 0.7 + sin(vWp.z * 0.9) * 1.6) * 0.5 + 0.5); outgoingLight = mix(outgoingLight * uRoof[wi > 12 ? 0 : wi] * 1.12, vec3(0.06, 0.085, 0.12) * 0.5 + uRoof[wi > 12 ? 0 : wi] * 0.12, wet * 0.45) * (0.82 + id * 0.36) * (1.0 - seam * 0.45); } if (fz > 0.0) { float g = dot(outgoingLight, vec3(0.34, 0.5, 0.16)); outgoingLight = mix(outgoingLight, vec3(0.62, 0.58, 0.86) * (g * 1.1 + 0.06) + vec3(0.12, 0.1, 0.2) * smoothstep(0.0, 4.0, vWp.y), 0.8 * fz); }

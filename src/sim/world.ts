@@ -154,7 +154,7 @@ export class World {
   reach!: Uint8Array;
   blocked(x: number, z: number) { const i = this.idx(x, z); return i < 0 || this.walk[i] === 1; }
   nearestOpen(p: Vec): Vec { if (this.openAt(p.x, p.z)) return p; for (let r = 1; r < 24; r += 1) for (let a = 0; a < 16; a++) { const x = p.x + Math.cos(a * Math.PI / 8) * r, z = p.z + Math.sin(a * Math.PI / 8) * r; if (this.openAt(x, z)) return { x, z }; } const f = this.floorAt(p.x, p.z), l = f < 0 ? null : this.links.find(q => q.from === f); return l ? { x: l.x, z: l.z } : { x: 0, z: 13 }; }
-  private openAt(x: number, z: number) { const i = this.idx(x, z); return i >= 0 && !this.walk[i] && this.reach[i] === 1; }
+  openAt(x: number, z: number) { const i = this.idx(x, z); return i >= 0 && !this.walk[i] && this.reach[i] === 1; }
   /** 선분 검사. mode: walk=이동, see=시야, shot=투사체 */
   clear(ax: number, az: number, bx: number, bz: number, mode: 'walk' | 'see' | 'shot') {
     const L = Math.hypot(bx - ax, bz - az), n = Math.ceil(L / 0.6);

@@ -822,6 +822,8 @@ export const COURIER = { mul: 1.6, wait: 12, cd: 45 }, WANTED = 3;
 export const PINGS = ['공격', '후퇴', '집결', '위험', '재료 요청', '태엽 감기', '가는 중', '여기 지켜', '적 발견', '도와줘', '스킬 준비됨', '잘했어'];
 
 // 한 판의 시간표(초): 후보 공개 90초 전, 감기 마감 30초 전. 빠른 판은 모두 0.6배로 줄인다
+/** 마지막 등불: 온 도시가 멈추기 전 예고, 그 뒤 꺼질 등불 예고, 꺼짐, 사그라들기 시작(초)과 반지름 */
+export const LAMPS = { warn: 45, judge: 60, out: 85, last: 115, r: 18 };
 export interface Clock { k: number; freeze: number[]; shrink: number; end: number; revive: number; solo: number; cand: number; lock: number; objs: [ObjKind, number][] }
 export type ObjKind = 'rift' | 'giant' | 'warden' | 'supply' | 'willow' | 'star' | 'keeper' | 'tide';
 export const clock = (fast = false): Clock => { const k = fast ? 0.6 : 1; return { k, freeze: [360, 600, 840, 1080, 1320, 1560].map(t => t * k), shrink: 1800 * k, end: 2040 * k, revive: 1080 * k, solo: 360 * k, cand: 90 * k, lock: 30 * k, objs: ([['willow', 240], ['willow', 240], ['supply', 375], ['star', 450], ['rift', 500], ['rift', 500], ['giant', 610], ['willow', 660], ['supply', 720], ['star', 790], ['keeper', 870], ['tide', 870], ['supply', 975], ['willow', 1020], ['giant', 1095], ['star', 1170], ['supply', 1215], ['warden', 1335], ['star', 1400], ['supply', 1455]] as [ObjKind, number][]).map(([o, t]) => [o, t * k]) }; };

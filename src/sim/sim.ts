@@ -56,7 +56,7 @@ export class Sim {
   tasks: Task[][] = []; taskN = 0; happen: Happen | null = null; happenN = 0; cardN = 0; /** 카드, 의뢰, 사건에 쓰는 난수. 싸움의 난수와 섞이지 않게 따로 둔다 */ xr: Rng;
   world = new World(); rng: Rng; t = 0; tick = 0; actors: Actor[] = []; beasts: Beast[] = []; projs: Proj[] = []; /** 곧 떨어질 공격. 봇이 보고 피한다 */ warns: Warn[] = []; private warnId = 0; zones: Zone[] = []; events: Ev[] = [];
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
-  phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null;
+  phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null; /** 온 도시가 멈춘 뒤 켜지는 등불. 그 불빛 안에서만 시간이 흐른다 */ lamps: { x: number; z: number; r: number; dim: boolean }[] = []; dark = false;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
   stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0, tasks: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], gates: [] as number[], flare: false, wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
   uid = 1; private jobs: { at: number; fn: () => void }[] = [];
@@ -169,7 +169,7 @@ export class Sim {
     if (drop.length) this.zones.push({ id: this.uid++, look: 'bag', x: a.x, z: a.z, r: 1, until: this.t + 90, team: -1, src: a.uid, items: drop.slice(0, 12) });
     const by = (wasDown ? this.actors.find(x => x.uid === a.downBy) : null) ?? src ?? (a.hurtBy && this.t - a.hurtAt < 12 ? this.actors.find(x => x.uid === a.hurtBy) ?? null : null);
     if (by && by.team !== a.team) { taskHit(this, by, 'kill'); this.cheer(by); by.kills++; by.streak++; by.spree = this.t - (by.spreeAt ?? -99) < 12 ? (by.spree ?? 1) + 1 : 1; by.spreeAt = this.t; const bounty = a.streak >= 3 ? 40 : 0; by.sec += 30 + bounty; this.xp(by, 130 + a.level * 14); if (by.lo.core === 2) { this.heal(by, by.maxHp * 0.18); this.add(by, 'haste', 0.3, 4); } if (by.lo.core === 9) this.giveShield(by, 80 + by.maxHp * 0.12, 5);
-      for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { this.cheer(m); m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
+      if (this.dark) by.gauge = Math.max(0, by.gauge - 40); for (const m of this.actors) if (m.alive && m !== by && m.team === by.team && (dist(m, a) < 25 || (a.assist?.get(m.uid) ?? -99) > this.t - 10)) { this.cheer(m); m.assists++; m.sec += 15; this.xp(m, 90); } if (bounty) this.ev('feed', a, { s: `${by.name}, 현상금 ${bounty}초 획득`, all: 1 }); } else if (a.gauge >= 100) this.stat.frozenDeaths++;
     a.streak = 0; a.assist?.clear(); this.ev('kill', a, { uid: a.uid, by: by?.uid ?? 0, byName: by?.name ?? (a.gauge >= 100 ? '멈춘 시간' : '짐승'), name: a.name, all: 1, bt: by?.team ?? -1, vt: a.team, sp: by?.spree ?? 0, bc: by?.lo.char ?? -1, vc: a.lo.char, wipe: by && this.rule === 'std' && this.size > 1 && !this.actors.some(x => x !== a && x.team === a.team && x.alive && !x.down) ? 1 : 0 });
     if (this.rule !== 'std') return onKill(this, a); if (this.mode === 'solo' && !a.revived && this.t < this.T.solo) { a.revived = true; a.reviveAt = this.t + 8; }
   }
@@ -361,7 +361,7 @@ export class Sim {
     if (!a.alive || (a.down && !['move', 'dir', 'stop', 'up'].includes(m.c))) return;
     switch (m.c) {
       case 'rescue': { const u = this.actors.find(x => x.uid === m.uid); if (!u || !u.alive || !u.down || u.team !== a.team || u === a) break; if (dist(u, a) > 3) { a.channel = null; a.order = { t: 'move', x: u.x, z: u.z }; a.path = this.world.path(a, u); break; } if (a.channel?.what === 'rescue') break; const T = D.RESCUE_TIME * (a.lo.core === 9 ? 0.6 : 1); a.channel = { what: 'rescue', end: this.t + T, total: T, id: 0, arg: u.uid }; a.order = { t: 'none' }; a.path = []; break; }
-      case 'move': case 'amove': if (!n(m.x) || !n(m.z)) return; a.channel = null; a.order = { t: m.c, x: m.x, z: m.z }; a.path = this.world.path(a, m, d => this.frozen[d] && districtAt(m.x, m.z) !== d); a.atkTarget = 0; break;
+      case 'move': case 'amove': if (!n(m.x) || !n(m.z)) return; a.channel = null; a.order = { t: m.c, x: m.x, z: m.z }; a.path = this.world.path(a, m, this.dark ? undefined : d => this.frozen[d] && districtAt(m.x, m.z) !== d); a.atkTarget = 0; break;
       case 'dir': if (!n(m.x) || !n(m.z)) return; if (Math.hypot(m.x, m.z) < 0.1) { if (a.order.t === 'dir') a.order = { t: 'none' }; return; } a.channel = null; { const L = Math.hypot(m.x, m.z); a.order = { t: 'dir', x: m.x / L, z: m.z / L }; } a.path = []; break;
       case 'atk': { const u = this.unit(m.uid); if (u && u.alive && u.team !== a.team && this.vis[a.team].has(u.uid)) { a.channel = null; a.order = { t: 'atk', uid: m.uid }; a.pathAt = 0; } break; }
       case 'rest': if (a.channel?.what === 'rest') { a.channel = null; break; } if (a.channel || this.t - Math.max(a.combatAt, a.hurtAt) < 4 || !this.safe(a.x, a.z)) break; a.channel = { what: 'rest', end: this.t + 12, total: 12, id: 0, arg: 0 }; a.order = { t: 'none' }; a.path = []; break;
@@ -432,22 +432,41 @@ export class Sim {
     if (this.tick % 20 === 0) { this.beasts = this.beasts.filter(b => b.alive || b.camp >= 0); this.boxes.forEach((b, i) => { if (b.at && b.at <= t && !this.frozen[this.world.boxes[i].d]) { b.items = this.roll(this.world.boxes[i]); b.at = 0; b.opened = false; } }); this.prints = this.prints.filter(p => p.until > t); }
     this.endStep();
   }
-  safe(x: number, z: number) { if (z > 176) { const q = surfOf({ x, z }); x = q.x; z = q.z; } if (this.ring && Math.hypot(x - this.ring.x, z - this.ring.z) > this.ring.r) return false; return !this.frozen[districtAt(x, z)]; }
+  safe(x: number, z: number) { if (z > 176) { const q = surfOf({ x, z }); x = q.x; z = q.z; } if (this.dark) return this.lamps.some(l => Math.hypot(x - l.x, z - l.z) <= l.r); if (this.ring && Math.hypot(x - this.ring.x, z - this.ring.z) > this.ring.r) return false; return !this.frozen[districtAt(x, z)]; }
   private freezeStep() {
     const T = this.T.freeze[this.phase], t = this.t;
     if (T !== undefined) {
-      if (!this.cands.length && t >= T - this.T.cand) { const open = [...Array(13).keys()].filter(d => !this.frozen[d]); this.cands = open.length <= 3 ? open : this.rng.shuffle(open.filter(d => d !== CENTER)).slice(0, 3); this.wind.clear(); this.ev('cands', { x: 0, z: 0 }, { all: 1, list: this.cands }); }
+      if (!this.cands.length && t >= T - this.T.cand) { const open = [...Array(13).keys()].filter(d => !this.frozen[d]); this.cands = open.length <= 3 ? open : this.rng.shuffle(open.filter(d => d !== CENTER || this.phase >= 2)).slice(0, 3); this.wind.clear(); this.ev('cands', { x: 0, z: 0 }, { all: 1, list: this.cands }); }
       if (t >= T) { const o = this.rng.shuffle(this.cands.slice()).sort((a, b) => (this.wind.get(b) ?? 0) - (this.wind.get(a) ?? 0)); const save = o[0];
         for (const d of o.slice(1)) { this.frozen[d] = true; const spots = this.rng.shuffle(this.world.boxes.map((b, i) => ({ ...b, i })).filter(b => b.d === d && b.fl < 0)).slice(0, 2); for (const s of spots) this.zones.push({ id: this.uid++, look: 'chest', x: s.x + 1.5, z: s.z, r: 1, until: 1e9, team: -1, src: 0 }); }
         for (const b of this.beasts) if (b.camp >= 0 && this.frozen[districtAt(b.home.x, b.home.z)]) { b.alive = false; b.reviveAt = 0; } for (const q of this.dens) if (this.frozen[q.d]) for (const b of this.beasts) if (q.uids.includes(b.uid)) b.alive = false; this.dens = this.dens.filter(q => !this.frozen[q.d]);
         this.ev('freeze', { x: 0, z: 0 }, { all: 1, list: o.slice(1), save }); this.cands = []; this.phase++; if (this.phase === this.T.freeze.length) { this.final = save; const c = save === CENTER ? { x: 0, z: 13 } : districtCenter(save); for (const k of [-1, 1]) { const p = this.world.nearestOpen({ x: c.x + k * 12, z: c.z + k * 4 }); this.zones.push({ id: this.uid++, look: 'pad', x: p.x, z: p.z, r: 2.2, until: 1e9, team: -1, src: 0, ready: t + 20 * this.T.k }); } } }
     }
-    if (this.final >= 0) { const c = this.world.nearestOpen(this.final === CENTER ? { x: 0, z: 13 } : districtCenter(this.final)); const k = Math.max(0, Math.min(1, (t - this.T.shrink) / (this.T.end - this.T.shrink))); if (t >= this.T.shrink) this.ring = { ...c, r: 42 * (1 - k) }; }
+    if (this.final >= 0) this.lampStep();
   }
+  /** 등불 자리: 마지막 구역에서 걸어갈 만하고, 둘레가 트였고, 서로 떨어진 곳 */
+  private lampSpots() {
+    const c = this.final === CENTER ? { x: 0, z: 13 } : districtCenter(this.final), pick: Vec[] = [];
+    const roomy = (p: Vec) => { let n = 0; for (const r of [5, 10, 15]) for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; if (this.world.openAt(p.x + Math.sin(a) * r, p.z + Math.cos(a) * r)) n++; } return n / 36; };
+    for (let n = 0; n < 2; n++) { let best: Vec | null = null, bv = -1e9; for (let i = 0; i < 70; i++) { const a = this.rng.range(0, 6.283), r = this.rng.range(n ? 26 : 6, 62), p = { x: c.x + Math.sin(a) * r, z: c.z + Math.cos(a) * r }; if (landAt(p.x, p.z) < 12 || !this.world.openAt(p.x, p.z) || this.world.hallAt(p.x, p.z, 2) >= 0) continue; const gap = n ? dist(p, pick[0]) : 44; if (gap < 36 || gap > 62) continue; const v = roomy(p) * 3 + this.rng.next(); if (v > bv) { bv = v; best = p; } } pick.push(best ?? this.world.nearestOpen({ x: c.x + (n ? 40 : 0) * (c.x > 0 ? -1 : 1), z: c.z })); }
+    return pick;
+  }
+  /** 마지막 등불: 자리 예고, 온 도시 정지, 꺼질 등불 예고, 하나만 남기, 불빛이 사그라들기 */
+  private lampStep() {
+    const t = this.t, k = this.T.k, S = this.T.shrink, L = D.LAMPS;
+    if (!this.lamps.length && t >= S - L.warn * k) { this.lamps = this.lampSpots().map(p => ({ x: p.x, z: p.z, r: L.r, dim: false })); this.ev('lamps', this.lamps[0], { all: 1, n: Math.round(S - t) }); }
+    if (!this.dark && t >= S) { this.dark = true; this.frozen.fill(true); for (const b of this.beasts) { b.alive = false; b.reviveAt = 0; } this.dens = []; this.ev('blackout', { x: 0, z: 0 }, { all: 1 }); }
+    if (!this.dark) return;
+    if (this.lamps.length > 1 && !this.lamps.some(l => l.dim) && t >= S + L.judge * k) { const l = this.rng.pick(this.lamps); l.dim = true; this.ev('lampdim', l, { all: 1, n: Math.round((L.out - L.judge) * k) }); }
+    if (this.lamps.length > 1 && t >= S + L.out * k) { const l = this.lamps.find(q => q.dim)!; this.lamps = this.lamps.filter(q => q !== l); this.ev('lampout', l, { all: 1 }); }
+    if (this.lamps.length === 1) { const l = this.lamps[0], a = S + L.last * k; l.r = L.r * (1 - Math.max(0, Math.min(1, (t - a) / (this.T.end - a)))); this.ring = { x: l.x, z: l.z, r: l.r }; }
+  }
+  /** 이 사람이 가야 할 불빛: 꺼질 등불은 빼고 가까운 곳 */
+  haven(a: Vec) { if (!this.lamps.length || (!this.dark && this.t < this.T.shrink - 22 * this.T.k)) return this.ring; const q = surfOf(a as Actor); const near = this.lamps.filter(l => !l.dim).sort((x, y) => dist(x, q) - dist(y, q)); /* 팀마다 등불을 나눠 고른다. 이미 불빛 안이면 머문다 */ const want = this.lamps[('team' in a ? (a as Actor).team : 0) % this.lamps.length]; return near.length > 1 && dist(near[0], q) > near[0].r && dist(want, q) < dist(near[0], q) + 40 ? want : near[0] ?? this.ring; }
   private objStep() {
     for (const o of this.objs) {
       if (o.state === 'done') continue; const t = this.t;
-      if (o.d < 0 && t >= o.at - 60 * this.T.k) { const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); o.d = this.rng.pick(open.filter(d => !this.objs.some(q => q !== o && q.d === d && q.state !== 'done'))) ?? this.rng.pick(open); const p = this.world.objectives.find(q => q.d === o.d)!; o.x = p.x; o.z = p.z; this.ev('objsoon', o, { all: 1, kind: o.kind, d: o.d }); }
+      if (o.d < 0 && t >= o.at - 60 * this.T.k) { if (this.dark) { o.state = 'done'; continue; } const open = [...Array(13).keys()].filter(d => !this.frozen[d] && !this.cands.includes(d)); o.d = this.rng.pick(open.filter(d => !this.objs.some(q => q !== o && q.d === d && q.state !== 'done'))) ?? this.rng.pick(open); const p = this.world.objectives.find(q => q.d === o.d)!; o.x = p.x; o.z = p.z; this.ev('objsoon', o, { all: 1, kind: o.kind, d: o.d }); }
       if (o.kind === 'star' && o.state === 'soon' && o.d >= 0 && t >= o.at - 2 && t - DT < o.at - 2) this.tele(null, 'circle', o, 0, 0, 5, 2, 'star');
       if (o.state === 'soon' && t >= o.at) { if (o.kind === 'willow' || o.kind === 'star') { o.state = 'pick'; o.uid = this.uid++; this.zones.push({ id: o.uid, look: o.kind, x: o.x, z: o.z, r: 1, until: 1e9, team: -1, src: 0, items: new Array(o.kind === 'star' ? 1 : 3).fill(0) }); if (o.kind === 'star') { this.ev('slam', o, { r: 5 }); this.ev('meteor', o, { all: 1 }); for (const a of this.actors) if (a.alive && dist(a, o) < 5) this.hit(null, a, 180, true, 'heavy'); } } else if (o.kind === 'rift' || o.kind === 'supply') o.state = 'ring'; else { o.uid = this.spawnBeast({ giant: 3, warden: 4, keeper: 6, tide: 7 }[o.kind as 'giant'], o).uid; o.state = 'beast'; } this.ev('objup', o, { all: 1, kind: o.kind }); }
       if (o.d >= 0 && t > o.at && this.frozen[o.d]) { o.state = 'done'; const b = this.beasts.find(x => x.uid === o.uid); if (b) b.alive = false; this.zones = this.zones.filter(z => z.id !== o.uid); continue; }
@@ -479,7 +498,7 @@ export class Sim {
     for (const k of ['R', 'Q', 'E', 'W'] as const) if (a.pts > 0 && (a.autoUp || a.bot) && this.canUp(a, k)) { const first = (['Q', 'W', 'E'] as const).find(q => !a.sk[q] && this.canUp(a, q)); const kk = k !== 'R' && first ? first : k; a.sk[kk]++; a.pts--; }
     for (const s of a.st) if (s.k === 'heal' && s.until > t) this.heal(a, s.v * DT); if (!a.down && t - Math.max(a.combatAt, a.hurtAt) > 6) this.heal(a, a.maxHp * 0.022 * DT);
     // 정지 게이지
-    if (!this.safe(a.x, a.z)) { a.gauge += (this.ring ? 9 : 4) * (a.lo.core === 5 ? 0.75 : 1) * DT; if (a.gauge >= 100) { a.gauge = 100; this.kill(a, null); return; } } else a.gauge = Math.max(0, a.gauge - 2 * DT);
+    if (!this.safe(a.x, a.z)) { a.gauge += (this.ring ? 9 : this.dark ? 5 : 4) * (a.lo.core === 5 ? 0.75 : 1) * DT; if (a.gauge >= 100) { a.gauge = 100; this.kill(a, null); return; } } else a.gauge = Math.max(0, a.gauge - 2 * DT);
     if (this.tick % 4 === 0) { a.hist.push({ x: a.x, z: a.z }); if (a.hist.length > 10) a.hist.shift(); }
     if (a.pres && t - (a.presAt ?? 0) > 6) a.pres = 0;
     if (a.heat && t - Math.max(a.combatAt, a.hurtAt) > 3) a.heat = Math.max(0, a.heat - 22 * DT);

@@ -60,7 +60,7 @@ export function think(s: Sim, a: Actor) {
   const T = s.T.freeze[s.phase], locked = T !== undefined && s.t > T - s.T.lock - 2, rank = s.cands.slice().sort((x, y) => (s.wind.get(y) ?? 0) - (s.wind.get(x) ?? 0)), clearWin = rank.length > 1 && (s.wind.get(rank[0]) ?? 0) > (s.wind.get(rank[1]) ?? 0);
   const doomed = (d: number) => s.frozen[d] || (locked && s.cands.includes(d) && !(clearWin && rank[0] === d));
   const here = districtAt(a.x, a.z), chestRun = a.channel?.what === 'chest' && a.gauge < 70;
-  if (s.ring) { const q = surfOf(a), r = Math.hypot(q.x - s.ring.x, q.z - s.ring.z); if (r > Math.max(0, s.ring.r - 5) && !(near.length && r < s.ring.r - 1)) { use(s, a, near[0]); return go(s.ring, '링'); } }
+  const R = s.haven(a); if (R) { const q = surfOf(a), r = Math.hypot(q.x - R.x, q.z - R.z); if (r > Math.max(0, R.r - 5) && !(near.length && r < R.r - 1)) { use(s, a, near[0]); return go(R, '링'); } }
   else if (doomed(here) && !chestRun && !(a.gauge < 25 && b.goal === '보물' && a.path.length)) { const opts = [...Array(13).keys()].filter(d => !doomed(d)).sort((x, y) => dist(surfOf(a), districtCenter(x)) - dist(surfOf(a), districtCenter(y))); if (opts.length) { use(s, a, near[0], true); const c = districtCenter(opts[0]), q = opts[0] === CENTER ? { x: 0, z: 13 } : c; return go(q, '대피'); } if (s.cands.length) { const o = rank[0]; return go(o === CENTER ? { x: 0, z: 13 } : districtCenter(o), '대피'); } }
   // 쓰러진 팀원: 적이 멀거나 우리가 더 많으면 일으킨다
   const fallen = mates.filter(m => m.down).sort((x, y) => dist(x, a) - dist(y, a))[0], threat = near.filter(f => !f.down && dist(f, fallen ?? a) < 11).length;
@@ -74,7 +74,7 @@ export function think(s: Sim, a: Actor) {
     const fight = mine / his > will || (q < 4 && mine / his > Math.min(will * 0.75, s.t < s.T.shrink ? 2.4 : 1)) || (s.t - a.hurtAt < 2 && CHARS[a.lo.char].ms < t.stats.ms && hurt > 0.3 && will < 1.8);
     const ignore = (b.giveUp?.uid === t.uid && b.giveUp.until > s.t && q > s.range(a) + 2 && s.t - a.hurtAt > 1.5) || !fight && q > (will > 2 ? 12 : 9) && s.t - a.hurtAt > 3 && !!third;
     // 암살자는 여럿이 맞붙은 자리에 먼저 뛰어들지 않고, 누군가 약해지기를 기다린다
-    const wise = !((b.dull ?? 0) & 16) && b.skill > 0, crowd = new Set(near.filter(f => !f.down).map(f => f.team)).size > 1 && (!s.ring || s.ring.r > 9);
+    const wise = !((b.dull ?? 0) & 16) && b.skill > 0, crowd = new Set(near.filter(f => !f.down).map(f => f.team)).size > 1 && (!R || R.r > 9);
     if (!third && (wise ? crowd : a.lo.char === 2 && s.size === 1 && near.length > 1) && q > 4 && s.t - a.hurtAt > 2 && !near.some(f => f.hp / f.maxHp < 0.5 && dist(f, a) < 14)) { b.goal = '기회 엿보기'; const an = Math.atan2(a.x - t.x, a.z - t.z), p = [0.9, -0.9, 1.8, -1.8].map(o => s.world.nearestOpen({ x: a.x + Math.sin(an + o) * 5, z: a.z + Math.cos(an + o) * 5 })).find(p => s.safe(p.x, p.z) && !(s.ring && Math.hypot(p.x - s.ring.x, p.z - s.ring.z) > s.ring.r - 2)); if (p) { if (q < 15 && s.world.clear(a.x, a.z, t.x, t.z, 'shot') && s.range(a) > 5) use(s, a, t); return go(p, b.goal); } }
     if (ignore) { /* 서로 지나친다 */ } else if ((!fight || (hurt < 0.24 && t.hp / t.maxHp > 0.3)) && third) { if (hurt < 0.5 && s.t > b.castAt) { if (a.cons[9]) s.command(a, { c: 'eat', i: 9 }); else if (a.cons[14] && (s.has(a, 'slow') || s.has(a, 'root'))) s.command(a, { c: 'eat', i: 14 }); else if (q < 4 && a.cons[13]) s.command(a, { c: 'eat', i: 13 }); else if (q < 6 && (a.cons[7] || a.cons[6])) s.command(a, { c: 'eat', i: a.cons[7] ? 7 : 6 }); } b.fleeUntil = s.t + 3; use(s, a, t, true); return flee(s, a, t, go); }
     else if (s.t > b.fleeUntil || q < 4) { if (busy && a.channel!.what !== 'craft') s.command(a, { c: 'stop' }); b.goal = '교전'; if (q < 7 && a.cons[12] && !s.has(a, 'tick')) s.command(a, { c: 'eat', i: 12 }); if (q < 7 && a.cons[15] && a.cd.Q - s.t > 2.5 && a.cd.E - s.t > 2.5) s.command(a, { c: 'eat', i: 15 }); const R0 = s.range(a), sharp = !((b.dull ?? 0) & 4) && b.skill > 0, tg = near.filter(f => dist(f, a) < q + 4).sort((x, y) => (+!!x.down - +!!y.down) || (sharp ? worth(s, a, mates, x) - worth(s, a, mates, y) : x.hp - y.hp))[0];
@@ -111,7 +111,7 @@ export function think(s: Sim, a: Actor) {
   if (anchor !== a && !leader && s.world.way(a, anchor) > 42) return go(anchor, '합류');
   // 바닥 가방과 상자
   const loot = s.zones.filter(z => (z.look === 'bag' && z.items!.length && !z.used) && dist(z, a) < 24 && !doomed(districtAt(z.x, z.z)))[0]; if (loot) return use2(s, a, 100000 + loot.id, '가방');
-  if (b.style !== 0 || a.lo.core === 5) { const ch = s.zones.find(z => z.look === 'chest' && dist(z, a) < 30 && a.gauge < 8 && !s.ring); if (ch && calm && a.hp > a.maxHp * 0.6) { b.goal = '보물'; return use2(s, a, 100000 + ch.id, '보물'); } }
+  if (b.style !== 0 || a.lo.core === 5) { const ch = s.zones.find(z => z.look === 'chest' && dist(z, a) < 30 && a.gauge < 8 && !R); if (ch && calm && a.hp > a.maxHp * 0.6) { b.goal = '보물'; return use2(s, a, 100000 + ch.id, '보물'); } }
   // 중요 목표
   const lvOk = a.level >= 4 && a.hp > a.maxHp * 0.6; const ob = lvOk ? s.objs.filter(o => o.d >= 0 && o.state !== 'done' && !doomed(o.d) && (o.state !== 'soon' || o.at - s.t < 18) && (o.kind === 'willow' || a.level >= 7)).sort((x, y) => dist(x, a) - dist(y, a))[0] : undefined;
   if (ob && dist(ob, leader ?? a) < (leader ? 22 : [70, 45, 110][b.style])) { const strong = ob.kind === 'rift' || ob.kind === 'supply' || ob.state === 'ring' || ob.state === 'pick' || ob.kind === 'willow' || ob.kind === 'star' || a.level >= (ob.kind === 'giant' ? 9 : ob.kind === 'warden' ? 12 : 11);
@@ -129,6 +129,7 @@ export function think(s: Sim, a: Actor) {
   const camp = hunt(s, a, leader ? 16 : 60, leader ?? undefined); if (camp && a.hp > a.maxHp * 0.45 && !doomed(districtAt(camp.x, camp.z))) return attack(s, a, camp);
   if (leader) { if (dist(a, leader) > 6) return go(leader, '따라가기'); return; }
   if (s.final >= 0 && !a.shield) { const pad = s.zones.find(z => z.look === 'pad' && s.t >= z.ready! - 1 && s.safe(z.x, z.z) && dist(z, a) < 30); if (pad) return go(pad, '쉬는 종'); }
+  if (R) return go({ x: R.x + s.rng.range(-4, 4), z: R.z + s.rng.range(-4, 4) }, '등불 지키기', true);
   if (!b.roam || s.t > b.roamAt || dist(a, b.roam) < 4 || doomed(districtAt(b.roam.x, b.roam.z))) { const o = [...Array(13).keys()].filter(d => !doomed(d)); const close = o.filter(d => dist(districtCenter(d), surfOf(a)) < 100); const d = s.final >= 0 ? s.final : s.rng.pick(close.length ? close : o.length ? o : [CENTER]); const c = d === CENTER ? { x: 0, z: 13 } : districtCenter(d); b.roam = { x: c.x + s.rng.range(-14, 14), z: c.z + s.rng.range(-14, 14) }; b.roamAt = s.t + 40; }
   go(b.roam, '순찰', true);
 }
