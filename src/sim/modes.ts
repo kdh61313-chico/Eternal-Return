@@ -5,6 +5,14 @@ import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { dealAll } from './extra.ts';
 import { dist, districtAt, districtCenter, type Vec } from './world.ts';
 
+/** 종소리 변주. 난투의 종이 자리를 옮길 때마다 음색이 바뀌고, 다음에 옮길 때까지 두 팀 모두에게 같은 효과가 걸린다 */
+export interface Tone { name: string; desc: string; color: number; s: Partial<D.Stats> }
+export const TONES: Tone[] = [
+  { name: '맑은 종', desc: '스킬 가속 +22', color: 0x8fdcff, s: { haste: 22 } }, { name: '달군 종', desc: '공격력 +14, 스킬 피해 +10%', color: 0xff8a4d, s: { atk: 14, skill: 0.1 } }, { name: '납종', desc: '방어력 +28', color: 0xa9b4c4, s: { def: 28 } },
+  { name: '바람종', desc: '이동 속도 +0.5', color: 0x9be8b0, s: { ms: 0.5 } }, { name: '핏빛 종', desc: '피해 흡혈 +9%', color: 0xf0647c, s: { ls: 0.09 } }, { name: '잰 종', desc: '공격 속도 +25%', color: 0xffdc6b, s: { as: 0.25 } },
+];
+/** 뒤처진 팀이 종을 지키면 점수를 더 얻는다 */
+export const BEHIND = 60, CATCH = 1.3;
 export const POINT = 300, HOP = 60, SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
 const spot = (s: Sim, d: number) => s.world.nearestOpen(s.world.objectives.find(o => o.d === d)!);
 /** 장비를 정해진 등급까지 한 번에 맞춘다 */
@@ -23,7 +31,7 @@ export function setupMode(s: Sim) {
   } else if (r === 'brawl') { // 가운데와 이어진 세 구역. 종은 한 번에 한 곳에만 있고 60초마다 옮겨 간다
     // 가운데까지의 길이가 비슷한 짝 셋 가운데 하나. 어느 팀이 어느 쪽에서 나올지도 판마다 바뀐다
     const pool = ways.slice(0, 7), pairs = pool.flatMap((x, i) => pool.slice(i + 1).map(y => ({ x, y, v: Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)) }))).sort((p, q) => p.v - q.v), P = pairs[(s.cfg.seed >>> 1) % 3], [A, B] = s.cfg.seed % 2 ? [P.x.d, P.y.d] : [P.y.d, P.x.d];
-    for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 600; g.wave = 1;
+    for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 600; g.wave = 1; const o = s.xr.shuffle([...TONES.keys()]); g.tones = [...o, ...o];
   } else s.frozen = s.frozen.map((_, d) => d !== CENTER);
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
   if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? 600 : 0); g.until = 12; }
@@ -57,9 +65,10 @@ export function modeStep(s: Sim) {
     if (s.tick % 20 === 0) { for (const b of g.bells) if (b.team >= 0) g.score[b.team] += 0.13; const w = g.score[0] >= SCORE || g.score[1] >= SCORE || t >= g.until; if (w) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
   } else if (r === 'brawl') {
     if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 9); if (t > 130) upgrade(s, 2); if (t > 320) upgrade(s, 3);
-    const i = 1 + Math.floor(Math.max(0, t - 25) / HOP), at = roam(s, i); if (i !== g.round) { g.round = i; g.wave = at; const b = g.bells[at]; for (const q of g.bells) { q.team = -1; q.prog = 0; } s.ev('hop', b, { all: 1, d: b.d }); }
+    const i = 1 + Math.floor(Math.max(0, t - 25) / HOP), at = roam(s, i); if (i !== g.round) { g.round = i; g.wave = at; const b = g.bells[at]; for (const q of g.bells) { q.team = -1; q.prog = 0; } }
+    const tone = t < 25 ? -1 : g.tones[(i - 1) % g.tones.length]; if (tone !== g.tone) { g.tone = tone; for (const a of s.actors) s.recalc(a); s.ev('hop', g.bells[at], { all: 1, d: g.bells[at].d, tn: tone }); }
     const b = g.bells[at], n = [0, 0]; for (const a of s.actors) if (a.alive && dist(a, b) < 6.5) n[a.team]++; const q = n[0] === n[1] ? -1 : n[0] > n[1] ? 0 : 1; b.by = q; b.prog = n[0] && n[1] ? 1 : 0; b.team = n[0] && n[1] ? -1 : q;
-    if (s.tick % 20 === 0) { if (b.team >= 0 && t > 25) g.score[b.team] += 0.8 + 0.1 * n[b.team]; if (g.score[0] >= POINT || g.score[1] >= POINT || t >= g.until) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
+    if (s.tick % 20 === 0) { if (b.team >= 0 && t > 25) g.score[b.team] += (0.8 + 0.1 * n[b.team]) * (g.score[1 - b.team] - g.score[b.team] >= BEHIND ? CATCH : 1); if (g.score[0] >= POINT || g.score[1] >= POINT || t >= g.until) finish(s, g.score[0] >= g.score[1] ? 0 : 1); }
   } else if (r === 'arena') {
     const left = g.until - t; if (s.ring) s.ring.r = 24 - 20 * Math.max(0, Math.min(1, (ROUND_TIME - left - 40) / 45)); if (s.tick % 6 === 0) for (const a of s.actors) s.add(a, 'reveal', 1, 0.5);
     const up = [0, 1].map(k => s.actors.filter(a => a.alive && a.team === k)); if (g.wave) { if (t >= g.wave) { g.wave = 0; if (Math.max(...g.wins) >= ROUNDS) return finish(s, g.wins[0] > g.wins[1] ? 0 : 1); g.round++; round(s); } return; }

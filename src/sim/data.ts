@@ -802,7 +802,7 @@ export interface Loadout { char: number; weapon: number; core: number; sub: numb
 export type Rule = 'std' | 'brawl' | 'bells' | 'arena' | 'night' | 'lab';
 export const RULES: Record<Rule, { name: string; desc: string; time: string; sizes: Mode[] }> = {
   std: { name: '생존', desc: '재료를 모아 장비를 만들고 마지막까지 남습니다.', time: '20~34분', sizes: ['solo', 'duo', 'squad'] },
-  brawl: { name: '떠돌이 종 난투', desc: '4대4로 바로 싸웁니다. 무작위로 나온 캐릭터 가운데 골라, 자리를 옮겨 다니는 종을 지키고 300점을 먼저 모으면 이깁니다.', time: '약 7분', sizes: ['quad'] },
+  brawl: { name: '떠돌이 종 난투', desc: '4대4로 바로 싸웁니다. 무작위로 나온 캐릭터 가운데 골라, 옮겨 다니는 종을 지켜 300점을 먼저 모으면 이깁니다. 종이 옮길 때마다 음색이 바뀌고 모두에게 새 효과가 걸립니다.', time: '약 7분', sizes: ['quad'] },
   bells: { name: '종 쟁탈전', desc: '두 팀이 종 세 개를 차지합니다. 100점을 먼저 모으면 이깁니다.', time: '약 8분', sizes: ['squad'] },
   arena: { name: '결투장', desc: '완성된 장비로 바로 겨룹니다. 세 판을 먼저 이기면 끝납니다.', time: '2~5분', sizes: ['solo', 'duo', 'squad'] },
   night: { name: '밤샘 경비', desc: '함께 등불을 지킵니다. 짐승 떼를 여덟 번 막으면 아침이 옵니다.', time: '약 5분', sizes: ['solo', 'duo', 'squad'] },

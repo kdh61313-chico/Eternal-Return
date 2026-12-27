@@ -8,7 +8,7 @@ import { think, newBrain, type Brain } from './bot.ts';
 import { basicTen, castTen, markTen, weaponTen, zoneTen } from './ten.ts'; import { basicFifty, burnFifty, castFifty, fieldLeech, markFifty, shadeFifty, weaponFifty, zoneFifty } from './fifty.ts'; import { basicTri, castTri, markTri, weaponTri, zoneTri } from './tri.ts';
 import { basicEight, castEight, markEight, nearPiton, wallEight, weaponEight, zoneEight } from './eight.ts';
 import { castSix, weaponSix, markSix, zoneSix, beat, beats } from './six.ts';
-import { labCmd, modeStep, nightBeast, onKill, setupMode } from './modes.ts';
+import { labCmd, modeStep, nightBeast, onKill, setupMode, TONES } from './modes.ts';
 
 export type StKind = 'slow' | 'stun' | 'root' | 'haste' | 'dr' | 'ah' | 'reveal' | 'smoke' | 'first' | 'heal' | 'boon' | 'spice' | 'sweet' | 'broth' | 'edge' | 'ash' | 'wet' | 'tick' | 'swift';
 export interface Unit extends Vec { uid: number; kind: 'actor' | 'beast'; team: number; hp: number; maxHp: number; dir: number; alive: boolean; st: { k: StKind; v: number; until: number }[]; shield: number; shieldUntil: number; threads: Map<number, number>; ccAt: number; radius: number }
@@ -58,7 +58,7 @@ export class Sim {
   boxes: { items: number[]; at: number; opened: boolean }[] = []; objs: Obj[] = []; frozen = new Array(13).fill(false) as boolean[];
   phase = 0; cands: number[] = []; wind = new Map<number, number>(); windBy = new Map<string, number>(); final = -1; ring: { x: number; z: number; r: number } | null = null; /** 온 도시가 멈춘 뒤 켜지는 등불. 그 불빛 안에서만 시간이 흐른다 */ lamps: { x: number; z: number; r: number; dim: boolean; /** 돌본 시간(초), 지금 돌보는 팀(-1 없음, -2 다툼) */ fed: number; by: number; run: number }[] = []; dark = false;
   vis: Set<number>[] = []; teams: { id: number; alive: boolean; place: number; deadAt: number; revives: number }[] = []; over = false; winner = -1; size: number;
-  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0, tasks: 0 }; T: D.Clock; rule: D.Rule; gm = { score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], gates: [] as number[], flare: false, wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
+  stationCd: number[] = []; trams: Vec & { a: number } = { x: 0, z: 0, a: 0 }; prints: { x: number; z: number; until: number }[] = []; mode: Mode; difficulty: number; stat = { crafts: 0, winds: 0, objs: 0, chests: 0, revives: 0, frozenDeaths: 0, downs: 0, rescues: 0, dens: 0, orders: 0, gathers: 0, hops: 0, tasks: 0 }; T: D.Clock; rule: D.Rule; gm = { tone: -1, tones: [] as number[], score: [0, 0], round: 1, wins: [0, 0], until: 0, bells: [] as { x: number; z: number; d: number; team: number; prog: number; by: number }[], gates: [] as number[], flare: false, wave: 0, core: 0, coreMax: 0, tier: 1, spot: { x: 0, z: 13 } as Vec }; private ck: { a: Actor; k: Key } | null = null;
   uid = 1; private jobs: { at: number; fn: () => void }[] = [];
   constructor(public cfg: Config) {
     this.rng = new Rng(cfg.seed); this.xr = new Rng(cfg.seed ^ 0x2c1f); this.mode = cfg.mode; this.difficulty = cfg.difficulty; this.size = D.TEAM_SIZE[cfg.mode]; this.T = D.clock(cfg.fast); this.rule = cfg.rule ?? 'std';
@@ -93,7 +93,7 @@ export class Sim {
     const c = CHARS[a.lo.char], s = D.zeroStats(), L = a.level - 1; s.atk = c.atk + c.atkL * L; s.hp = c.hp + c.hpL * L; s.def = c.def + c.defL * L; s.as = 0; s.ms = c.ms;
     const add = (o: Partial<Stats>) => { for (const k in o) s[k as keyof Stats] += o[k as keyof Stats]!; };
     for (const e of a.equip) if (e) { const it = ITEMS[e.id]; add(it.stats); if (it.tier >= 2) add(D.TUNES[it.slot][e.tune].stats); }
-    for (const i of a.cards ?? []) if (CARDS[i].s) add(CARDS[i].s!);
+    for (const i of a.cards ?? []) if (CARDS[i].s) add(CARDS[i].s!); if (this.gm.tone >= 0) add(TONES[this.gm.tone].s);
     if (a.lo.core === 7) s.ls += 0.06; if (a.lo.core === 11 && a.level >= 12) { s.atk *= 1.08; s.hp *= 1.08; } s.hp += a.lineBonus; if (this.has(a, 'spice')) s.atk *= 1.08; if (this.has(a, 'sweet')) s.haste += 14; if (this.has(a, 'tick')) s.as += 0.12; if (this.has(a, 'edge')) { s.haste += 12; s.ms += 0.25; } if (this.has(a, 'broth')) s.def += 14; s.pen = Math.min(0.45, s.pen); s.ten = Math.min(0.5, s.ten);
     const before = a.maxHp; a.stats = s; a.maxHp = Math.round(s.hp); a.hp = full ? a.maxHp : Math.min(a.maxHp, a.hp + Math.max(0, a.maxHp - before));
   }
