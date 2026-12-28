@@ -1,6 +1,6 @@
 // 판마다 달라지는 것들: 순간 카드, 하루 의뢰, 구역 사건
 import * as D from './data.ts';
-import { CENTER, DISTRICTS, DT, type Stats } from './data.ts';
+import { STAMP, CENTER, DISTRICTS, DT, type Stats } from './data.ts';
 import type { Actor, Sim } from './sim.ts';
 import { dist, districtAt, districtCenter , type Vec } from './world.ts';
 
@@ -69,15 +69,22 @@ export function takeCard(s: Sim, a: Actor, i: number) { const id = a.offer?.[i];
 /** 봇은 역할에 맞는 카드를 더 자주 고른다 */
 const taste = (s: Sim, a: Actor) => { const c = D.CHARS[a.lo.char], tank = c.hp > 900 || /탱|지원/.test(c.role); return a.offer!.map((id, i) => ({ i, v: s.xr.next() + (CARDS[id].kind === (tank ? 1 : 0) ? 0.6 : 0) - (id === 4 && tank ? 1 : 0) })).sort((x, y) => y.v - x.v)[0].i; };
 /** 갈림길 장치: 지나가면 저절로 움직인다. 방울줄과 새 떼는 내 위치를 알리고, 바람구멍은 밀어 주고, 화로는 싸우지 않을 때 몸을 녹여 준다 */
-export const QUIRK_NAME = ['방울줄', '새 떼', '바람구멍', '화로'], QUIRK_CD = [7, 24, 5, 0];
+export const QUIRK_NAME = ['방울줄', '새 떼', '바람구멍', '화로', '용수철 발판', '비춤 거울', '안개 향로', '태엽 저금통'], QUIRK_CD = [7, 24, 5, 0, 4, 20, 24, 75], COIN = 12;
+/** 발판이 보내 줄 자리: 보는 쪽으로 7~9m 앞의 빈 땅 */
+function landing(s: Sim, a: { x: number; z: number; dir: number }) { for (const l of [8, 8.6, 7.4, 9.2, 6.8, 6]) { const p = { x: a.x + Math.sin(a.dir) * l, z: a.z + Math.cos(a.dir) * l }; if (s.world.openAt(p.x, p.z) && dist(s.world.nearestOpen(p), p) < 0.1) return l; } return 0; }
+/** 대표 건물에 처음 들르면 도장을 찍고, 여러 개를 모으면 덤을 받는다 */
+function stampStep(s: Sim) { if (s.tick % 10 || s.rule !== 'std') return; for (const b of s.marks) for (const a of s.actors) { if (!a.alive || a.down || (a.stamps ?? 0) >> b.d & 1 || Math.abs(a.x - b.x) > 7 || Math.abs(a.z - b.z) > 7 || dist(a, b) > 7 || s.frozen[b.d]) continue; a.stamps = (a.stamps ?? 0) | 1 << b.d; let n = 0; for (let v = a.stamps; v; v &= v - 1) n++; const more = STAMP.at.includes(n) ? STAMP.bonus : 0; s.xp(a, STAMP.xp); a.sec += STAMP.sec + more; s.ev('stamp', a, { uid: a.uid, d: b.d, n, more }); } }
 function quirkStep(s: Sim) {
   if (s.tick % 4) return; const Q = s.world.quirks; for (const a of s.actors) if (a.alive && !a.down && a.z < 176) for (let i = 0; i < Q.length; i++) { const q = Q[i], dx = a.x - q.x, dz = a.z - q.z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3 || s.frozen[q.d]) continue; const l = dx * dx + dz * dz;
     if (q.k === 3) { if (l < 9 && s.tick % 20 === 0 && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.015); continue; }
-    if (l > 4.4 || s.quirkAt[i] > s.t) continue; s.quirkAt[i] = s.t + QUIRK_CD[q.k];
-    if (q.k === 2) s.add(a, 'haste', 0.28, 2.2); else s.noise(q, q.k ? '새 떼' : '방울 소리', a.team, q.k ? 40 : 30);
-    s.ev('quirk', q, { i, q: q.k }); } }
+    if (l > (q.k === 4 ? 1.7 : 4.4) || s.quirkAt[i] > s.t) continue; let far = 0; if (q.k === 4) { if (a.dash || !a.path.length || s.has(a, 'root') || s.has(a, 'stun') || !(far = landing(s, a))) continue; } s.quirkAt[i] = s.t + QUIRK_CD[q.k];
+    if (q.k === 4) { a.dash = { dx: Math.sin(a.dir), dz: Math.cos(a.dir), left: far, sp: 17, hits: new Set(), ghost: true }; a.path = []; }
+    else if (q.k === 5) { for (const u of s.actors) if (u.alive && u.team !== a.team && dist(u, q) < 15) s.add(u, 'reveal', 1, 2.5); }
+    else if (q.k === 6) s.add(a, 'smoke', 1, 2.6); else if (q.k === 7) a.sec += COIN;
+    else if (q.k === 2) s.add(a, 'haste', 0.28, 2.2); else s.noise(q, q.k ? '새 떼' : '방울 소리', a.team, q.k ? 40 : 30);
+    s.ev('quirk', q, { i, q: q.k, by: a.uid }); } }
 export function extraStep(s: Sim) {
-  quirkStep(s);
+  quirkStep(s); stampStep(s);
   const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
   if (s.rule === 'std') happenTick(s);
   if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);

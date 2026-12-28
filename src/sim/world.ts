@@ -10,7 +10,7 @@ export class Rng { s: number; constructor(seed: number) { this.s = seed >>> 0 ||
 /** hop 은 계단이나 창문을 지나 닿는 자리(links 번호) */
 export interface Vec { x: number; z: number; hop?: number }
 export const dist = (a: Vec, b: Vec) => Math.hypot(a.x - b.x, a.z - b.z);
-export interface Block { x: number; z: number; w: number; h: number; rot: number; tall: number; kind: 'house' | 'wall' | 'glass' | 'prop' | 'room' | 'furn'; d: number; id: number }
+export interface Block { x: number; z: number; w: number; h: number; rot: number; tall: number; kind: 'house' | 'wall' | 'glass' | 'prop' | 'room' | 'furn' | 'mark'; d: number; id: number }
 export interface Spot extends Vec { d: number }
 /** 보관함. k 는 CHESTS 번호, face 는 앞면이 보는 쪽(0 남 1 동 2 북 3 서), hall 은 들어 있는 건물 */
 export interface ChestSpot extends Spot { k: number; face: number; hall: number; fl: number }
@@ -25,8 +25,8 @@ export interface Station extends Vec { d: number; kind: 'tower' | 'tram' | 'bell
 /** 각도 0 = 12시 방향(화면 위쪽, -z), 시계 방향 */
 export const polar = (deg: number, r: number): Vec => ({ x: Math.sin(deg * Math.PI / 180) * r, z: -Math.cos(deg * Math.PI / 180) * r });
 export const districtAt = zoneAt, districtCenter = (d: number): Vec => ({ ...SITES[d] }); export { landAt, offRoad, surfOf };
-/** 갈림길 장치: 0 방울줄, 1 새 떼, 2 바람구멍, 3 화로 */
-export interface Quirk { x: number; z: number; d: number; k: number } const QUIRK_OF = [[0, 2], [1, 3], [2, 0], [3, 0], [3, 2], [0, 3], [2, 3], [0, 1], [2, 0], [1, 3], [1, 2], [0, 3]];
+/** 갈림길 장치: 0 방울줄, 1 새 떼, 2 바람구멍, 3 화로, 4 용수철 발판, 5 비춤 거울, 6 안개 향로, 7 태엽 저금통 */
+export interface Quirk { x: number; z: number; d: number; k: number } const QUIRK_OF = [[0, 7, 2], [1, 6, 3, 4], [2, 4, 0, 7], [3, 0, 7, 5], [3, 5, 2, 6], [7, 0, 3, 6], [6, 2, 3, 4], [4, 0, 6, 1], [2, 5, 0, 4], [1, 4, 3, 6], [5, 1, 2, 7], [5, 0, 4, 3]];
 
 const CELL = 1.5, N = Math.ceil(R_MAP * 2 / CELL) + 4, OFF = N * CELL / 2, ROWS = 5, SX = 51, SZ = 42, NZ = Math.ceil((FLOOR_Z + ROWS * SZ + OFF) / CELL) + 3, NN = N * NZ;
 export class World {
@@ -52,6 +52,8 @@ export class World {
     for (const d of TOWERS) st(d, 'tower', d === CENTER ? 100 : 0); for (const d of TRAMS) st(d, 'tram', 150); st(0, 'bell', 270); st(10, 'scope', 270); st(11, 'decoy', 90); for (const d of STALLS) st(d, 'stall', 30); for (let d = 0; d < 13; d++) st(d, 'watch', 210); for (const d of POTS) st(d, 'pot', 330);
     // 통발은 물가에 가장 가까운 빈 자리에 놓는다
     for (const d of WEIRS) { let b: Vec | null = null, bv = 1e9; for (let rad = 8; rad < 46; rad += 1.5) for (let i = 0; i < 36; i++) { const o = polar(i * 10, rad), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z }, l = landAt(p.x, p.z); if (l < 3.2 || l > bv || districtAt(p.x, p.z) !== d || offRoad(p.x, p.z) < 5.5 || offLane(p.x, p.z) < 2.8 || !free(p.x, p.z, 2.6)) continue; bv = l; b = p; } if (b) { this.stations.push({ ...b, d, kind: 'weir' }); reserve.push({ ...b, r: 2.6 }); } }
+    // 대표 건물: 광장에서 멀지 않은 너른 자리에 세운다
+    for (let d = 0; d < 12; d++) { let done = false; for (const pad of [1, 0.2]) for (let rad = 13; rad < 46 && !done; rad += 1.5) for (let i = 0; i < 36 && !done; i++) { const o = polar(i * 10 + d * 50, rad), p = { x: SITES[d].x + o.x, z: SITES[d].z + o.z }; if (districtAt(p.x, p.z) !== d || landAt(p.x, p.z) < 6 || offRoad(p.x, p.z) < 8.2 || offLane(p.x, p.z) < 6 || !free(p.x, p.z, 4 + pad)) continue; add({ ...p, w: 6, h: 6, rot: 0, tall: 7, kind: 'mark', d }); done = true; } }
     for (let i = 0; i < 12; i++) { const p = polar(i * 30 + 15, 25.5); if (offRoad(p.x, p.z) > 5.6) add({ ...p, w: 3, h: 3, rot: -(i * 30 + 15) * Math.PI / 180, tall: 4, kind: 'prop', d: CENTER }); }
     // 광장을 두르는 낮은 울타리
     for (let i = 0; i < 36; i++) { const deg = i * 10 + 5, p = polar(deg, 34.5); if (offRoad(p.x, p.z) > 7.5 && landAt(p.x, p.z) > 3 && i % 3) add({ ...p, w: 5.4, h: 1.2, rot: -deg * Math.PI / 180, tall: 2.8, kind: 'wall', d: CENTER }); }
@@ -69,7 +71,7 @@ export class World {
     // 집이 없는 자리는 담장으로 이어 골목의 모양을 만든다. 갈림길 가까이는 틔워 둔다
     for (const q of lanes) if (!q.foot) for (const side of [-1, 1]) { const on = r.next() < LANE_FEEL[Math.max(0, q.d)][1] + 0.12, s0 = 1 + r.int(3), s1 = s0 + 3 + r.int(4); for (let i = Math.max(1, s0); on && i < Math.min(q.pts.length - 2, s1); i++) { const a = q.pts[i], b = q.pts[i + 1], L = dist(a, b), ux = (b.x - a.x) / L, uz = (b.z - a.z) / L, off = LANE_W + 0.85, x = (a.x + b.x) / 2 - uz * off * side, z = (a.z + b.z) / 2 + ux * off * side, d = districtAt(x, z); if (d === CENTER) continue; const w = Math.min(4.8, L + 0.45), c = ux, s = uz; let ok = true; for (const k of [-0.5, 0, 0.5]) { const px = x + c * w * k, pz = z + s * w * k; if (landAt(px, pz) < 2.6 || offRoad(px, pz) < 6 || offLane(px, pz) < 2 || !reserve.every(o => Math.hypot(o.x - px, o.z - pz) > o.r * 0.8 + 0.5)) ok = false; } if (ok) add({ x, z, w, h: 0.7, rot: -Math.atan2(uz, ux), tall: 1.9, kind: 'wall', d }); } }
     // 구역 안쪽 건물과 큰 소품
-    for (let d = 0; d < 12; d++) for (let n = 0, tries = 0; n < FEEL[d][1] && tries < 1500; tries++) {
+    for (let d = 0; d < 12; d++) for (let n = 0, tries = 0; n < FEEL[d][1] + 3 && tries < 5000; tries++) {
       const o = polar(r.range(0, 360), r.range(12, 52)), x = SITES[d].x + o.x, z = SITES[d].z + o.z; if (districtAt(x, z) !== d) continue;
       const alley = d === 3, glass = d === 1 && n % 2 === 0, prop = !glass && r.next() < 0.34, w = glass ? 7 : alley ? r.range(3, 4.4) : r.range(3.4, 6), h = glass ? 0.9 : alley ? r.range(5, 8.5) : r.range(3.4, 6), rot = Math.round(r.next() * 4) * Math.PI / 2 + SITES[d].x * 0.01;
       if (!okHouse(x, z, w, h, rot, alley ? 1.5 : 2.1)) continue; add({ x, z, w, h, rot, tall: glass ? 2.6 : r.range(2.8, 4.8), kind: glass ? 'glass' : prop ? 'prop' : 'house', d }); n++;
@@ -82,7 +84,8 @@ export class World {
     for (let d = 0; d < 13; d++) for (let i = 0; i < (d === 9 ? 10 : d === 3 ? 7 : 5); i++) { const p = scatter(d, 1.6, 2.6, 5.4); if (p) this.bushes.push({ ...p, r: r.range(1.9, 2.8), d }); }
   }
   /** 골목 갈림길마다 구역에 어울리는 장치를 하나씩 둔다 */
-  private setQuirks() { const c = new Array(13).fill(0) as number[]; for (const n of nodes) if (n.d < 12 && this.openAt(n.x, n.z) && this.stations.every(s => dist(s, n) > 3)) this.quirks.push({ x: n.x, z: n.z, d: n.d, k: QUIRK_OF[n.d][c[n.d]++ % 2] }); }
+  private setQuirks() { const c = new Array(13).fill(0) as number[]; for (const n of nodes) if (n.d < 12 && this.openAt(n.x, n.z) && this.stations.every(s => dist(s, n) > 3)) this.quirks.push({ x: n.x, z: n.z, d: n.d, k: QUIRK_OF[n.d][c[n.d]++ % QUIRK_OF[n.d].length] });
+    for (const l of lanes) if (!l.foot && l.d < 12) for (const i of [5, 3, 7]) { const p = l.pts[i], d = districtAt(p.x, p.z); if (d < 0 || d === CENTER || offRoad(p.x, p.z) < 6 || !this.openAt(p.x, p.z) || this.quirks.some(q => dist(q, p) < 13) || this.stations.some(s => dist(s, p) < 3.5)) continue; this.quirks.push({ x: p.x, z: p.z, d, k: QUIRK_OF[d][c[d]++ % QUIRK_OF[d].length] }); break; } }
   /** 들어갈 수 있는 건물 하나. 벽을 격자에 딱 맞춰 세워 시야와 길이 새지 않는다 */
   private hall(r: Rng, d: number, type: number, free: (x: number, z: number, rad: number) => boolean, reserve: { x: number; z: number; r: number }[], spot: number[] | null) {
     const H0 = HALLS[type], S = CELL;

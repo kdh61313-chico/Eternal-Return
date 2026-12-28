@@ -1,5 +1,5 @@
 // 도시: 땅 셰이더, 건물, 소품. 충돌 모양은 sim/world.ts 가 정하고 여기서는 그 위에 모델을 맞춰 얹는다.
-import { groundDecor } from './ground.ts'; import { dress } from './district.ts'; import { Lanes } from './lanes.ts'; import { Halls } from './halls.ts';
+import { groundDecor } from './ground.ts'; import { dress } from './district.ts'; import { Lanes } from './lanes.ts'; import { Marks } from './marks.ts'; import { Halls } from './halls.ts';
 import * as T from 'three';
 import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, FOOT_W, landAt, onFoot, offRoad, onBridge, roads, SITES, waters, zoneAt, type Pt } from '../sim/layout.ts';
 import { Rng, type Block, type World } from '../sim/world.ts';
@@ -163,7 +163,7 @@ vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y 
 }
 type Put = { x: number; z: number; ry: number; s: [number, number, number]; tint?: number };
 export class City {
-  lanes: Lanes;
+  lanes: Lanes; marks: Marks;
   glass: T.Mesh[] = []; halls: Halls; stations: T.Group[] = []; bush!: T.InstancedMesh;
   constructor(private scene: T.Scene, world: World, quality: number) {
     const put = new Map<string, Put[]>(), add = (n: string, p: Put) => { const l = put.get(n); l ? l.push(p) : put.set(n, [p]); }, rng = new Rng(77);
@@ -171,7 +171,7 @@ export class City {
     const fit = (b: Block, names: string[], tall: number | null, pad = 1) => { let best = names[0], turn = 0, score = 1e9; for (const n of names) { const s = props.get(n)!.size; for (const t of [0, 1]) { const a = b.w / (t ? s.z : s.x), c = b.h / (t ? s.x : s.z), v = Math.abs(Math.log(a / c)) + rng.next() * 0.35 + (t && tall ? 0.05 : 0); if (v < score) { score = v; best = n; turn = t; } } } const s = props.get(best)!.size, sx = b.w / (turn ? s.z : s.x) * pad, sz = b.h / (turn ? s.x : s.z) * pad, sy = tall ? tall / s.y : Math.min(sx, sz); add(best, { x: b.x, z: b.z, ry: b.rot + (turn ? PI / 2 : 0) + (rng.next() < 0.5 ? PI : 0), s: turn ? [sz, sy, sx] : [sx, sy, sz] }); };
     const B = (s: string) => [...s].map(c => 'building_' + c), STYLE = [B('ACFG'), B('ABC'), B('BEF'), B('DEGH'), B('ABF'), B('ACEG'), B('ABD'), B('CDFH'), B('BE'), B('AB'), B('ADH'), B('CEFG')];
     const PROP: string[][] = [['car_taxi', 'crates_stacked'], ['barrel_small_stack', 'building_well_red'], ['car_sedan', 'car_stationwagon', 'dumpster'], ['crates_stacked', 'dumpster', 'box_stacked'], ['crates_stacked', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'dumpster'], ['building_well_red', 'crates_stacked'], ['car_hatchback', 'crates_stacked'], ['box_stacked', 'car_hatchback'], ['pillar']];
-    for (const b of world.blocks) { if (b.kind === 'glass' || b.kind === 'room' || b.kind === 'furn' || (b.d === CENTER && b.kind === 'house')) continue;
+    for (const b of world.blocks) { if (b.kind === 'glass' || b.kind === 'room' || b.kind === 'furn' || b.kind === 'mark' || (b.d === CENTER && b.kind === 'house')) continue;
       if (b.kind === 'wall') { if (b.d !== CENTER) continue; const n = 3, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let i = 0; i < n; i++) { const o = (i - 1) * b.w / n; add('fence', { x: b.x + c * o, z: b.z - s * o, ry: b.rot, s: [b.w / n / 4, 1, 2] }); } continue; }
       if (b.kind === 'prop') { if (b.d === CENTER) add('pillar', { x: b.x, z: b.z, ry: b.rot, s: [2, 1.15, 2] }); else fit(b, PROP[b.d], null); continue; }
       fit(b, STYLE[b.d], b.tall * 1.28, 1.02);
@@ -185,7 +185,7 @@ export class City {
     world.bushes.forEach((b, i) => { for (let j = 0; j < 2; j++) { const a = i * 2.1 + j * 2.6 + 3.6, x = b.x + Math.sin(a) * b.r * 0.92, z = b.z - Math.abs(Math.cos(a)) * b.r * 0.92, k = rng.range(1.9, 2.7); add(b.d === 5 || b.d === 11 ? 'tree_pine_orange_medium' : b.d === 3 || b.d === 7 ? 'tree_pine_yellow_medium' : i % 2 ? 'tree_single_A' : 'tree_single_B', { x, z, ry: a, s: b.d === 5 || b.d === 11 || b.d === 3 || b.d === 7 ? [0.5, 0.5, 0.5] : [k, k, k] }); } });
     const m4 = new T.Matrix4(), q = new T.Quaternion();
     for (const [n, l] of put) { const p = props.get(n)!, im = new T.InstancedMesh(p.geo, cityMat(p.map), l.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; l.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.tint ?? 0, o.z), q.setFromAxisAngle(UP, o.ry), new T.Vector3(...o.s)))); scene.add(im); this.thin(im); }
-    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); this.lanes = new Lanes(scene, world, quality); groundDecor(scene, world, quality); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
+    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); this.lanes = new Lanes(scene, world, quality); this.marks = new Marks(scene, world); groundDecor(scene, world, quality); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
     const ck = stationMesh('clock'); ck.position.set(0, 0, -4); ck.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) { m.material = cityMat(null); m.receiveShadow = true; } }); scene.add(ck); for (const s of world.stations) { const g = stationMesh(s.kind); g.position.set(s.x, 0, s.z); this.stations.push(g); if (s.kind === 'bell') { g.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) m.material = cityMat(null); }); this.bigBell = g.getObjectByName('swing') ?? null; } scene.add(g); }
     this.halls = new Halls(scene, world);
 

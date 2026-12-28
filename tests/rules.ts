@@ -167,4 +167,15 @@ await ok('갈림길 장치: 방울줄과 새 떼는 알리고, 바람구멍은 �
   put(s, a, s.world.quirks[at(2)]); run(s, 0.4); assert.ok(s.has(a, 'haste'));
   const q = s.world.quirks[at(3)]; put(s, a, { x: q.x + 1.5, z: q.z }); a.hp = 200; a.hurtAt = s.t; run(s, 2); const h0 = a.hp; a.hurtAt = s.t - 20; a.combatAt = -99; run(s, 3); assert.ok(a.hp - h0 > a.maxHp * 0.03);
 });
+await ok('새 장치: 발판은 담장을 넘겨 주고, 거울은 드러내고, 향로는 가리고, 저금통은 초를 준다', () => {
+  const s = mk('solo', 7), a = s.actors[0], o = s.actors[1]; s.beasts = []; for (const q of s.actors) { q.bot = null; q.alive = q === a || q === o; } const Q = (k: number) => s.world.quirks.find(q => q.k === k)!; put(s, o, districtCenter(6));
+  let flew = 0; for (const q of s.world.quirks.filter(q => q.k === 4)) { put(s, a, q); a.path = [{ x: q.x + 9, z: q.z }]; a.dir = Math.PI / 2; for (let i = 0; i < 4; i++) { s.tick = s.tick - s.tick % 4 + 3; s.step(); if (a.dash) break; } if (!a.dash) continue; run(s, 1); assert.ok(s.world.openAt(a.x, a.z)); if (Math.hypot(a.x - q.x, a.z - q.z) > 5) flew++; } assert.ok(flew > 2, String(flew));
+  const m = Q(5); put(s, o, s.world.nearestOpen({ x: m.x + 6, z: m.z })); put(s, a, m); run(s, 0.4); assert.ok(s.has(o, 'reveal')); put(s, o, districtCenter(6));
+  put(s, a, Q(6)); run(s, 0.4); assert.ok(s.has(a, 'smoke')); const c = a.sec; put(s, a, Q(7)); run(s, 0.4); assert.ok(a.sec - c >= 12); const c2 = a.sec; run(s, 1); assert.ok(a.sec - c2 < 3);
+});
+await ok('대표 건물: 구역마다 하나씩 있고, 처음 들를 때만 도장을 찍는다', () => {
+  const s = mk('solo', 8), a = s.actors[0]; s.beasts = []; for (const q of s.actors) { q.bot = null; q.alive = q === a || q === s.actors[1]; } assert.deepEqual(s.marks.map(b => b.d).sort((x, y) => x - y), [...Array(12).keys()]);
+  const at = (b: { x: number; z: number }) => { for (let i = 0; i < 32; i++) { const p = { x: b.x + Math.sin(i / 5) * 5.4, z: b.z + Math.cos(i / 5) * 5.4 }; if (s.world.openAt(p.x, p.z)) return p; } throw new Error('둘레가 막힘'); };
+  s.events = []; for (const b of s.marks) { put(s, a, at(b)); run(s, 1.1); run(s, 1.1); } const l = s.events.filter(e => e.k === 'stamp') as any[]; assert.equal(l.length, 12); assert.deepEqual(l.filter(e => e.more).map(e => e.n), [4, 8, 12]);
+});
 console.log(`${n}개 통과`);
