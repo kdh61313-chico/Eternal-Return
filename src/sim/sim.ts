@@ -2,7 +2,7 @@ import * as D from './data.ts';
 import { CARDS, extraStep, hasCard, inHappen, setupExtra, takeCard, taskHit, type Happen, type Task } from './extra.ts';
 import type { Key, Loadout, Mode, Stats } from './data.ts';
 import { CENTER, CHARS, DISTRICTS, DT, ITEMS, LEG_GLASS, LEG_HEART, LINES, MAX_LEVEL } from './data.ts';
-import { landAt, TRAM_LINE } from './layout.ts';
+import { landAt, offRoad, ROAD_W, TRAM_LINE } from './layout.ts';
 import { dist, districtAt, districtCenter, Rng, surfOf, World, type ChestSpot, type Vec } from './world.ts';
 import { think, newBrain, type Brain } from './bot.ts';
 import { basicTen, castTen, markTen, weaponTen, zoneTen } from './ten.ts'; import { basicFifty, burnFifty, castFifty, fieldLeech, marchFifty, markFifty, shadeFifty, weaponFifty, zoneFifty } from './fifty.ts'; import { basicTri, castTri, markTri, weaponTri, zoneTri } from './tri.ts';
@@ -103,7 +103,7 @@ export class Sim {
   }
   has(u: Unit, k: StKind) { return u.st.some(s => s.k === k && s.until > this.t); }
   val(u: Unit, k: StKind) { let v = 0; for (const s of u.st) if (s.k === k && s.until > this.t) v = Math.max(v, s.v); return v; }
-  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * this.windOn(a) * (1 + this.val(a, 'haste') + beats(this, a) * 0.035); if (a.down) return 1.7; if (this.t - a.combatAt > 6) v *= 1.12 + this.ml(a, 'move') * 0.006 + (a.lo.core === 10 ? 0.08 : 0); return v; }
+  speed(a: Actor) { let v = a.stats.ms * (1 - this.val(a, 'slow')) * this.windOn(a) * (1 + this.val(a, 'haste') + beats(this, a) * 0.035); if (a.down) return 1.7; if (this.t - a.combatAt > 6) v *= 1.12 + this.ml(a, 'move') * 0.006 + (a.lo.core === 10 ? 0.08 : 0) + (a.z < 176 && offRoad(a.x, a.z) < ROAD_W ? 0.05 : 0); return v; }
   /** 잿바람이 부는 방향. 날씨가 바뀔 때마다 다르다 */
   get gust() { return (this.cfg.seed % 8 + Math.floor(this.t / 60)) * 0.785; }
   private windOn(a: Actor) { return this.wx === 4 && (a.path.length || a.order.t === 'dir') && this.world.hallAt(a.x, a.z) < 0 && this.world.floorAt(a.x, a.z) < 0 ? 1 + 0.09 * Math.cos(a.dir - this.gust) : 1; }
@@ -118,6 +118,8 @@ export class Sim {
   giveShield(u: Unit, v: number, dur: number) { u.shield = Math.max(u.shieldUntil > this.t ? u.shield : 0, v); u.shieldUntil = this.t + dur; this.ev('shield', u, { uid: u.uid }); }
   heal(a: Actor, v: number) { v *= (1 - this.val(a, 'ah')) * (this.wx === 5 ? 1.2 : 1) * (hasCard(a, 15) ? 1.15 : 1); a.hp = Math.min(a.maxHp, a.hp + v); }
   ev(k: string, p: Vec, o: object = {}) { this.events.push({ x: +p.x.toFixed(1), z: +p.z.toFixed(1), ...o, /* 알림 이름은 덧붙인 값이 덮어쓰지 못한다 */ k }); }
+  /** 갈림길 장치가 다시 움직일 수 있는 때 */
+  quirkAt: number[] = this.world.quirks.map(() => 0);
   noise(p: Vec, what: string, team: number, r = 45) { if (this.wx === 1) r *= 0.5; this.ev('noise', p, { what, team, r }); }
   /** 나중에 일어나는 일도 어느 스킬에서 나왔는지 기억한다 */
   private keep<A extends unknown[], R>(fn: (...a: A) => R) { const c = this.ck; return (...a: A): R => { const o = this.ck; this.ck = c; try { return fn(...a); } finally { this.ck = o; } }; }

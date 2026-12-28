@@ -68,7 +68,16 @@ export function dealAll(s: Sim) { for (const a of s.actors) { if (a.offer) takeC
 export function takeCard(s: Sim, a: Actor, i: number) { const id = a.offer?.[i]; if (id === undefined) return; a.offer = null; (a.cards ??= []).push(id); if (id === 15) a.cons[0] = Math.min(5, a.cons[0] + 2); s.recalc(a); s.ev('card', a, { uid: a.uid, id }); }
 /** 봇은 역할에 맞는 카드를 더 자주 고른다 */
 const taste = (s: Sim, a: Actor) => { const c = D.CHARS[a.lo.char], tank = c.hp > 900 || /탱|지원/.test(c.role); return a.offer!.map((id, i) => ({ i, v: s.xr.next() + (CARDS[id].kind === (tank ? 1 : 0) ? 0.6 : 0) - (id === 4 && tank ? 1 : 0) })).sort((x, y) => y.v - x.v)[0].i; };
+/** 갈림길 장치: 지나가면 저절로 움직인다. 방울줄과 새 떼는 내 위치를 알리고, 바람구멍은 밀어 주고, 화로는 싸우지 않을 때 몸을 녹여 준다 */
+export const QUIRK_NAME = ['방울줄', '새 떼', '바람구멍', '화로'], QUIRK_CD = [7, 24, 5, 0];
+function quirkStep(s: Sim) {
+  if (s.tick % 4) return; const Q = s.world.quirks; for (const a of s.actors) if (a.alive && !a.down && a.z < 176) for (let i = 0; i < Q.length; i++) { const q = Q[i], dx = a.x - q.x, dz = a.z - q.z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3 || s.frozen[q.d]) continue; const l = dx * dx + dz * dz;
+    if (q.k === 3) { if (l < 9 && s.tick % 20 === 0 && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.015); continue; }
+    if (l > 4.4 || s.quirkAt[i] > s.t) continue; s.quirkAt[i] = s.t + QUIRK_CD[q.k];
+    if (q.k === 2) s.add(a, 'haste', 0.28, 2.2); else s.noise(q, q.k ? '새 떼' : '방울 소리', a.team, q.k ? 40 : 30);
+    s.ev('quirk', q, { i, q: q.k }); } }
 export function extraStep(s: Sim) {
+  quirkStep(s);
   const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
   if (s.rule === 'std') happenTick(s);
   if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);

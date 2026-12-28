@@ -1,7 +1,7 @@
 // 도시: 땅 셰이더, 건물, 소품. 충돌 모양은 sim/world.ts 가 정하고 여기서는 그 위에 모델을 맞춰 얹는다.
-import { groundDecor } from './ground.ts'; import { dress } from './district.ts'; import { Halls } from './halls.ts';
+import { groundDecor } from './ground.ts'; import { dress } from './district.ts'; import { Lanes } from './lanes.ts'; import { Halls } from './halls.ts';
 import * as T from 'three';
-import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, landAt, offRoad, onBridge, roads, SITES, waters, zoneAt, type Pt } from '../sim/layout.ts';
+import { CENTER, DISTRICTS } from '../sim/data.ts'; import { BRIDGE_W, coast, fields, FO, FS, FOOT_W, landAt, onFoot, offRoad, onBridge, roads, SITES, waters, zoneAt, type Pt } from '../sim/layout.ts';
 import { Rng, type Block, type World } from '../sim/world.ts';
 import { props } from './assets.ts'; import { halos, softTex } from './fx.ts';
 import { bake, stationMesh, toon } from './models.ts'; import { beams, mirror } from './post.ts';
@@ -39,7 +39,9 @@ function markZones(fz: boolean[], soon: number[]) { const key = fz.map(Number).j
 export const wake = { value: [new T.Vector3(0, 0, -1), new T.Vector3(0, 0, -1)] };
 /** 얼룩 계산에 쓰는 무작위 점 그림. 매번 계산하지 않고 읽기만 한다 */
 const nz = new Uint8Array(256 * 256 * 4), nr = new Rng(4242); for (let i = 0; i < nz.length; i++) nz[i] = nr.int(256); const noiseTex = new T.DataTexture(nz, 256, 256); noiseTex.wrapS = noiseTex.wrapT = T.RepeatWrapping; noiseTex.minFilter = noiseTex.magFilter = T.LinearFilter; noiseTex.needsUpdate = true;
-const GEO = { uNz: { value: noiseTex }, uWake: wake, uF: { value: fieldTex }, uZ: { value: zoneTex } };
+/** 골목까지의 거리(R)와 작은 다리(G) */
+const laneD = new Uint8Array(FS * FS * 4); for (let i = 0; i < FS * FS; i++) { laneD[i * 4] = Math.min(255, fields.lane[i] * 28); laneD[i * 4 + 1] = onFoot(i % FS + 0.5 - FO, Math.floor(i / FS) + 0.5 - FO) ? 255 : 0; laneD[i * 4 + 3] = 255; } const laneTex = new T.DataTexture(laneD, FS, FS); laneTex.minFilter = laneTex.magFilter = T.LinearFilter; laneTex.needsUpdate = true; void FOOT_W;
+const GEO = { uLa: { value: laneTex }, uNz: { value: noiseTex }, uWake: wake, uF: { value: fieldTex }, uZ: { value: zoneTex } };
 /** 구역별 바닥 종류와 색 */
 /** 구역마다 다른 지붕 기와 색(어두운 빛 배수)과 가로등 불빛. 지붕과 불빛만 보고도 어디인지 알게 한다 */
 const ROOF = [[0.42, 0.36, 0.26], [0.24, 0.42, 0.32], [0.44, 0.29, 0.22], [0.40, 0.35, 0.30], [0.42, 0.50, 0.56], [0.52, 0.25, 0.22], [0.25, 0.42, 0.44], [0.42, 0.27, 0.48], [0.20, 0.35, 0.38], [0.36, 0.44, 0.22], [0.27, 0.32, 0.58], [0.44, 0.21, 0.27], [0.44, 0.38, 0.26]].map(c => new T.Vector3(...c as [number, number, number]));
@@ -53,7 +55,7 @@ export class Ground {
     const tl = [0, 1, 2, 3].map(tile), fine = quality > 0; this.u = { ...(fine ? { uN: { value: relief(tl) }, ...mirror } : {}), uA: { value: tl[0] }, uB: { value: tl[1] }, uC: { value: tl[2] }, uD: { value: tl[3] }, uFrozen: { value: new Array(13).fill(0) }, uM: { value: markTex }, uTime: { value: 0 }, uCol: { value: FLOOR.map(f => new T.Color(f[1])) }, uKind: { value: FLOOR.map(f => f[0]) }, uAcc: { value: DISTRICTS.map(d => new T.Color(d.accent)) }, uGlow: { value: LAMP.map(c => new T.Color(c)) }, uSite: { value: SITES.map(s => new T.Vector2(s.x, s.z)) }, uLamp: wet.uLamp, uLn: wet.uLn, ...GEO };
     const m = new T.MeshLambertMaterial({ color: 0xffffff }); m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u); if (fine) s.fragmentShader = s.fragmentShader.replace('#include <lights_pars_begin>', '#include <lights_pars_begin>' + GLOSSF); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vP;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = vec2(position.x, -position.y);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-varying vec2 vP; uniform vec3 uWake[2]; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform sampler2D uM; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform vec3 uGlow[13]; uniform sampler2D uF, uZ; uniform vec3 uLamp[20]; uniform float uLn;
+varying vec2 vP; uniform vec3 uWake[2]; uniform sampler2D uA, uB, uC, uD; uniform float uFrozen[13]; uniform sampler2D uM; uniform float uTime; uniform vec3 uCol[13]; uniform float uKind[13]; uniform vec3 uAcc[13]; uniform vec2 uSite[13]; uniform vec3 uGlow[13]; uniform sampler2D uF, uZ, uLa; uniform vec3 uLamp[20]; uniform float uLn;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 ${fine ? 'uniform sampler2D uNz; float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return texture2D(uNz, (i + f + 0.5) / 256.0).r; }' : 'float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }'}
 float band(float d, float w, float aa) { return 1.0 - smoothstep(w - aa, w + aa, abs(d)); }${fine ? '\nprecision highp sampler2DArray; uniform sampler2DArray uN;\n' + CAUS : ''}`)
@@ -65,6 +67,9 @@ vec2 uv = vP / 8.0; vec3 tx = kind < 0.5 ? texture2D(uA, uv).rgb : kind < 1.5 ? 
 float n1 = noise(vP * 0.16), n2 = noise(vP * 0.7); vec3 col = base * tx * (0.86 + n1 * 0.2 + n2 * 0.08);
 // 풀밭 구역의 흙길 얼룩
 if (kind > 0.5 && kind < 1.5) { float dirt = smoothstep(0.62, 0.76, noise(vP * 0.11 + 7.0) + n2 * 0.12); col = mix(col, vec3(0.42, 0.33, 0.22) * (0.8 + n2 * 0.4), dirt * 0.85); }
+// 골목: 구역 색을 띤 자갈길과 가장자리 돌. 풀밭 구역은 다진 흙과 디딤돌
+vec2 la = texture2D(uLa, fuv).rg; float ld = la.r * 9.107, lw = 1.7 + (n2 - 0.5) * 0.16, inl = 1.0 - smoothstep(lw - aa, lw + aa, ld);
+if (ld < 3.4) { vec2 cq = vP * 1.5; cq.x += mod(floor(cq.y), 2.0) * 0.5; vec2 ce = abs(fract(cq) - 0.5); float ch = hash(floor(cq)), cs = smoothstep(0.4, 0.49, max(ce.x, ce.y)); vec3 cob = mix(base, vec3(0.62, 0.58, 0.52), 0.5) * (0.62 + ch * 0.34) * (1.0 - cs * 0.45); if (kind > 0.5 && kind < 1.5) cob = mix(vec3(0.44, 0.36, 0.25) * (0.8 + n2 * 0.35), cob * 1.15, step(0.62, ch) * (1.0 - cs)); cob = mix(cob, cob * (0.55 + acc * 0.9), 0.3); col *= 1.0 - 0.3 * (1.0 - smoothstep(lw, lw + 1.4, ld)); col = mix(col, cob, inl); float es = step(0.12, abs(fract(noise(vP * 0.4) * 4.0 + (vP.x + vP.y) * 0.7) - 0.5) * 2.0); col = mix(col, mix(vec3(0.66, 0.63, 0.58), acc, 0.22) * (0.8 + ch * 0.2) * (0.6 + es * 0.4), band(ld - lw - 0.13, 0.14, aa)); }
 // 도로와 인도. 도로까지의 거리는 표에서 읽는다
 float rd = fld.g, W = 3.3;
 float road = 1.0 - smoothstep(W - aa, W + aa, rd), curb = band(rd - W - 0.16, 0.16, aa), walk = 1.0 - smoothstep(W + 1.9 - aa, W + 1.9 + aa, rd);
@@ -72,6 +77,8 @@ vec3 pave = vec3(0.56, 0.54, 0.5) * texture2D(uA, uv * 1.6).rgb * (0.92 + n1 * 0
 vec3 asph = vec3(0.2, 0.225, 0.25) * (0.86 + noise(vP * 6.0) * 0.16 + n1 * 0.22 + hash(floor(vP * 14.0)) * 0.07); asph = mix(asph, vec3(0.75), band(rd - 2.95, 0.05, aa) * 0.3); col = mix(col, asph, road);
 // 안벽의 갓돌과 물가 산책로
 float quay = 1.0 - smoothstep(2.3 - aa, 2.3 + aa, fld.r); col = mix(col, vec3(0.5, 0.49, 0.47) * texture2D(uC, uv * 1.5).rgb * (0.9 + n1 * 0.2), quay * (1.0 - road)); col = mix(col, vec3(0.78, 0.74, 0.66), (1.0 - smoothstep(0.7 - aa, 0.7 + aa, fld.r)) * (1.0 - road));
+// 운하를 건너는 작은 나무다리
+if (la.g > 0.3) { float pk = fract((vP.x + vP.y * 0.35) * 1.7); col = mix(col, vec3(0.5, 0.36, 0.23) * (0.72 + hash(vec2(floor((vP.x + vP.y * 0.35) * 1.7), 3.0)) * 0.4) * (1.0 - 0.55 * smoothstep(0.42, 0.5, abs(pk - 0.5))), smoothstep(0.3, 0.6, la.g) * (1.0 - road)); }
 // 중앙 문자판
 if (R < 35.0) { float a12 = mod(deg + 15.0, 30.0) - 15.0, a60 = mod(deg + 3.0, 6.0) - 3.0; float tick = band(R * radians(a12), 0.42, aa) * step(27.5, R) * step(R, 33.0) + band(R * radians(a60), 0.12, aa) * step(31.0, R) * step(R, 33.0) + band(R - 34.6, 0.22, aa) + band(R - 25.0, 0.1, aa) + band(R - 11.5, 0.16, aa); col = mix(col, vec3(0.86, 0.66, 0.32), clamp(tick, 0.0, 1.0) * 0.85); }
 // 구역 광장 표시
@@ -92,7 +99,7 @@ float grit = band(rd - W + 0.35, 0.4, 0.3) * (0.4 + 0.6 * noise(vP * 1.3)); col 
 // 높낮이와 거칠기. 도로와 인도는 저마다 다른 결을 쓴다
 vec3 nt = texture(uN, vec3(kind < 0.5 ? uv : kind < 1.5 ? uv * 1.4 : uv, kind)).rgb, np = texture(uN, vec3(uv * 1.6, 0.0)).rgb; nt = mix(nt, np, walk); vec2 gn = (nt.rg - 0.502) * mix(2.2, 1.5, walk); float rg = nt.b;
 float hA = noise(vP * 6.0), hX = noise(vP * 6.0 + vec2(0.35, 0.0)), hZ = noise(vP * 6.0 + vec2(0.0, 0.35)); vec2 gA = vec2(hA - hX, hA - hZ); gn = mix(gn, gA * 0.8, road); rg = mix(rg, 0.62 + hA * 0.3 - oil * 0.3, road); gn += gA * 0.22 * hard; gn += vec2(dFdx(ck), dFdy(ck)) * crack; rg = clamp(rg + stain * 0.12 - 0.05, 0.08, 1.0);
-float cs = fld.r < 5.5 ? caus(vP * 0.8, uTime * 0.7) * (1.0 - smoothstep(0.3, 5.5, fld.r)) * (1.0 - fz) : 0.0;` : ''}
+float cs = fld.r < 5.5 ? (1.0 - la.g) * caus(vP * 0.8, uTime * 0.7) * (1.0 - smoothstep(0.3, 5.5, fld.r)) * (1.0 - fz) : 0.0;` : ''}
 col *= 1.0 - fld.b * ${fine ? '0.6' : '0.52'}; col = mix(vec3(dot(col, vec3(0.3, 0.56, 0.14))), col, 0.72) * vec3(0.9, 0.95, 1.04); diffuseColor.rgb = pow(col, vec3(1.45));
 // 비가 갠 광장: 젖어 어두워진 바닥, 고인 물, 물에 번진 불빛. 카메라 방향이 고정이라 반사는 화면 앞쪽(+z)으로 늘어진다
 float wt = mix(0.62, 1.0, 1.0 - smoothstep(30.0, 46.0, length(vP - uSite[0]))) * (1.0 - fz); vec3 glowC = edgeC;
@@ -156,6 +163,7 @@ vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); if (abs(wn.y) > 0.82 && vWp.y 
 }
 type Put = { x: number; z: number; ry: number; s: [number, number, number]; tint?: number };
 export class City {
+  lanes: Lanes;
   glass: T.Mesh[] = []; halls: Halls; stations: T.Group[] = []; bush!: T.InstancedMesh;
   constructor(private scene: T.Scene, world: World, quality: number) {
     const put = new Map<string, Put[]>(), add = (n: string, p: Put) => { const l = put.get(n); l ? l.push(p) : put.set(n, [p]); }, rng = new Rng(77);
@@ -164,7 +172,7 @@ export class City {
     const B = (s: string) => [...s].map(c => 'building_' + c), STYLE = [B('ACFG'), B('ABC'), B('BEF'), B('DEGH'), B('ABF'), B('ACEG'), B('ABD'), B('CDFH'), B('BE'), B('AB'), B('ADH'), B('CEFG')];
     const PROP: string[][] = [['car_taxi', 'crates_stacked'], ['barrel_small_stack', 'building_well_red'], ['car_sedan', 'car_stationwagon', 'dumpster'], ['crates_stacked', 'dumpster', 'box_stacked'], ['crates_stacked', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'box_stacked'], ['building_market_red', 'crates_stacked'], ['barrel_small_stack', 'dumpster'], ['building_well_red', 'crates_stacked'], ['car_hatchback', 'crates_stacked'], ['box_stacked', 'car_hatchback'], ['pillar']];
     for (const b of world.blocks) { if (b.kind === 'glass' || b.kind === 'room' || b.kind === 'furn' || (b.d === CENTER && b.kind === 'house')) continue;
-      if (b.kind === 'wall') { const n = 3, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let i = 0; i < n; i++) { const o = (i - 1) * b.w / n; add('fence', { x: b.x + c * o, z: b.z - s * o, ry: b.rot, s: [b.w / n / 4, 1, 2] }); } continue; }
+      if (b.kind === 'wall') { if (b.d !== CENTER) continue; const n = 3, c = Math.cos(b.rot), s = Math.sin(b.rot); for (let i = 0; i < n; i++) { const o = (i - 1) * b.w / n; add('fence', { x: b.x + c * o, z: b.z - s * o, ry: b.rot, s: [b.w / n / 4, 1, 2] }); } continue; }
       if (b.kind === 'prop') { if (b.d === CENTER) add('pillar', { x: b.x, z: b.z, ry: b.rot, s: [2, 1.15, 2] }); else fit(b, PROP[b.d], null); continue; }
       fit(b, STYLE[b.d], b.tall * 1.28, 1.02);
       // 건물 옆 작은 소품. 충돌은 없으므로 벽에 바짝 붙인다
@@ -177,7 +185,7 @@ export class City {
     world.bushes.forEach((b, i) => { for (let j = 0; j < 2; j++) { const a = i * 2.1 + j * 2.6 + 3.6, x = b.x + Math.sin(a) * b.r * 0.92, z = b.z - Math.abs(Math.cos(a)) * b.r * 0.92, k = rng.range(1.9, 2.7); add(b.d === 5 || b.d === 11 ? 'tree_pine_orange_medium' : b.d === 3 || b.d === 7 ? 'tree_pine_yellow_medium' : i % 2 ? 'tree_single_A' : 'tree_single_B', { x, z, ry: a, s: b.d === 5 || b.d === 11 || b.d === 3 || b.d === 7 ? [0.5, 0.5, 0.5] : [k, k, k] }); } });
     const m4 = new T.Matrix4(), q = new T.Quaternion();
     for (const [n, l] of put) { const p = props.get(n)!, im = new T.InstancedMesh(p.geo, cityMat(p.map), l.length); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; l.forEach((o, i) => im.setMatrixAt(i, m4.compose(new T.Vector3(o.x, o.tint ?? 0, o.z), q.setFromAxisAngle(UP, o.ry), new T.Vector3(...o.s)))); scene.add(im); this.thin(im); }
-    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); groundDecor(scene, world, quality); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
+    shade(world); this.belfry = world.stations.find(s => s.kind === 'bell') ?? null; this.lights(put.get('streetlight') ?? []); this.grass(world, quality); this.glassWalls(world); this.lanes = new Lanes(scene, world, quality); groundDecor(scene, world, quality); dress(scene, world, quality, (put.get('streetlight') ?? []).map(q => ({ x: q.x, z: q.z, ry: q.ry, d: zoneAt(q.x, q.z) })));
     const ck = stationMesh('clock'); ck.position.set(0, 0, -4); ck.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) { m.material = cityMat(null); m.receiveShadow = true; } }); scene.add(ck); for (const s of world.stations) { const g = stationMesh(s.kind); g.position.set(s.x, 0, s.z); this.stations.push(g); if (s.kind === 'bell') { g.traverse(o => { const m = o as T.Mesh; if (m.isMesh && m.material === toon) m.material = cityMat(null); }); this.bigBell = g.getObjectByName('swing') ?? null; } scene.add(g); }
     this.halls = new Halls(scene, world);
 
@@ -191,7 +199,7 @@ vec2 fuv = (vP + ${FO}.0) / ${FS}.0; float d = any(greaterThan(abs(fuv - 0.5), v
 vec3 c = mix(vec3(0.17, 0.5, 0.52), vec3(0.07, 0.27, 0.38), smoothstep(0.0, 9.0, d + w1 * 4.0)); c *= 0.88 + w1 * 0.24; float ridge = abs(ns(vP * vec2(0.34, 0.75) + vec2(uSeaT * 0.1, w1 * 1.6)) - 0.5); c = mix(c, vec3(0.42, 0.7, 0.7), (1.0 - smoothstep(0.0, 0.035, ridge)) * 0.4 * w2);
 float foam = (1.0 - smoothstep(0.0, 0.16, abs(d - 0.75 - w2 * 0.5 - sin(uSeaT * 0.8 + w1 * 6.0) * 0.18))) * smoothstep(0.3, 0.5, w1); c = mix(c, vec3(0.82, 0.92, 0.9), foam * 0.6 + (1.0 - smoothstep(0.1, 0.6, d)) * 0.35); c = mix(c, vec3(dot(c, vec3(0.3, 0.55, 0.15))) * vec3(0.8, 0.98, 1.2), 0.5) * 0.66; diffuseColor.rgb = pow(c, vec3(2.3));
 ${detail.on ? `vec2 sg = vec2(ns(vP * 0.9 + uSeaT * 0.3 + vec2(0.4, 0.0)) - ns(vP * 0.9 + uSeaT * 0.3), ns(vP * 0.9 + uSeaT * 0.3 + vec2(0.0, 0.4)) - ns(vP * 0.9 + uSeaT * 0.3)) + 0.5 * vec2(ns(vP * 2.4 - uSeaT * 0.5 + vec2(0.4, 0.0)) - ns(vP * 2.4 - uSeaT * 0.5), ns(vP * 2.4 - uSeaT * 0.5 + vec2(0.0, 0.4)) - ns(vP * 2.4 - uSeaT * 0.5)); vec3 P = vec3(vP.x, -1.5, vP.y), I = normalize(P - cameraPosition), N = normalize(vec3(sg.x * 0.5, 1.0, sg.y * 0.5)), Rf = reflect(I, N); float F = 0.06 + 0.94 * pow(1.0 - clamp(-dot(I, N), 0.0, 1.0), 4.0);
-diffuseColor.rgb += caus(vP * 0.7, uSeaT * 0.9) * vec3(0.10, 0.24, 0.22) * (1.0 - smoothstep(0.5, 8.0, d));
+diffuseColor.rgb += (1.0 - la.g) * caus(vP * 0.7, uSeaT * 0.9) * vec3(0.10, 0.24, 0.22) * (1.0 - smoothstep(0.5, 8.0, d));
 if (uMirK > 0.5) { vec3 R0 = reflect(I, vec3(0.0, 1.0, 0.0)); diffuseColor.rgb = mix(diffuseColor.rgb, mir(vP + R0.xz * (1.5 / max(R0.y, 0.2)), sg * 0.035, 0.002) * vec3(0.62, 0.86, 1.05), clamp(0.2 + F, 0.0, 0.7)); }
 diffuseColor.rgb += vec3(0.75, 0.85, 1.0) * pow(max(dot(Rf, normalize(vec3(-22.0, 30.0, 10.0))), 0.0), 160.0) * 0.5;` : ''}`); };
     const sm = new T.Mesh(new T.PlaneGeometry(900, 900), sea); sm.rotation.x = -PI / 2; sm.position.y = -1.5; scene.add(sm);
