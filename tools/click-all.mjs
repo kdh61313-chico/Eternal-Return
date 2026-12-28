@@ -1,0 +1,7 @@
+// 캐릭터 화면에서 모든 캐릭터를 눌러 이름, 스킬, 능력 막대가 바뀌는지 본다. npx vite preview --port 4173 을 켜 두고 실행한다.
+import { createRequire } from 'module'; const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
+const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1280, height: 720 } }); let bad = 0; const no = m => { bad++; console.log('오류', m); }; p.on('pageerror', e => no(e.message));
+await p.goto('http://localhost:4173/'); await p.waitForSelector('.go1', { timeout: 60000 }); await p.click('.hbar nav button:has-text("캐릭터")'); await p.waitForSelector('.pick button');
+const names = await p.$$eval('.pick button b', q => q.map(x => x.textContent));
+for (const n of names) { const r = await p.evaluate(n => { const f = [...document.querySelectorAll('.pick button')].find(x => x.querySelector('b').textContent === n); f.click(); const k = '.whois '; return [document.querySelector(k + 'h1').textContent, document.querySelectorAll(k + '.pow i.f').length, document.querySelectorAll('.skrow .sic').length, document.querySelectorAll('.rtc').length, document.querySelector(k + '.skd p').textContent.length]; }, n); if (r[0] !== n || r[1] < 4 || r[2] !== 6 || r[3] < 3 || r[4] < 5) no(`${n}: ${r}`); await p.waitForTimeout(60); }
+console.log(`${names.length}명 확인, 문제 ${bad}건`); await b.close(); process.exit(bad ? 1 : 0);
