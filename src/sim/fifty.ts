@@ -1,4 +1,4 @@
-// 3.1에서 온 열 명: 오틸리아(달밤의 사냥꾼), 엘리아스(오르간 연주자), 파티마(찻집 주인), 토르벤(벌목꾼), 자밀라(향신료 상인), 베니토(이발사), 하루카(우산 장인), 그레타(광부), 아실(거울 장인), 이네스(활자공)
+// 3.1에서 온 열 명: 오틸리아(달밤의 사냥꾼), 엘리아스(오르간 연주자), 파티마(찻집 주인), 토르벤(벌목꾼), 자밀라(향신료 상인), 베니토(이발사), 하루카(우산 장인), 그레타(광부), 아실(거울 장인), 이네스(활자공). 4.2에서 온 두 명: 미렐라(문신사), 콘라드(의장대 기수)
 import type { Actor, Beast, Sim, Unit, Zone } from './sim.ts'; import type { Key } from './data.ts'; import { dist, type Vec } from './world.ts'; import type { Ctx } from './six.ts';
 type Out = false | { cd?: number; turn?: boolean };
 const big = (u: Unit) => u.kind === 'beast' && (u as Beast).type >= 3;
@@ -40,8 +40,19 @@ export function markFifty(s: Sim, a: Actor, u: Unit) {
   if (c === 40) { a.scrap = Math.min(5, ((a.beatAt ?? 0) > s.t ? a.scrap ?? 0 : 0) + 1); a.beatAt = s.t + 6; chase(s, a, u); }
   if (c === 41 && mark(s, a, u, 3, 5) >= 3) { a.marks!.delete(u.uid); fx(s, 'chord', u, { r: 1.8 }); s.hit(a, u, 24 + a.level * 7 + A * 0.32, true, 'light'); s.add(u, 'slow', 0.4, 1.2); }
   if (c === 44) mark(s, a, u, 3, 4);
+  if (c === 50) inked(s, a, u);
   if (c === 47) s.giveShield(a, 14 + a.level * 4 + a.maxHp * 0.022, 3);
 }
+/** 미렐라: 그림이 세 겹이 되면 피어난다 */
+function inked(s: Sim, a: Actor, u: Unit) { if (!u.alive || mark(s, a, u, 3, 6) < 3) return; a.marks!.delete(u.uid); fx(s, 'inkbloom', u, { r: 1.8 }); s.hit(a, u, 20 + a.level * 6 + a.stats.atk * 0.27, true, 'light'); s.heal(a, (10 + a.level * 3 + a.stats.atk * 0.09) * (u.kind === 'actor' ? 1 : 0.5)); }
+/** 미렐라의 뱀: 보이는 적을 향해 몸을 틀며 기어가다 처음 닿은 적을 문다 */
+function serpent(s: Sim, a: Actor, ang: number, bite: (u: Unit) => void) {
+  const z = zone(s, a, 'serpent', step(a, ang, 1), 0.95, 2.6); let g = ang;
+  const go = () => { if (!a.alive || z.until <= s.t) { z.until = 0; return; } const q = near(s, a, z, 7).filter(u => Math.cos(to(z, u) - g) > -0.2)[0]; if (q) { const d = Math.atan2(Math.sin(to(z, q) - g), Math.cos(to(z, q) - g)); g += Math.max(-0.16, Math.min(0.16, d)); } z.x += Math.sin(g) * 0.36; z.z += Math.cos(g) * 0.36; const u = [...s.foes(a.team)].find(o => dist(o, z) < 0.95 + o.radius); if (u) { z.until = 0; bite(u); return; } s.later(0.05, go); };
+  s.later(0.05, go);
+}
+/** 콘라드: 걸은 거리만큼 박자가 쌓인다. 매 순간 부른다 */
+export function marchFifty(s: Sim) { for (const a of s.actors) if (a.lo.char === 51) { const o = a.pace, d = o ? dist(o, a) : 0; a.pace = { x: a.x, z: a.z }; if (a.alive && d < 1.5) a.scrap = Math.min(100, (a.scrap ?? 0) + d * 3.4); } }
 /** 기본 공격이 맞았을 때 */
 export function basicFifty(s: Sim, a: Actor, u: Unit) {
   const c = a.lo.char, A = a.stats.atk;
@@ -50,6 +61,7 @@ export function basicFifty(s: Sim, a: Actor, u: Unit) {
   if (c === 43 && mark(s, a, u, 3, 5) >= 3) { a.marks!.delete(u.uid); fx(s, 'split', u, { r: 1.4 }); s.hit(a, u, 14 + a.level * 4 + (big(u) ? 40 : u.maxHp * 0.045), true, 'heavy'); }
   if (c === 45 && behind(a, u)) { mark(s, a, u, 1, 3); fx(s, 'nick', u, { r: 1 }); for (let i = 1; i < 4; i++) s.later(i * 0.8, () => { if (a.alive && u.alive) s.hit(a, u, 5 + a.level * 1.6 + A * 0.07, true, 'burn'); }); }
   if (c === 46) { a.beat = (a.beat ?? 0) + 1; if (a.beat >= 4) { a.beat = 0; fx(s, 'drops', u, { r: 3 }); for (const o of near(s, a, u, 3.2)) if (o !== u) s.hit(a, o, 12 + a.level * 4 + A * 0.4, false, 'light'); } }
+  if (c === 51 && (a.scrap ?? 0) >= 100) { a.scrap = 0; const g = to(a, u), v = 12 + a.level * 4 + A * 0.26; fx(s, 'lunge', a, { ang: g, r: 5.4 }); for (const o of [...s.foes(a.team)]) if (s.inLine({ x: a.x, z: a.z } as Actor, g, 5.4, 1.5, o)) s.hit(a, o, v, true, 'heavy'); s.giveShield(a, 16 + a.level * 5 + a.maxHp * 0.02, 3); }
   if (c === 49 && (a.scrap ?? 0) >= 3) { a.scrap = 0; fx(s, 'word', u, { r: 1.5 }); s.hit(a, u, 26 + a.level * 8 + A * 0.4, true, 'heavy'); s.add(u, 'root', 1, 0.45); }
 }
 const warm = (s: Sim, m: Actor, v: number) => { s.heal(m, v); for (let i = 1; i < 4; i++) s.later(i, () => { if (m.alive) s.heal(m, 4 + m.level * 1.2); }); if (m.lo.char === 42) { m.beat = 1; m.beatAt = s.t + 5; } };
@@ -112,6 +124,20 @@ export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): O
     if (k === 'E') { if (rooted) return false; const z = glasses().filter(q => dist(q, a) < 11 && dist(q, a) > 1.5 && s.inArc(a, ang, 11, 0.6, asUnit(q))).sort((x, y) => dist(y, a) - dist(x, a))[0]; if (z) { const L = dist(z, a), g = to(a, z); fx(s, 'gleam', a, { tx: +z.x.toFixed(1), tz: +z.z.toFixed(1) }); a.dash = { dx: Math.sin(g), dz: Math.cos(g), left: Math.max(0.5, L - 1), sp: 34, hits: new Set() }; s.giveShield(a, n(36, 54, 72, 90, 108) + A * 0.2, 2); return { turn: false }; } dash(5, 22); return {}; }
     const p = at(9.5); s.tele(a, 'circle', p, 0, 0, 4.6, 0.7); s.noise(p, '유리 깨지는 소리', a.team); const l = glasses(); for (const z of l) s.tele(a, 'circle', z, 0, 0, 3, 0.7); s.later(0.7, () => { if (!a.alive) return; const got = new Set<number>(), v = n(165, 255, 345) + A * 0.78, blow = (q: Vec, r: number, m: number) => { fx(s, 'myriad', q, { r }); for (const u of [...s.foes(a.team)]) if (!got.has(u.uid) && dist(u, q) < r + u.radius) { got.add(u.uid); s.hit(a, u, v * m * (marksOf(s, a, u) ? 1.15 : 1), true, 'light'); if (u.alive) s.add(u, 'slow', 0.5, 1.6); s.onSkillHit(a, u); } }; blow(p, 4.6, 1); for (const z of l) if (z.until > s.t) { z.until = 0; blow({ x: z.x, z: z.z }, 3, 0.75); } }); return {};
   }
+  if (ch === 50) {
+    if (k === 'Q') { const v = n(44, 65, 86, 107, 128) + A * 0.36, got = new Map<number, number>(); for (const d of [-1, 1]) s.shoot(a, ang + d * 0.055, { sp: 31, range: 10, r: 0.6, look: 'swallow', onHit: u => { const m = got.get(u.uid) ?? 0; got.set(u.uid, m + 1); s.hit(a, u, v * (m ? 0.6 : 1), true, 'light'); s.onSkillHit(a, u); } }); return {}; }
+    if (k === 'W') { const v = n(62, 92, 122, 152, 182) + A * 0.48; fx(s, 'uncoil', a, { ang, r: 1.6 }); serpent(s, a, ang, u => { fx(s, 'snakebite', u, { r: 1.5 }); s.hit(a, u, v, true, 'cut'); s.add(u, 'root', 1, n(0.8, 0.9, 1, 1.1, 1.2)); s.onSkillHit(a, u); }); return {}; }
+    if (k === 'E') { if (rooted) return false; fx(s, 'flutter', a, { ang, r: 2.3 }); const z = zone(s, a, 'butterflies', here, 2.3, 2); void z; s.add(a, 'dr', 0.35, 0.5); dash(5.6, 19, undefined, true); s.area(a, u => dist(u, here) < 2.3 + u.radius, n(36, 54, 72, 90, 108) + A * 0.26, undefined, 'light'); return {}; }
+    s.tele(a, 'line', here, ang, 11, 3.6, 0.6); s.noise(a, '범의 울음', a.team); s.later(0.6, () => { if (!a.alive) return; fx(s, 'tigerink', here, { ang, r: 11 }); s.area(a, u => s.inLine(from, ang, 11, 3.6, u), n(150, 235, 320) + A * 0.72, u => { s.shove(u, sin, cos, 1.8); s.add(u, 'stun', 1, 0.6); inked(s, a, u); inked(s, a, u); }, 'heavy'); }); return {};
+  }
+  if (ch === 51) {
+    if (k === 'Q') { fx(s, 'flagsweep', a, { ang, r: 4 }); s.area(a, u => s.inArc(a, ang, 4, 1.15, u), n(27, 41, 55, 69, 83) + A * 0.22, undefined, 'heavy'); s.later(0.32, () => { if (!a.alive) return; const p = { x: a.x, z: a.z } as Actor; fx(s, 'lunge', p, { ang, r: 6.2 }); s.area(a, u => s.inLine(p, ang, 6.2, 1.8, u), n(32, 48, 64, 80, 96) + A * 0.27, u => s.add(u, 'slow', 0.35, 1.4), 'heavy'); }); return {}; }
+    if (k === 'W') { const p = s.world.nearestOpen(at(6)); s.tele(a, 'circle', p, 0, 0, 2.6, 0.3); s.later(0.3, () => { if (!a.alive) return; for (const z of mine(s, a, 'banner')) z.until = 0; const z = zone(s, a, 'banner', p, 4.5, 8, n(0.07, 0.085, 0.1, 0.115, 0.13)); z.st = lv; fx(s, 'plantflag', p, { r: 2.6 }); s.area(a, u => dist(u, p) < 2.6 + u.radius, n(34, 52, 70, 88, 106) + A * 0.26, u => s.add(u, 'slow', 0.3, 1.2), 'heavy'); }); return {}; }
+    if (k === 'E') { if (rooted) return false; s.add(a, 'haste', n(0.32, 0.35, 0.38, 0.41, 0.44), 2); s.giveShield(a, n(36, 52, 68, 84, 100) + a.maxHp * 0.035, 2.5); fx(s, 'doubletime', a, { uid: a.uid, r: 1.6 }); const v = n(36, 54, 72, 90, 108) + A * 0.28, end = s.t + 2; const run = () => { if (!a.alive || s.t > end || s.has(a, 'stun')) return; const u = near(s, a, a, 1.1)[0]; if (u) { const g = to(a, u); a.dir = g; fx(s, 'bump', u, { ang: g, r: 1.8 }); s.hit(a, u, v, true, 'heavy'); s.shove(u, Math.sin(g), Math.cos(g), 2.2); s.add(u, 'stun', 1, 0.65); s.onSkillHit(a, u); return; } s.later(0.1, run); }; s.later(0.1, run); return { turn: false }; }
+    const o = step(here, ang, -2.4), z = zone(s, a, 'honorguard', o, 3, 1.6), hit = new Set<number>(), kept = new Set<number>(), v = n(125, 190, 255) + A * 0.5; z.face = ang; s.tele(a, 'line', here, ang, 13, 6, 0.4); s.noise(a, '행진곡', a.team); fx(s, 'fanfare', a, { ang, r: 3 });
+    const go = (i: number) => { if (z.until <= s.t || i > 26) { z.until = 0; return; } if (i > 5) { z.x += sin * 0.72; z.z += cos * 0.72; } const box = (u: Vec) => { const x = u.x - z.x, y = u.z - z.z; return Math.abs(x * sin + y * cos) < 1.3 && Math.abs(x * cos - y * sin) < 3.2; };
+      if (i > 5) { for (const u of [...s.foes(a.team)]) if (!hit.has(u.uid) && box(u)) { hit.add(u.uid); s.hit(a, u, v, true, 'heavy'); if (u.alive) { s.shove(u, sin, cos, 3); s.add(u, 'slow', 0.4, 1.6); } s.onSkillHit(a, u); } for (const m of s.mates(a)) if (!kept.has(m.uid) && box(m)) { kept.add(m.uid); s.giveShield(m, n(80, 130, 180) + A * 0.3, 3.5); } } s.later(0.05, () => go(i + 1)); }; go(0); return {};
+  }
   // 이네스
   letter(a);
   if (k === 'Q') { const v = n(28, 42, 56, 70, 84) + A * 0.25; for (let i = 0; i < 3; i++) s.later(i * 0.1, () => { if (a.alive) s.shoot(a, ang, { sp: 34, range: 10, r: 0.5, look: 'type', onHit: u => { s.hit(a, u, v, true, 'cut'); if (!i) s.onSkillHit(a, u); } }); }); return {}; }
@@ -156,6 +182,10 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
   if (w === 105) arc('glasscut', 4.6, 0.5, dm(58, 0.56), u => { mark(s, a, u, 1, 3); s.add(u, 'slow', 0.25, 1); }, 'cut');
   if (w === 106) drop('press', 9.5, 2.5, 0.5, dm(68, 0.62), u => s.add(u, 'slow', 0.25, 1));
   if (w === 107) { if (!one('word', 8.5, dm(52, 0.52), u => s.add(u, 'slow', 0.45, 1.5))) return false; letter(a); }
+  if (w === 108) { const u = near(s, a, a, 8)[0]; if (!u) return false; a.dir = to(a, u); for (let i = 0; i < 5; i++) s.later(0.04 + i * 0.09, () => { if (!a.alive || !u.alive) return; fx(s, 'prick', u, { r: 1, f: i }); s.hit(a, u, dm(4, 0.13) * 0.62, true, 'cut'); if (i === 4) { s.add(u, 'slow', 0.35, 1.4); s.onSkillHit(a, u); } }); }
+  if (w === 109) drop('inkspill', 9, 2.7, 0.45, dm(62, 0.58), u => s.add(u, 'slow', 0.4, 1.5), 'light');
+  if (w === 110) { s.tele(a, 'line', here, ang, 7.5, 1.4, 0.22); s.later(0.22, () => { if (!a.alive) return; fx(s, 'lunge', here, { ang, r: 7.5 }); s.area(a, u => s.inLine(here as Actor, ang, 7.5, 1.4, u), dm(48, 0.46), u => s.add(u, 'stun', 1, 0.6), 'heavy'); }); }
+  if (w === 111) { arc('salute', 3.8, 0.9, dm(46, 0.46), undefined, 'cut'); s.add(a, 'swift', 0.35, 3); a.atkAt = Math.min(a.atkAt, s.t + 0.15); }
   return {};
 }
 
@@ -167,6 +197,8 @@ export function zoneFifty(s: Sim, z: Zone) {
   if (z.look === 'warmth') { for (const u of foes()) s.add(u, 'slow', 0.28, 0.4); for (const m of s.mates(a)) if (dist(m, z) < z.r) { s.add(m, 'dr', 0.16, 0.4); if (sec) s.heal(m, v); } }
   if (z.look === 'spice') { for (const u of foes()) s.add(u, 'slow', 0.25, 0.4); if (half) for (const u of foes()) { s.hit(a, u, v, true, 'burn'); if (sec) s.onSkillHit(a, u); } }
   if (z.look === 'sirocco') { z.x += (z.vx ?? 0) * 0.25; z.z += (z.vz ?? 0) * 0.25; for (const u of foes()) { pull(s, u, z, 0.9, 0.8); if (half) { s.hit(a, u, v * (1 + marksOf(s, a, u) * 0.15), true, 'burn'); s.onSkillHit(a, u); } } }
+  if (z.look === 'butterflies') for (const u of foes()) s.add(u, 'slow', 0.35, 0.4);
+  if (z.look === 'banner') { for (const m of s.mates(a)) if (dist(m, z) < z.r) { s.add(m, 'dr', v, 0.4); s.add(m, 'swift', 0.14 + (z.st ?? 0) * 0.02, 0.4); } if (dist(a, z) < z.r) a.scrap = Math.min(100, (a.scrap ?? 0) + 3); }
   if (z.look === 'rubblebed') for (const u of foes()) s.add(u, 'slow', 0.4, 0.4);
 }
 /** 자밀라의 화끈거림. 1초마다 한 번 부른다 */
@@ -186,6 +218,8 @@ export function botFifty(s: Sim, a: Actor, u: Unit, q: number, foe: boolean, ult
   if (ch === 46) return (ult && q < 10 && c('R', 0.7)) || (q < 9.3 && c('Q', q / 32)) || (foe && q < 6 && hurt < 0.75 && c('W')) || (foe && q < 3 && aim('E', back));
   if (ch === 47) return (ult && q < 8.8 && c('R', 0.85)) || (q < 6.8 && c('Q', 0.3)) || (q < 3.6 && c('W')) || (foe && q > 2.4 && q < 7 && c('E', 0.45));
   if (ch === 48) return (ult && q < 10 && c('R', 0.7)) || (q < 8.4 && mine(s, a, 'looking').length < 2 && aim('W', { x: a.x + (u.x - a.x) * 0.5, z: a.z + (u.z - a.z) * 0.5 })) || (q < 9.6 && c('Q', q / 34)) || (foe && q < 3 && aim('E', back));
+  if (ch === 50) return (ult && q < 10.4 && c('R', 0.6)) || (q < 8 && c('W', q / 14)) || (q < 9.5 && c('Q', q / 31)) || (foe && q < 3.2 && aim('E', back));
+  if (ch === 51) return (ult && q < 9.5 && c('R', 0.55 + q / 22)) || (q < 4.5 && !mine(s, a, 'banner').length && aim('W', { x: a.x + (u.x - a.x) * 0.6, z: a.z + (u.z - a.z) * 0.6 })) || (foe && q > 2.2 && q < 8 && c('E')) || (q < 4.4 && c('Q', 0.15));
   return (ult && q < 11 && c('R', 0.65)) || (q < 9.6 && c('Q', q / 34)) || (q < 9 && c('W', 0.45)) || (foe && q < 3.4 && aim('E', back));
 }
 export function fleeFifty(s: Sim, a: Actor, u: Unit, q: number, c: C, away2: (k: Key) => boolean): boolean {
@@ -197,9 +231,10 @@ export function fleeFifty(s: Sim, a: Actor, u: Unit, q: number, c: C, away2: (k:
   if (ch === 45) return (q < 7 && c('W', 0.35));
   if (ch === 46) return (q < 6 && c('W')) || away2('E');
   if (ch === 47) return (q < 3.6 && c('W')) || away2('E');
+  if (ch === 51) return c('E') || (q < 4 && c('Q', 0.1));
   return away2('E') || (q < 6 && c('W', 0.3));
 }
-const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4];
-export const reachFifty = (w: number) => REACH[w - 80], leadFifty = (w: number) => w === 88 || w === 95 || w === 106 ? 0.48 : w === 80 || w === 99 ? 0.25 : w === 84 || w === 89 || w === 93 || w === 101 ? 0.25 : 0.1;
+const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4, 7.8, 9.3, 7.2, 3.7];
+export const reachFifty = (w: number) => REACH[w - 80], leadFifty = (w: number) => w === 88 || w === 95 || w === 106 || w === 109 ? 0.48 : w === 80 || w === 99 || w === 110 ? 0.25 : w === 84 || w === 89 || w === 93 || w === 101 ? 0.25 : 0.1;
 /** 회복이나 보호막이 큰 무기는 다쳤을 때만 */
 export const saveFifty = (w: number) => w === 91 || w === 94 || w === 87;
