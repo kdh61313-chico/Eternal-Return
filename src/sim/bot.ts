@@ -1,7 +1,7 @@
 import { botEight, fleeEight } from './eight.ts'; import { botTen, fleeTen } from './ten.ts'; import { botTri, fleeTri } from './tri.ts'; import { botFifty, fleeFifty } from './fifty.ts';
 import { botSix, botWeapon, fleeSix } from './six.ts';
 import * as D from './data.ts';
-import { CENTER, CHARS, DISTRICTS, ITEMS, type Key } from './data.ts';
+import { PERKS, CENTER, CHARS, DISTRICTS, ITEMS, type Key } from './data.ts';
 import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { modeGoal } from './modes.ts';
 import { surfOf, dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
@@ -119,6 +119,7 @@ export function think(s: Sim, a: Actor) {
     if (ob.kind === 'star' && ob.state === 'soon' && ob.at - s.t < 3 && dist(ob, a) < 8) return go({ x: ob.x + (a.x > ob.x ? 9 : -9), z: ob.z }, '피하기');
     if (strong) { if (ob.state === 'beast') { const bt = s.beasts.find(x => x.uid === ob.uid); if (bt && dist(a, bt) < 14) { b.goal = '거대 짐승'; use(s, a, bt); if (a.order.t !== 'atk') s.command(a, { c: 'atk', uid: bt.uid }); return; } } if (dist(a, ob) > 3.5) return go(ob, '목표'); if (ob.state !== 'beast') return; } }
   // 구역 사건: 짐 꾸러미가 흩어지거나 보관함이 다시 찬 곳이 가까우면 들른다
+  if (s.rule === 'std' && calm && s.t - a.hurtAt > 4 && a.hp < a.maxHp * 0.6 && !((b.dull ?? 0) & 16)) { let c: { x: number; z: number } | null = null, cl = 26; s.world.halls.forEach((q, i) => { const l = dist(q, a); if (l < cl && s.perkAt[i] <= s.t && PERKS[q.type].k === 'heal' && !doomed(q.d) && !s.frozen[q.d] && q.furn[0]) { cl = l; c = { x: q.furn[0].x, z: q.furn[0].z + q.furn[0].h / 2 + 0.9 }; } }); if (c) { if (dist(c, a) < 1) return; return go(c, '건물에서 쉬기'); } }
   if (s.happen?.on && s.happen.k === 'spring' && a.hp < a.maxHp * 0.65 && s.t - a.hurtAt > 4) { const z = s.zones.find(q => q.look === 'spring'); if (z && dist(z, a) < 34 && dist(z, a) > 3) return go(z, '샘'); }
   if (s.happen && s.happen.k !== 'market' && need.size && a.hp > a.maxHp * 0.6 && !leader && !doomed(s.happen.d)) { const h = s.happen, c = districtCenter(h.d), z = h.on ? s.zones.filter(q => h.ids.includes(q.id) && q.items?.length).sort((x, y) => dist(x, a) - dist(y, a))[0] : undefined; if (z && dist(z, a) < 60) return use2(s, a, 100000 + z.id, '사건'); if (!h.on && h.at - s.t < 20 && dist(c, a) < 55 && here !== h.d && b.style !== 1) return go(h.d === CENTER ? { x: 0, z: 13 } : c, '사건'); }
   // 파밍

@@ -1,5 +1,5 @@
 import { lanes } from '../src/sim/layout.ts';
-import assert from 'node:assert/strict'; import { Sim, type Actor } from '../src/sim/sim.ts'; import { fill, defaultLoadout } from '../src/sim/setup.ts'; import { Rng, districtAt, districtCenter, dist } from '../src/sim/world.ts'; import { type Rule, LAMPS, CENTER } from '../src/sim/data.ts'; import { CHARS, DISTRICTS, ITEMS, LINES, MATS, COMP, chain, rawOf, lineMats, planRoute, LEG_HEART, type Key, type Mode , WAVES, WAVE_GATES, NIGHT_CARD } from '../src/sim/data.ts'; import { CARDS, CARD_AT, HAPPEN_AT, taskHit, takeCard } from '../src/sim/extra.ts'; import { beat, beats } from '../src/sim/six.ts'; import { makeView, Differ } from '../src/sim/view.ts'; import { Client, Host, cleanLoadout, VERSION } from '../src/net/session.ts'; import type { Conn, Transport } from '../src/net/transport.ts';
+import assert from 'node:assert/strict'; import { Sim, type Actor } from '../src/sim/sim.ts'; import { fill, defaultLoadout } from '../src/sim/setup.ts'; import { Rng, districtAt, districtCenter, dist } from '../src/sim/world.ts'; import { PERKS, HALLS, type Rule, LAMPS, CENTER } from '../src/sim/data.ts'; import { CHARS, DISTRICTS, ITEMS, LINES, MATS, COMP, chain, rawOf, lineMats, planRoute, LEG_HEART, type Key, type Mode , WAVES, WAVE_GATES, NIGHT_CARD } from '../src/sim/data.ts'; import { CARDS, CARD_AT, HAPPEN_AT, taskHit, takeCard } from '../src/sim/extra.ts'; import { beat, beats } from '../src/sim/six.ts'; import { makeView, Differ } from '../src/sim/view.ts'; import { Client, Host, cleanLoadout, VERSION } from '../src/net/session.ts'; import type { Conn, Transport } from '../src/net/transport.ts';
 /** 인자로 조각 번호와 조각 수를 주면 나눠 돌릴 수 있다: rules.ts 0 3 */
 const [PART, PARTS] = [Number(process.argv[2] ?? 0), Number(process.argv[3] ?? 1)]; let seq = 0;
 let n = 0; const ok = async (name: string, f: () => void | Promise<void>) => { if (seq++ % PARTS !== PART) return; try { await f(); n++; console.log('통과', name); } catch (e) { console.log('실패', name, e); process.exitCode = 1; } };
@@ -177,5 +177,12 @@ await ok('대표 건물: 구역마다 하나씩 있고, 처음 들를 때만 도
   const s = mk('solo', 8), a = s.actors[0]; s.beasts = []; for (const q of s.actors) { q.bot = null; q.alive = q === a || q === s.actors[1]; } assert.deepEqual(s.marks.map(b => b.d).sort((x, y) => x - y), [...Array(12).keys()]);
   const at = (b: { x: number; z: number }) => { for (let i = 0; i < 32; i++) { const p = { x: b.x + Math.sin(i / 5) * 5.4, z: b.z + Math.cos(i / 5) * 5.4 }; if (s.world.openAt(p.x, p.z)) return p; } throw new Error('둘레가 막힘'); };
   s.events = []; for (const b of s.marks) { put(s, a, at(b)); run(s, 1.1); run(s, 1.1); } const l = s.events.filter(e => e.k === 'stamp') as any[]; assert.equal(l.length, 12); assert.deepEqual(l.filter(e => e.more).map(e => e.n), [4, 8, 12]);
+});
+await ok('건물의 쓸모: 가운데 가구 곁에 2초 머물면 한 번 얻고, 다시 생길 때까지 기다린다', () => {
+  assert.equal(PERKS.length, HALLS.length); const seen = new Set<string>();
+  for (const seed of [9, 10]) { const s = mk('solo', seed), a = s.actors[0], o = s.actors[1]; s.beasts = []; for (const q of s.actors) { q.bot = null; q.alive = q === a || q === o; }
+    for (const q of s.world.halls) { const f = q.furn[0]; assert.ok(f, '가구 없는 건물'); const at = s.world.nearestOpen({ x: f.x, z: f.z + f.h / 2 + 0.9 }), P = PERKS[q.type]; put(s, a, at); put(s, o, P.k === 'scan' ? s.world.nearestOpen({ x: q.x + 20, z: q.z }) : districtCenter((q.d + 6) % 12)); a.hp = a.maxHp * 0.5; a.combatAt = a.hurtAt = -99; s.events = [];
+      run(s, 1.2); assert.equal(s.events.filter(e => e.k === 'perk').length, 0); run(s, 1.6); assert.equal(s.events.filter(e => e.k === 'perk').length, 1, P.name); seen.add(P.k); if (P.k === 'heal') assert.ok(a.hp > a.maxHp * 0.62); if (P.k === 'scan') assert.ok(s.has(o, 'reveal')); run(s, 4); assert.equal(s.events.filter(e => e.k === 'perk').length, 1); } }
+  assert.equal(seen.size, 7);
 });
 console.log(`${n}개 통과`);

@@ -1,6 +1,6 @@
 // 판마다 달라지는 것들: 순간 카드, 하루 의뢰, 구역 사건
 import * as D from './data.ts';
-import { STAMP, CENTER, DISTRICTS, DT, type Stats } from './data.ts';
+import { STAMP, HALLS, PERKS, PERK_CD, PERK_WAIT, CENTER, DISTRICTS, DT, type Stats } from './data.ts';
 import type { Actor, Sim } from './sim.ts';
 import { dist, districtAt, districtCenter , type Vec } from './world.ts';
 
@@ -74,6 +74,12 @@ export const QUIRK_NAME = ['방울줄', '새 떼', '바람구멍', '화로', '�
 function landing(s: Sim, a: { x: number; z: number; dir: number }) { for (const l of [8, 8.6, 7.4, 9.2, 6.8, 6]) { const p = { x: a.x + Math.sin(a.dir) * l, z: a.z + Math.cos(a.dir) * l }; if (s.world.openAt(p.x, p.z) && dist(s.world.nearestOpen(p), p) < 0.1) return l; } return 0; }
 /** 대표 건물에 처음 들르면 도장을 찍고, 여러 개를 모으면 덤을 받는다 */
 function stampStep(s: Sim) { if (s.tick % 10 || s.rule !== 'std') return; for (const b of s.marks) for (const a of s.actors) { if (!a.alive || a.down || (a.stamps ?? 0) >> b.d & 1 || Math.abs(a.x - b.x) > 7 || Math.abs(a.z - b.z) > 7 || dist(a, b) > 7 || s.frozen[b.d]) continue; a.stamps = (a.stamps ?? 0) | 1 << b.d; let n = 0; for (let v = a.stamps; v; v &= v - 1) n++; const more = STAMP.at.includes(n) ? STAMP.bonus : 0; s.xp(a, STAMP.xp); a.sec += STAMP.sec + more; s.ev('stamp', a, { uid: a.uid, d: b.d, n, more }); } }
+/** 가운데 가구 곁인지 */
+export const atPerk = (s: Sim, a: { x: number; z: number }) => { const i = s.world.hallAt(a.x, a.z); return i >= 0 && s.world.halls[i].furn.some(f => ((a.x - f.x) / (f.w / 2 + 1.1)) ** 2 + ((a.z - f.z) / (f.h / 2 + 1.1)) ** 2 < 1.6) ? i : -1; };
+/** 건물의 쓸모: 싸우지 않을 때 가운데 가구 곁에 머물면 얻는다 */
+function perkStep(s: Sim) { if (s.tick % 10 || s.rule !== 'std') return; for (const a of s.actors) { if (!a.alive || a.down) { a.perk = 0; continue; } const i = atPerk(s, a); if (i < 0 || s.perkAt[i] > s.t || s.t - Math.max(a.combatAt, a.hurtAt) < 3) { a.perk = 0; continue; } const P = PERKS[s.world.halls[i].type]; if (P.k === 'heal' && a.hp > a.maxHp * 0.97) { a.perk = 0; continue; } a.perk = (a.perk ?? 0) + 0.5; if (a.perk < PERK_WAIT) continue; a.perk = 0; s.perkAt[i] = s.t + PERK_CD;
+  if (P.k === 'sec') a.sec += P.v; else if (P.k === 'heal') s.heal(a, a.maxHp * P.v); else if (P.k === 'xp') s.xp(a, P.v); else if (P.k === 'haste') s.add(a, 'haste', P.v, 8); else if (P.k === 'shield') s.giveShield(a, a.maxHp * P.v, 12); else if (P.k === 'smoke') s.add(a, 'smoke', 1, P.v); else for (const u of s.actors) if (u.alive && u.team !== a.team && dist(u, a) < P.v) s.add(u, 'reveal', 1, 4);
+  s.ev('perk', a, { uid: a.uid, p: s.world.halls[i].type }); } }
 function quirkStep(s: Sim) {
   if (s.tick % 4) return; const Q = s.world.quirks; for (const a of s.actors) if (a.alive && !a.down && a.z < 176) for (let i = 0; i < Q.length; i++) { const q = Q[i], dx = a.x - q.x, dz = a.z - q.z; if (dx > 3 || dx < -3 || dz > 3 || dz < -3 || s.frozen[q.d]) continue; const l = dx * dx + dz * dz;
     if (q.k === 3) { if (l < 9 && s.tick % 20 === 0 && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.015); continue; }
@@ -84,7 +90,7 @@ function quirkStep(s: Sim) {
     else if (q.k === 2) s.add(a, 'haste', 0.28, 2.2); else s.noise(q, q.k ? '새 떼' : '방울 소리', a.team, q.k ? 40 : 30);
     s.ev('quirk', q, { i, q: q.k, by: a.uid }); } }
 export function extraStep(s: Sim) {
-  quirkStep(s); stampStep(s);
+  quirkStep(s); stampStep(s); perkStep(s);
   const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
   if (s.rule === 'std') happenTick(s);
   if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
