@@ -1,5 +1,5 @@
 // 구역마다 다른 지붕 구조물과 간판, 불빛. 모두 건물 위나 벽에 붙어 있어 길과 충돌은 바뀌지 않는다.
-import * as T from 'three';
+import * as T from 'three'; import { lit } from './post.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng, type Block, type World } from '../sim/world.ts';
 import { cityMat } from './city.ts';
@@ -58,7 +58,7 @@ function street(k: Kit, l: { x: number; z: number; ry: number; d: number }[], qu
     k.add(cyl(0.3, 0.38, 0.26, 8), 0x2c2a2c, [0, 0.13, 0]); k.add(ring(0.31, 0.045, 14), a, [0, 0.27, 0], [PI / 2, 0, 0]); });
 }
 export function dress(scene: T.Scene, w: World, quality: number, lamps: { x: number; z: number; ry: number; d: number }[] = []) {
-  const glow = new T.MeshBasicMaterial({ vertexColors: true });
+  const glow = lit(new T.MeshBasicMaterial({ vertexColors: true }));
   { const k = new Kit(new Rng(7)); street(k, lamps, quality); if (k.solid.length) { const o = new T.Mesh(mergeGeometries(k.solid), cityMat(null, true)); o.castShadow = true; o.receiveShadow = true; scene.add(o); } }
   for (let d = 0; d < 12; d++) { const hs = w.blocks.filter(b => b.d === d && b.kind === 'house').sort((a, b) => b.w * b.h - a.w * a.h), k = new Kit(new Rng(d * 91 + 5)); hs.forEach((b, i) => { if (i > 1 && i % (quality ? 3 : 5) === 1) return; if (!quality && i > 7) return; k.on(b); LOOKS[d](k, i < 2); });
     for (const [l, m, sh] of [[k.solid, cityMat(null, true), true], [k.glow, glow, false]] as const) if (l.length) { const o = new T.Mesh(mergeGeometries(l), m); o.castShadow = o.receiveShadow = sh; scene.add(o); } }

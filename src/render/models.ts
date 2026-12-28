@@ -1,11 +1,11 @@
 // 스틸아워의 모든 모델. 기본 도형을 코드로 조립해 만든다.
-import * as T from 'three'; import { CHARS } from '../sim/data.ts';
+import * as T from 'three'; import { lit } from './post.ts'; import { CHARS } from '../sim/data.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { heroRig, hammerGeo, heroMat, type HeroAnim } from './hero.ts';
 
 const grad = (() => { const t = new T.DataTexture(new Uint8Array([118, 118, 118, 255, 172, 172, 172, 255, 226, 226, 226, 255, 255, 255, 255, 255]), 4, 1); t.minFilter = t.magFilter = T.LinearFilter; t.needsUpdate = true; return t; })();
-export const toon = new T.MeshToonMaterial({ vertexColors: true, gradientMap: grad });
-export const glow = new T.MeshBasicMaterial({ vertexColors: true });
+export const toon = new T.MeshToonMaterial({ vertexColors: true, gradientMap: grad }); toon.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += (vec3(0.2, 0.3, 0.42) + diffuseColor.rgb * 0.3) * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0) * 0.6;\n#include <opaque_fragment>'); };
+export const glow = lit(new T.MeshBasicMaterial({ vertexColors: true }));
 const ink = new T.MeshBasicMaterial({ color: 0x0c1a1f, side: T.BackSide }); ink.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = position + normal * 0.032;'); };
 
 export type P = { g: T.BufferGeometry; c: number; p?: [number, number, number]; r?: [number, number, number]; s?: [number, number, number] };

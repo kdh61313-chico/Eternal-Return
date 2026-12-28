@@ -63,7 +63,11 @@ export function heroMat(face?: { value: T.Vector2 }, ch = 0, dy = 0): T.MeshToon
         vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), tn = normalize(upV - normal * dot(upV, normal) + normal * (strand - 0.5) * 0.5); float th = dot(tn, normalize(vd + upV * 0.62)), ring = pow(max(0.0, 1.0 - th * th), 46.0) * smoothstep(0.1, 0.6, ndv); outgoingLight += hairK * (diffuseColor.rgb * 0.9 + 0.1) * smoothstep(0.35, 0.75, ring) * 0.55 * gl;
         vec3 rf = reflect(-vd, normal); float sky = smoothstep(-0.1, 0.12, rf.y) * 0.6 + smoothstep(0.45, 0.62, rf.y) * 0.5; outgoingLight *= mix(1.0, 0.62 + 0.62 * sky, metK); outgoingLight += skK * vec3(0.16, 0.045, 0.03) * smoothstep(0.75, 0.2, ndv) * 0.55;
         outgoingLight += diffuseColor.rgb * smoothstep(0.3, 0.62, sp) * gl * 0.5 + vec3(1.0, 0.95, 0.88) * smoothstep(0.74, 0.92, sp) * gl * 0.26; outgoingLight *= mix(1.0, 0.72 + 0.5 * smoothstep(-0.35, 0.75, normal.y), step(0.8, gl) * (1.0 - metK));
-        outgoingLight += vec3(0.5, 0.7, 0.95) * smoothstep(0.62, 0.86, 1.0 - ndv) * smoothstep(-0.2, 0.7, normal.y + normal.x * 0.4) * 0.5; outgoingLight += diffuseColor.rgb * uLift * (0.55 + 0.45 * ndv) + vec3(0.02, 0.026, 0.036) * uLift;\n#include <opaque_fragment>`);
+        
+        #if NUM_DIR_LIGHTS > 0
+        { vec3 L = directionalLights[0].direction; float nl = dot(normal, L), warmK = exp(-nl * nl * 9.0), back = pow(clamp(dot(vd, -normalize(L + normal * 0.5)), 0.0, 1.0), 3.0); outgoingLight += skK * vec3(0.42, 0.1, 0.05) * warmK * 0.22 * (0.4 + dot(directionalLights[0].color, vec3(0.2))); outgoingLight += (skK * vec3(0.9, 0.3, 0.16) + (hairK + cloK * 0.4) * diffuseColor.rgb) * back * directionalLights[0].color * 0.3; }
+        #endif
+        outgoingLight += (vec3(0.5, 0.7, 0.95) + diffuseColor.rgb * 0.5) * pow(1.0 - ndv, 4.0) * 0.35; outgoingLight += vec3(0.5, 0.7, 0.95) * smoothstep(0.62, 0.86, 1.0 - ndv) * smoothstep(-0.2, 0.7, normal.y + normal.x * 0.4) * 0.5; outgoingLight += diffuseColor.rgb * uLift * (0.55 + 0.45 * ndv) + vec3(0.02, 0.026, 0.036) * uLift;\n#include <opaque_fragment>`);
   }; m.customProgramCacheKey = () => (face ? 'heroF' : 'hero') + (dy ? 'D' : ''); return m;
 }
 const ink = new T.MeshBasicMaterial({ color: 0x0b1016, side: T.BackSide }); ink.onBeforeCompile = s => { s.vertexShader = 'attribute vec4 _sn;\n' + s.vertexShader.replace('#include <begin_vertex>', 'float kd = distance(cameraPosition, modelMatrix[3].xyz); vec3 transformed = position + _sn.xyz * clamp(kd * 0.0003, 0.0012, 0.0075);'); };

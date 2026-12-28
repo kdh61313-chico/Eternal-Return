@@ -1,5 +1,5 @@
 // 빈 마당과 골목의 바닥 장식, 그리고 구역마다 다른 공기. 모두 낮고 얇아 길과 충돌은 바뀌지 않는다.
-import * as T from 'three';
+import * as T from 'three'; import { lit } from './post.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Rng, districtAt, type World } from '../sim/world.ts';
 import { landAt, offRoad } from '../sim/layout.ts';
@@ -41,7 +41,7 @@ const SPOTS: ((k: Kit) => void)[] = [
   k => { hoop(k, 0.8, 0.13, 0x9c7c44, 0.05); for (let i = 0; i < 10; i++) { const a = i * PI / 5; k.add(box(0.22, 0.09, 0.24), 0x9c7c44, [Math.sin(a) * 0.98, 0.05, Math.cos(a) * 0.98], [0, a, 0]); } for (let i = 0; i < 3; i++) k.add(box(1.5, 0.05, 0.1), 0x84683c, [0, 0.045, 0], [0, i * PI / 3, 0]); k.add(cyl(0.2, 0.2, 0.1, 12), 0xc8a050, [0, 0.05, 0]); },
 ];
 export function groundDecor(scene: T.Scene, w: World, quality: number) {
-  const glow = new T.MeshBasicMaterial({ vertexColors: true }), rng = new Rng(311), spots: { x: number; z: number; d: number }[] = [], kits = SPOTS.map((_, d) => new Kit(new Rng(d * 53 + 9))), count = SPOTS.map(() => 0), max = quality ? 26 : 11;
+  const glow = lit(new T.MeshBasicMaterial({ vertexColors: true })), rng = new Rng(311), spots: { x: number; z: number; d: number }[] = [], kits = SPOTS.map((_, d) => new Kit(new Rng(d * 53 + 9))), count = SPOTS.map(() => 0), max = quality ? 26 : 11;
   const free = (x: number, z: number, R: number) => { for (let i = 0; i < 9; i++) { const a = i * PI / 4, q = i ? R : 0, X = x + Math.sin(a) * q, Z = z + Math.cos(a) * q; if (landAt(X, Z) < 1.2 || offRoad(X, Z) < 5.6 || w.blocked(X, Z)) return false; } return !w.bushes.some(b => Math.hypot(b.x - x, b.z - z) < b.r + R) && !w.halls.some(h => Math.abs(h.x - x) < Math.max(h.w, h.h) / 2 + R && Math.abs(h.z - z) < Math.max(h.w, h.h) / 2 + R) && !w.stations.some(s => Math.hypot(s.x - x, s.z - z) < 4.5) && !w.boxes.some(s => Math.hypot(s.x - x, s.z - z) < 1.6); };
   for (let i = 0; i < 9000; i++) { const x = rng.range(-150, 150), z = rng.range(-150, 150); if (landAt(x, z) < 2) continue; const d = districtAt(x, z); if (d < 0 || d >= SPOTS.length || count[d] >= max || Math.hypot(x, z) < 9 || spots.some(p => Math.hypot(p.x - x, p.z - z) < 7) || !free(x, z, d === 3 ? 1.3 : 2.3)) continue; spots.push({ x, z, d }); count[d]++; kits[d].at(x, z, rng.next() * PI * 2); SPOTS[d](kits[d]); }
   for (const k of kits) for (const [l, m] of [[k.solid, cityMat(null, true)], [k.glow, glow]] as const) if (l.length) { const o = new T.Mesh(mergeGeometries(l), m); o.receiveShadow = l === k.solid; scene.add(o); }

@@ -1,6 +1,6 @@
 // 들어갈 수 있는 건물과 보관함. 벽의 자리는 sim/world.ts 가 정하고, 여기서는 그 위에 모양을 입힌다.
 // 건물은 아랫벽·바닥·가구와, 안에 들어가면 걷히는 윗벽·지붕으로 나눈다.
-import * as T from 'three';
+import * as T from 'three'; import { lit } from './post.ts';
 import { DISTRICTS, HALLS, CHESTS, FLOORS } from '../sim/data.ts'; import type { FloorAt, HallAt, World } from '../sim/world.ts';
 import { cityMat } from './city.ts'; import { CENTER, FLOOR_THEME, RUG, WALL } from './interior.ts'; import { bake } from './models.ts';
 type V = [number, number, number]; type Part = Parameters<typeof bake>[0][number]; const PI = Math.PI, H = PI / 2;
@@ -121,7 +121,7 @@ function build(q: HallAt, w: World) {
   const G = new T.Group(), M = (l: Part[], m: T.Material, sh: boolean) => { const o = new T.Mesh(bake(l), m); o.castShadow = sh; o.receiveShadow = sh; return o; }, up = new T.Group(); G.position.set(q.x, 0, q.z); G.add(M(low, cityMat(null, true), true)); up.add(M(top, cityMat(null, true), true), M(glow, glowMat, false));
   for (const g of q.doors) if (g.side !== 2) { const o = new T.Mesh(new T.PlaneGeometry(4.4, 0.98), new T.MeshBasicMaterial({ map: sign(q.type, accent) })); const [sx, sz] = SIDE[g.side]; o.position.set(g.x - q.x + sx * 1.0, 3.95, g.z - q.z + sz * 1.0); o.rotation.order = 'YXZ'; o.rotation.y = g.side * H; o.rotation.x = -0.55; up.add(o); } G.add(up); return { g: G, up };
 }
-const glowMat = new T.MeshBasicMaterial({ vertexColors: true });
+const glowMat = lit(new T.MeshBasicMaterial({ vertexColors: true }));
 export class Halls {
   private list: { g: T.Group; up: T.Group; q: HallAt; k: number }[] = []; private kinds: { im: T.InstancedMesh; op: T.InstancedMesh }[] = []; open = new Set<number>(); private lamp = new T.PointLight(0xffc98a, 0, 17, 1.3); private key = ''; private fl: { g: T.Group; f: FloorAt }[] = []; 
   constructor(scene: T.Scene, private w: World) {
