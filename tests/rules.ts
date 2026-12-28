@@ -142,6 +142,12 @@ await ok('결투장: 무대 장치는 두 번째 판부터 겹치지 않게 나�
   s.gm.stage = 2; s.gm.cue = 0; put2(a, 0.5, 0); put2(b, -0.5, 0); run(s, 2); assert.ok(s.zones.some(z => z.look === 'encore'), '둘이 함께 서면 열리지 않는다'); put2(b, 9, 0); a.hp = a.maxHp * 0.5; const h = a.hp; run(s, 1.3); assert.ok(!s.zones.some(z => z.look === 'encore') && a.hp > h && a.shield > 0);
   s.gm.stage = 0; put2(a, 5, 0); put2(b, -5, 0); const za = a.z, zb = b.z; run(s, 1); assert.ok(Math.abs(a.z - za) > 0.2 && Math.abs((a.z - za) + (b.z - zb)) < 0.3); s.gm.stage = 1; s.gm.cue = 0; a.shield = 0; a.hp = a.maxHp; b.hp = b.maxHp; run(s, 1.5); assert.ok(a.hp < a.maxHp && b.hp < b.maxHp); void modeStep;
 });
+await ok('구역 사건: 행렬은 구역을 돌며 짐을 떨어뜨리고, 샘은 대기시간을 줄인다', () => {
+  for (const k of ['parade', 'spring'] as const) { const s = mk(); idle(s); s.beasts = []; const d = 3; s.happen = { k, d, at: s.t, end: s.t + 90, on: false, ids: [] }; run(s, 1); const z = s.zones.find(q => q.look === k)!; assert.ok(z); const x = z.x, y = z.z, a = s.actors[0];
+    if (k === 'parade') { run(s, 40); assert.ok(Math.hypot(z.x - x, z.z - y) > 0.5 || s.happen!.way); assert.ok(s.zones.filter(q => q.look === 'bag').length >= 3); assert.equal(districtAt(z.x, z.z), d); } else { a.x = z.x; a.z = z.z; a.cd.Q = s.t + 10; run(s, 5.2); assert.ok(a.cd.Q <= s.t + 0.6); }
+    run(s, 90); assert.equal(s.zones.filter(q => q.look === k || q.look === 'bag').length, 0); }
+});
+await ok('밤샘 경비: 풍각 수레는 곁의 짐승을 재촉하고, 절반 아래에서 한 번만 쥐를 쏟아낸다', () => { const s = game('night', 'solo'); for (const a of s.actors) a.bot = null; run(s, 13); s.beasts.length = 0; const c = s.gm.spot, b = s.spawnBeast(13, { x: c.x + 14, z: c.z }); b.hp = b.maxHp * 0.4; run(s, 0.2); assert.equal(s.beasts.filter(q => q.type === 0).length, 3); s.actors[0].hp = s.actors[0].maxHp; run(s, 3); assert.equal(s.beasts.filter(q => q.type === 0).length, 3); });
 await ok('밤샘 경비: 잿나방은 등불만 노리고, 풀무 두꺼비는 둘레의 짐승을 되살리고, 변덕은 정해진 파도에만 온다', async () => {
   const { TWIST_AT } = await import('../src/sim/modes.ts'); const s = game('night', 'solo'); for (const a of s.actors) a.bot = null; run(s, 13); s.beasts.length = 0; const c = s.gm.spot, a = s.actors[0]; const m = s.spawnBeast(11, { x: c.x + 9, z: c.z }); a.x = c.x + 7; a.z = c.z; m.target = a.uid; const hp = a.hp, core = s.gm.core; run(s, 7); assert.ok(s.gm.core < core && a.hp >= hp); m.alive = false;
   const t = s.spawnBeast(12, { x: c.x + 12, z: c.z }), d = s.spawnBeast(2, { x: c.x + 13, z: c.z }); d.hp = d.maxHp * 0.4; const h = d.hp; run(s, 1); assert.ok(d.hp > h); void t;

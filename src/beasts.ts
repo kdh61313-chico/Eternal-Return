@@ -3,8 +3,8 @@ export type Cry = 'idle' | 'warn' | 'bite' | 'hurt' | 'die';
 type Tone = (f: number, dur: number, type: OscillatorType, g: number, o?: { to?: number; at?: number; pan?: number; atk?: number }) => void;
 type Hiss = (dur: number, f: number, g: number, pan?: number, q?: number, type?: BiquadFilterType, at?: number) => void;
 /** 뽑아서 잰 크기를 고르게 맞추는 값. tools/beast-check.mjs로 잰다 */
-export const CRY_LEVEL: Record<number, number> = { 0: 1.7, 1: 1.5, 2: 1.1, 3: 1, 4: 1, 6: 1.15, 7: 0.62, 9: 1.15, 10: 0.9, 11: 1.8, 12: 1.1 };
-export const CRIES = [0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 12];
+export const CRY_LEVEL: Record<number, number> = { 0: 1.7, 1: 1.5, 2: 1.1, 3: 1, 4: 1, 6: 1.15, 7: 0.62, 9: 1.15, 10: 0.9, 11: 2.5, 12: 1.1, 13: 1 };
+export const CRIES = [0, 1, 2, 3, 4, 6, 7, 9, 10, 11, 12, 13];
 export function cry(type: number, c: Cry, G: number, pan: number, tone: Tone, hiss: Hiss) {
   const g = G * (CRY_LEVEL[type] ?? 1) * (c === 'hurt' ? 1.7 : c === 'bite' && type < 2 ? 1.6 : c === 'idle' ? 0.9 : 1), gears = (n: number, f: number, gap: number, k = 0.16, at = 0) => { for (let i = 0; i < n; i++) { hiss(0.016, f * (1 + (i % 2) * 0.25), g * k * 2.4, pan, 5, 'bandpass', at + i * gap); tone(f * 0.4, 0.014, 'square', g * k * 0.5, { at: at + i * gap, pan }); } };
   /** 목구멍 소리: 낮은 톱니파 둘을 살짝 어긋나게 겹치고 숨을 얹는다 */
@@ -32,6 +32,8 @@ export function cry(type: number, c: Cry, G: number, pan: number, tone: Tone, hi
       if (c === 'idle') flap(8, 0.05, 0.5); if (c === 'warn') { flap(14, 0.042, 0.7); tone(1240, 0.4, 'sine', g * 0.26, { to: 1760, atk: 0.12, pan }); } if (c === 'bite') { flap(3, 0.03, 0.8); tone(1900, 0.06, 'triangle', g * 0.35, { to: 900, pan }); } if (c === 'hurt') { tone(2100, 0.1, 'sine', g * 0.45, { to: 1300, pan }); flap(2, 0.03, 0.5); } if (c === 'die') { flap(6, 0.07, 0.6); tone(1500, 0.5, 'sine', g * 0.4, { to: 420, pan }); hiss(0.4, 3200, g * 0.35, pan, 0.8); } break; }
     case 12: // 풀무 두꺼비: 젖은 울음과 가죽 풀무의 바람
       if (c === 'idle') { throat(104, 0.22, 0.7, 78, 420); throat(112, 0.18, 0.55, 84, 420, 0.28); } if (c === 'warn') { throat(88, 0.5, 1, 140, 520); hiss(0.7, 700, g * 0.8, pan, 0.8, 'bandpass', 0.3); } if (c === 'bite') { hiss(0.12, 1200, g * 0.9, pan, 1); tone(120, 0.18, 'sine', g * 1.3, { to: 52, pan }); } if (c === 'hurt') throat(170, 0.2, 0.7, 104, 640); if (c === 'die') { throat(130, 0.7, 1, 48, 420); hiss(0.9, 560, g * 0.8, pan, 0.7, 'bandpass', 0.2); } break;
+    case 13: // 풍각 수레: 김이 새는 관과 삐걱대는 손잡이
+      if (c === 'idle') { horn(294, 0.24, 0.2); horn(370, 0.24, 0.2, 370, 0.26); horn(330, 0.3, 0.2, 330, 0.52); gears(4, 1100, 0.2, 0.3); } if (c === 'warn') { for (const [f, at] of [[196, 0], [247, 0.2], [294, 0.4], [392, 0.6]]) horn(f, 0.5, 0.36, f, at); hiss(0.9, 1400, g * 0.4, pan, 0.8); } if (c === 'bite') { horn(147, 0.4, 0.5, 139); tone(74, 0.35, 'sine', g * 1.4, { to: 40, pan }); } if (c === 'hurt') { tone(620, 0.16, 'triangle', g * 0.4, { to: 580, pan }); gears(2, 1300, 0.05, 0.4); } if (c === 'die') { for (const [f, at] of [[392, 0], [349, 0.25], [294, 0.5], [208, 0.8]]) horn(f, 0.6, 0.36, f * 0.86, at); hiss(1.2, 800, g * 0.6, pan, 0.7, 'bandpass', 0.5); } break;
     case 10: // 어긋난 곰: 배에서 끌어올린 포효와 되감기는 소리
       if (c === 'idle') { throat(66, 0.7, 0.85, 54, 380); hiss(0.5, 700, g * 0.4, pan, 0.7, 'bandpass', 0.6); } if (c === 'warn') { throat(92, 1.15, 1.25, 124, 560); throat(61, 1, 0.8, 80, 420, 0.06); tone(310, 0.5, 'square', g * 0.07, { to: 820, at: 0.75, pan }); } if (c === 'bite') { throat(112, 0.34, 1.15, 58, 520); tone(78, 0.3, 'sine', g * 1.5, { to: 32, pan }); } if (c === 'hurt') throat(150, 0.27, 0.75, 96, 640); if (c === 'die') { throat(118, 1.5, 1.15, 38, 460); for (let i = 0; i < 6; i++) tone(760 - i * 95, 0.05, 'square', g * 0.09, { at: 0.5 + i * (0.09 + i * 0.012), pan }); } break;
   }

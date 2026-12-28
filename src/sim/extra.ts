@@ -2,7 +2,7 @@
 import * as D from './data.ts';
 import { CENTER, DISTRICTS, DT, type Stats } from './data.ts';
 import type { Actor, Sim } from './sim.ts';
-import { dist, districtAt, districtCenter } from './world.ts';
+import { dist, districtAt, districtCenter , type Vec } from './world.ts';
 
 /** 순간 카드. 정해진 때마다 세 장이 나오고 한 장을 고른다. s 는 바로 붙는 능력치 */
 export interface Card { name: string; desc: string; kind: 0 | 1 | 2; s?: Partial<Stats> }
@@ -38,16 +38,26 @@ export function taskHit(s: Sim, a: Actor | null, k: TaskKind, d = -1) {
 function payTasks(s: Sim) { for (const a of s.actors) if (a.wait?.length && !a.reward && a.alive && !a.down) { a.wait.shift(); a.reward = { opts: TASK_OPTS, kind: 'task', until: s.t + 20 }; if (a.bot) s.later(0.6, () => s.pick(a, s.need(a).size > 2 ? 0 : s.t - a.combatAt < 8 ? 2 : 1)); } }
 
 /** 구역 사건. 45초 전에 알리고 90초 동안 이어진다 */
-export type EvKind = 'spill' | 'dark' | 'market';
-export interface Happen { k: EvKind; d: number; at: number; end: number; on: boolean; ids: number[] }
-export const HAPPEN: Record<EvKind, { name: string; desc: string }> = { spill: { name: '짐차 전복', desc: '부품이 든 짐 꾸러미가 길에 흩어집니다' }, dark: { name: '정전', desc: '그 구역에서는 시야가 크게 줄고, 보관함이 부품과 함께 다시 찹니다' }, market: { name: '덤 장날', desc: '그 구역의 가게가 40% 싸게 팝니다' } };
+export type EvKind = 'spill' | 'dark' | 'market' | 'parade' | 'spring';
+export interface Happen { k: EvKind; d: number; at: number; end: number; on: boolean; ids: number[]; way?: Vec[]; drop?: number }
+export const HAPPEN: Record<EvKind, { name: string; desc: string }> = { spill: { name: '짐차 전복', desc: '부품이 든 짐 꾸러미가 길에 흩어집니다' }, dark: { name: '정전', desc: '그 구역에서는 시야가 크게 줄고, 보관함이 부품과 함께 다시 찹니다' }, market: { name: '덤 장날', desc: '그 구역의 가게가 40% 싸게 팝니다' }, parade: { name: '태엽 행렬', desc: '장난감 수레가 구역을 돌며 12초마다 짐 꾸러미를 떨어뜨립니다' }, spring: { name: '되감는 샘', desc: '샘 곁에서는 스킬 대기시간이 두 배로 빨리 줄고 체력이 조금씩 찹니다' } };
+const KINDS: EvKind[] = ['spill', 'dark', 'market', 'parade', 'spring'], PARADE = 2.6;
+const bag = (s: Sim, h: Happen, p: Vec, items: number[]) => { const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items }); };
+/** 행렬은 길을 따라 구역을 돌고, 샘은 곁에 선 모두에게 똑같이 듣는다 */
+function happenTick(s: Sim) {
+  const h = s.happen; if (!h?.on) return;
+  if (h.k === 'parade') { const z = s.zones.find(q => q.look === 'parade'); if (!z) return; if (!h.way?.length) { const c = d2(s, h.d), a = s.xr.range(0, 6.28), p = s.world.nearestOpen({ x: c.x + Math.sin(a) * 13, z: c.z + Math.cos(a) * 13 }); h.way = s.world.path(z, p, d => d !== h.d); if (!h.way.length) h.way = [c]; } const p = h.way[0], L = dist(p, z), v = PARADE / 20; if (L <= v) { z.x = p.x; z.z = p.z; h.way.shift(); } else { z.x += (p.x - z.x) / L * v; z.z += (p.z - z.z) / L * v; z.face = Math.atan2(p.x - z.x, p.z - z.z); } if (s.t >= h.drop!) { h.drop = s.t + 12; bag(s, h, { x: z.x, z: z.z }, [D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8)]); s.ev('drop', z, {}); } }
+  if (h.k === 'spring' && s.tick % 10 === 0) { const z = s.zones.find(q => q.look === 'spring'); if (z) for (const a of s.actors) if (a.alive && !a.down && dist(a, z) < z.r) { for (const k in a.cd) if (a.cd[k as 'Q'] > s.t) a.cd[k as 'Q'] -= 0.5; if (s.t - a.hurtAt > 3) s.heal(a, a.maxHp * 0.01); } }
+}
 export const HAPPEN_AT = [180, 450, 700, 960, 1200, 1430], HAPPEN_LEN = 90;
 export const inHappen = (s: Sim, k: EvKind, d: number) => !!s.happen?.on && s.happen.k === k && s.happen.d === d;
 function happenStep(s: Sim) {
   const k = s.T.k, h = s.happen; if (h && s.t >= h.end || h && s.frozen[h.d]) { s.zones = s.zones.filter(z => !h.ids.includes(z.id)); s.happen = null; return; }
-  if (!h) { const at = HAPPEN_AT.findIndex((q, i) => i >= s.happenN && s.t >= q * k - 45); if (at < 0 || s.final >= 0) return; s.happenN = at + 1; const open = [...Array(13).keys()].filter(d => !s.frozen[d] && !s.cands.includes(d) && !s.objs.some(o => o.d === d && o.state !== 'done')); if (!open.length) return; let kind = s.xr.pick(['spill', 'dark', 'market'] as EvKind[]); const shops = open.filter(d => s.world.stations.some(q => q.d === d && (q.kind === 'tower' || q.kind === 'stall'))); if (kind === 'market' && !shops.length) kind = 'spill'; const d = s.xr.pick(kind === 'market' ? shops : open); s.happen = { k: kind, d, at: s.t + 45, end: s.t + 45 + HAPPEN_LEN, on: false, ids: [] }; s.ev('happen', districtCenter(d), { all: 1, kind, d }); return; }
+  if (!h) { const at = HAPPEN_AT.findIndex((q, i) => i >= s.happenN && s.t >= q * k - 45); if (at < 0 || s.final >= 0) return; s.happenN = at + 1; const open = [...Array(13).keys()].filter(d => !s.frozen[d] && !s.cands.includes(d) && !s.objs.some(o => o.d === d && o.state !== 'done')); if (!open.length) return; let kind = s.xr.pick(KINDS); const shops = open.filter(d => s.world.stations.some(q => q.d === d && (q.kind === 'tower' || q.kind === 'stall'))); if (kind === 'market' && !shops.length) kind = 'spill'; const d = s.xr.pick(kind === 'market' ? shops : open); s.happen = { k: kind, d, at: s.t + 45, end: s.t + 45 + HAPPEN_LEN, on: false, ids: [] }; s.ev('happen', districtCenter(d), { all: 1, kind, d }); return; }
   if (h.on || s.t < h.at) return; h.on = true; const c = d2(s, h.d); s.ev('happenup', c, { all: 1, kind: h.k, d: h.d });
   if (h.k === 'spill') for (let i = 0; i < 4 + s.size; i++) { let p = c; for (let n = 0; n < 12; n++) { const an = s.xr.range(0, 6.28), r = s.xr.range(4, 15), q = s.world.nearestOpen({ x: c.x + Math.sin(an) * r, z: c.z + Math.cos(an) * r }); if (districtAt(q.x, q.z) === h.d && s.world.hallAt(q.x, q.z, 0.5) < 0) { p = q; break; } } const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items: [D.COMP + s.xr.int(D.COMPS.length), D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8), D.CONS_AT + s.xr.int(3)] }); }
+  if (h.k === 'parade') { const id = s.uid++; h.ids.push(id); h.drop = s.t + 5; s.zones.push({ id, look: 'parade', x: c.x, z: c.z, r: 1.3, until: h.end, team: -1, src: 0, face: 0 }); }
+  if (h.k === 'spring') { const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'spring', x: c.x, z: c.z, r: 5.5, until: h.end, team: -1, src: 0 }); }
   if (h.k === 'dark') s.boxes.forEach((b, i) => { if (s.world.boxes[i].d === h.d) { b.items = s.fresh(i); if (b.items.length >= D.LOOT_MAX) b.items.pop(); b.items.push(D.COMP + s.xr.int(D.COMPS.length)); b.opened = false; b.at = 0; } });
 }
 const d2 = (s: Sim, d: number) => s.world.nearestOpen(d === CENTER ? { x: 0, z: 13 } : districtCenter(d));
@@ -60,6 +70,7 @@ export function takeCard(s: Sim, a: Actor, i: number) { const id = a.offer?.[i];
 const taste = (s: Sim, a: Actor) => { const c = D.CHARS[a.lo.char], tank = c.hp > 900 || /탱|지원/.test(c.role); return a.offer!.map((id, i) => ({ i, v: s.xr.next() + (CARDS[id].kind === (tank ? 1 : 0) ? 0.6 : 0) - (id === 4 && tank ? 1 : 0) })).sort((x, y) => y.v - x.v)[0].i; };
 export function extraStep(s: Sim) {
   const at = CARD_AT[s.rule], k = s.rule === 'std' ? s.T.k : 1; if (at[s.cardN] !== undefined && s.t >= at[s.cardN] * k) { s.cardN++; for (const a of s.actors) if (a.alive || a.reviveAt || s.teams[a.team].alive) { if (a.offer) takeCard(s, a, 0); deal(s, a); } s.ev('cards', { x: 0, z: 0 }, { all: 1, n: s.cardN }); }
+  if (s.rule === 'std') happenTick(s);
   if (s.tick % 10) return; for (const a of s.actors) if (a.offer && (s.t >= a.offerAt! || (a.bot && s.t > a.offerAt! - (s.rule === 'brawl' ? 28 : s.rule === 'night' ? 38 : 56)))) takeCard(s, a, a.bot ? taste(s, a) : 0);
   if (s.tick % 20) return; for (const a of s.actors) if (a.alive && !a.down && hasCard(a, 11) && s.t - Math.max(a.combatAt, a.hurtAt) > 5 && a.hp < a.maxHp) s.heal(a, a.maxHp * 0.014);
   if (s.rule !== 'std') return; happenStep(s); payTasks(s); for (const a of s.actors) if (a.alive && !a.down) { const d = districtAt(a.x, a.z), b = s.tasks[a.team]?.some(t => !t.done && t.k === 'visit' && t.ds!.includes(d)); if (b && dist(a, districtCenter(d)) < 22) taskHit(s, a, 'visit', d); }

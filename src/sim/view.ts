@@ -10,7 +10,7 @@ function unitView(s: Sim, u: Unit, viewer: number): UView {
   if ([...u.threads.values()].some(v => v > s.t)) st.push('T');
   let v: UView = { u: u.uid, k: 'b', x: r1(u.x), z: r1(u.z), d: r1(u.dir), hp: Math.ceil(u.hp), mx: u.maxHp, sh: u.shieldUntil > s.t ? Math.round(u.shield) : 0, tm: u.team, ch: 0, w: 0, tier: 0, n: '', lv: 0, st: st.join(''), dash: 0, big: 0, br: 0, own: 0, c: 0, dn: 0, dy: 0 };
   if (u.kind === 'actor') { const a = u as Actor; v = { ...v, k: 'a', eq: a.equip.map(e => e ? e.id : -1), ch: a.lo.char, w: a.lo.weapon, tier: a.equip[0] ? ITEMTIER(a.equip[0].id) : -1, n: a.name, dy: a.lo.cos?.[0] ?? 0, lv: a.level, dash: a.dash ? 1 : 0, dn: a.down ? Math.ceil(a.down - s.t) : 0, c: a.channel ? r1(1 - (a.channel.end - s.t) / a.channel.total) : 0, br: a.equip[0] ? ITEMS[a.equip[0].id].br : 0 }; }
-  else { const b = u as Beast; if (b.type === 5) { const o = s.actors.find(a => a.uid === b.owner)!; v = { ...v, k: 'a', ch: o.lo.char, w: o.lo.weapon, tier: 0, n: viewer === o.team ? `${o.name} (분신)` : o.name, lv: o.level }; } else { v.ch = b.type; v.n = beastName(b.type, b.kin ?? 0); if (b.kin) v.br = b.kin; v.big = b.type >= 3 && b.type < 8 ? 1 : 0; } }
+  else { const b = u as Beast; if (b.type === 5) { const o = s.actors.find(a => a.uid === b.owner)!; v = { ...v, k: 'a', ch: o.lo.char, w: o.lo.weapon, tier: 0, n: viewer === o.team ? `${o.name} (분신)` : o.name, lv: o.level }; } else { v.ch = b.type; v.n = beastName(b.type, b.kin ?? 0); if (b.kin && b.type !== 13) v.br = b.kin; v.big = (b.type >= 3 && b.type < 8) || b.type === 13 ? 1 : 0; } }
   return v;
 }
 import { ITEMS } from './data.ts'; const ITEMTIER = (id: number) => ITEMS[id].tier;
