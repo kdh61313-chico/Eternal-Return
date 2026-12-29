@@ -23,11 +23,15 @@ function base(px: number, fz: boolean[], sel: number, world: World | undefined, 
   const key = [px, fz.map(Number).join(''), sel, world ? 1 : 0, big].join('|'); let c = cache.get(key); if (c) return c; if (cache.size > 10) cache.delete(cache.keys().next().value!);
   c = document.createElement('canvas'); c.width = c.height = px; cache.set(key, c); const g = c.getContext('2d')!, k = px / (R_MAP * 2), tr = () => g.setTransform(k, 0, 0, k, px / 2, px / 2); tr(); g.lineJoin = g.lineCap = 'round';
   // 물가의 얕은 띠 두 겹과 땅의 그림자
-  if (big) for (const [w, a] of [[15, 0.1], [8, 0.16]]) { poly(g, coast, true); g.strokeStyle = `rgba(150,220,220,${a})`; g.lineWidth = w; g.stroke(); }
+  for (const [w, a] of big ? [[26, 0.05], [17, 0.09], [9, 0.16]] : [[16, 0.14]]) { poly(g, coast, true); g.strokeStyle = `rgba(150,220,220,${a})`; g.lineWidth = w; g.stroke(); }
   g.save(); g.translate(0, big ? 3 : 4); poly(g, coast, true); g.fillStyle = '#071018'; g.fill(); g.restore();
   // 구역 색: 반 미터 간격으로 칠하고 경계를 어둡게
   const S = GS, zs = cells(), im = document.createElement('canvas'); im.width = im.height = S; const ig = im.getContext('2d')!, id = ig.createImageData(S, S), q = R_MAP * 2 / S, col = HUE.map(rgb); for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const x = i * q - R_MAP, z = j * q - R_MAP, d = zs[j * S + i], o = (j * S + i) * 4, edge = zoneAt(x + 1.3, z) !== d || zoneAt(x, z + 1.3) !== d ? 0.66 : 1, m = col[d], s = d === sel ? 1.24 : 1; for (let n = 0; n < 3; n++) id.data[o + n] = Math.min(255, m[n] * edge * s); id.data[o + 3] = 255; } ig.putImageData(id, 0, 0);
   g.save(); poly(g, coast, true); g.clip(); g.drawImage(im, -R_MAP, -R_MAP, R_MAP * 2, R_MAP * 2);
+  // 종이 결, 북서쪽에서 드는 빛, 물가로 갈수록 가라앉는 색
+  { let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; g.lineCap = 'butt'; for (let i = 0; i < (big ? 900 : 220); i++) { const x = (r() - 0.5) * R_MAP * 2, z = (r() - 0.5) * R_MAP * 2, l = 4 + r() * 14; g.strokeStyle = r() < 0.5 ? 'rgba(255,246,220,.05)' : 'rgba(10,18,28,.07)'; g.lineWidth = 0.8 + r(); g.beginPath(); g.moveTo(x, z); g.lineTo(x + l, z + l * 0.35); g.stroke(); } g.lineCap = 'round';
+    const q = g.createLinearGradient(-R_MAP, -R_MAP, R_MAP, R_MAP); q.addColorStop(0, 'rgba(255,240,205,.2)'); q.addColorStop(0.5, 'rgba(255,240,205,0)'); q.addColorStop(1, 'rgba(10,18,34,.36)'); g.fillStyle = q; g.fillRect(-R_MAP, -R_MAP, R_MAP * 2, R_MAP * 2);
+    for (const [w, a] of [[34, 0.1], [20, 0.12], [9, 0.16]]) { poly(g, coast, true); g.strokeStyle = `rgba(8,18,30,${a})`; g.lineWidth = w; g.stroke(); } }
   for (const r of roads) { poly(g, r.pts); g.strokeStyle = 'rgba(20,28,36,.34)'; g.lineWidth = 10; g.stroke(); }
   for (const w of waters) { poly(g, w.pts); g.lineCap = 'butt'; g.strokeStyle = '#0a161e'; g.lineWidth = w.w * 2 + 2.4; g.stroke(); g.strokeStyle = '#1d4a58'; g.lineWidth = w.w * 2; g.stroke(); } g.lineCap = 'round';
   for (const r of lanes) { poly(g, r.pts); g.strokeStyle = 'rgba(20,28,36,.3)'; g.lineWidth = big ? 4.4 : 5; g.stroke(); g.strokeStyle = r.foot ? '#c09058' : '#cdbd97'; g.lineWidth = big ? 2.6 : 3; g.stroke(); }

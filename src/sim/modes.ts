@@ -20,7 +20,7 @@ export const GOLD = { first: 60, every: 75, warn: 12, len: 30, mul: 3 }, CHOIR =
 /** 뒤처진 팀이 종을 지키면 점수를 더 얻는다 */
 export const BEHIND = 60, CATCH = 1.3;
 /** 불씨 나르기: 첫 불씨, 다시 피어나는 시간, 뜨거워지는 시간, 넘겨주는 거리, 떨어진 불씨가 돌아가는 시간, 이기는 점수, 제한 시간 */
-export const EMBER = { first: 15, again: 12, hot: 9, pass: 7, back: 11, win: 5, slow: 0.2, time: 480, over: 90 };
+export const EMBER = { first: 15, again: 12, hot: 9, pass: 7, back: 11, grip: 0.12, throw: 10, win: 5, slow: 0.2, time: 480, over: 90 };
 export const POINT = 300, HOP = 60, SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
 const spot = (s: Sim, d: number) => s.world.nearestOpen(s.world.objectives.find(o => o.d === d)!);
 /** 장비를 정해진 등급까지 한 번에 맞춘다 */
@@ -65,13 +65,17 @@ function stageStep(s: Sim) {
 }
 /** 밤샘 경비 짐승의 세기. [인원 - 1][쉬움, 보통, 어려움, 매우 어려움]. 인원이 달라도 같은 난이도면 성공률이 비슷하도록 맞춘 값 */
 /** 혼자 지킬 때 캐릭터마다 짐승의 세기를 달리해 누구로도 비슷하게 어렵게 한다 */
-export const NIGHT_ONE = [0.98, 1.09, 1.45, 1.31, 0.98, 0.92, 0.73, 1.09, 1.24, 1.6, 0.86, 1.41, 1.17, 1.07, 1.02, 0.81, 0.91, 1.12, 0.98, 1.27, 0.89, 1.07, 1.24, 1.14, 1.32, 0.76, 1.18, 1.12, 1.5, 0.74, 1.15, 1.61, 1.19, 0.89, 1.11, 1.3, 1.32, 0.89, 1.3, 0.76, 1.33, 1.25, 0.78, 0.86, 1.29, 1.37, 1.07, 0.82, 0.95, 1.17, 1.1, 0.95, 1.1, 1];
+export const NIGHT_ONE = [0.98, 1.09, 1.45, 1.31, 0.98, 0.92, 0.73, 1.09, 1.24, 1.6, 0.86, 1.41, 1.17, 1.07, 1.02, 0.81, 0.91, 1.12, 0.98, 1.27, 0.89, 1.07, 1.24, 1.14, 1.32, 0.76, 1.18, 1.12, 1.5, 0.74, 1.15, 1.61, 1.19, 0.89, 1.11, 1.3, 1.32, 0.89, 1.3, 0.76, 1.33, 1.25, 0.78, 0.86, 1.29, 1.37, 1.07, 0.82, 0.95, 1.17, 1.1, 0.95, 1.1, 1, 1.05];
 export const NIGHT_K = [[1.07, 1.38, 1.5, 1.58], [1, 1.32, 1.49, 1.57], [1.12, 1.47, 1.65, 1.73]];
 export function onKill(s: Sim, a: Actor) { if (s.rule === 'bells') { a.reviveAt = s.t + 6 + Math.min(8, s.t / 60); s.gm.score[1 - a.team] += 1; } else if (s.rule === 'brawl') { a.reviveAt = s.t + 5 + Math.min(7, s.t / 60); s.gm.score[1 - a.team] += 2; } else if (s.rule === 'ember') a.reviveAt = s.t + 6 + Math.min(6, s.t / 70); else if (s.rule === 'night') a.reviveAt = s.t + 12; else if (s.rule === 'lab') a.reviveAt = s.t + 2; }
 function finish(s: Sim, win: number) { if (s.over) return; s.winner = win; s.over = true; for (const tm of s.teams) { tm.place = tm.id === win ? 1 : 2; tm.alive = tm.id === win; } for (const a of s.actors) a.place = a.team === win ? 1 : 2; s.ev('win', { x: 0, z: 0 }, { all: 1, team: win }); }
 const upgrade = (s: Sim, tier: number) => { if (s.gm.tier >= tier) return; s.gm.tier = tier; for (const a of s.actors) gearUp(s, a, tier); s.ev('gearup', s.gm.spot, { all: 1, tier }); };
 
 /** 불씨 나르기 한 걸음 */
+/** 불씨를 가까운 동료에게 넘긴다. 저절로 넘어갈 때와 직접 던질 때가 같은 길을 쓴다 */
+function handOver(s: Sim, who: Actor, reach: number) { const e = s.gm.ember, m = s.actors.filter(a => a !== who && a.team === who.team && a.alive && !a.down && dist(a, who) < reach).sort((x, y) => dist(x, who) - dist(y, who))[0]; if (!m) return false; s.ev('emberpass', who, { all: 1, team: who.team, uid: m.uid, tx: +m.x.toFixed(1), tz: +m.z.toFixed(1) }); e.by = m.uid; e.heat = 0; e.x = m.x; e.z = m.z; s.add(who, 'haste', 0.2, 1.5); return true; }
+/** 직접 던지기: 막 받은 불씨는 바로 되던질 수 없다 */
+export function hand(s: Sim, a: Actor) { const e = s.gm.ember; if (s.rule === 'ember' && e.by === a.uid && a.alive && !a.down && e.heat >= EMBER.grip) handOver(s, a, EMBER.throw); }
 function emberStep(s: Sim) {
   const g = s.gm, e = g.ember, t = s.t, mid = g.bells[1], ok = (a: Actor) => a.alive && !a.down, who = e.by >= 0 ? s.actors.find(a => a.uid === e.by) : undefined;
   if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 8); if (t > 140) upgrade(s, 2); if (t > 300) upgrade(s, 3);
@@ -79,7 +83,8 @@ function emberStep(s: Sim) {
   if (who) {
     e.x = who.x; e.z = who.z; if (!ok(who)) { drop(); s.ev('emberdrop', e, { all: 1, team: who.team }); return; }
     s.add(who, 'slow', EMBER.slow, 0.25); s.add(who, 'reveal', 1, 0.4); e.heat = Math.min(1, e.heat + DT / EMBER.hot);
-    if (e.heat >= 1) { const m = s.actors.filter(a => a !== who && a.team === who.team && ok(a) && dist(a, who) < EMBER.pass).sort((x, y) => dist(x, who) - dist(y, who))[0]; if (m) { s.ev('emberpass', who, { all: 1, team: who.team, uid: m.uid, tx: +m.x.toFixed(1), tz: +m.z.toFixed(1) }); e.by = m.uid; e.heat = 0; e.x = m.x; e.z = m.z; s.add(who, 'haste', 0.2, 1.5); return; } if (s.tick % 10 === 0) s.hit(null, who, who.maxHp * 0.03, true, 'light'); }
+    if (e.heat >= 1) { if (handOver(s, who, EMBER.pass)) return; if (s.tick % 10 === 0) s.hit(null, who, who.maxHp * 0.03, true, 'light'); }
+    if (who.bot && s.tick % 12 === 0 && e.heat > 0.3) { const o = g.bells[who.team ? 2 : 0], m = s.actors.filter(a => a !== who && a.team === who.team && ok(a) && dist(a, who) < EMBER.throw).sort((x, y) => dist(x, who) - dist(y, who))[0]; if (m && dist(m, o) < dist(who, o) - 2 && (who.hp < who.maxHp * 0.4 || s.actors.some(a => a.team !== who.team && ok(a) && dist(a, who) < 6))) { hand(s, who); return; } }
     if (dist(who, g.bells[who.team ? 2 : 0]) < 3.4) { g.score[who.team]++; s.stat.objs++; for (const a of s.actors) s.xp(a, a.team === who.team ? 160 : 90); s.ev('emberlit', g.bells[who.team ? 2 : 0], { all: 1, team: who.team, n: g.score[who.team], uid: who.uid }); g.ember = { x: mid.x, z: mid.z, by: -1, heat: 0, at: t + EMBER.again, lost: -1, hold: 0, side: -1 }; if (g.score[who.team] >= EMBER.win || t >= g.until) finish(s, who.team); }
     return;
   }

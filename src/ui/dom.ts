@@ -5,7 +5,7 @@ type Hs = Record<string, ((e: any) => void) | undefined>; const HS = new WeakMap
 function bind(e: HTMLElement, k: string, f: (e: any) => void) { let m = HS.get(e); if (!m) HS.set(e, m = {}); if (!(k in m)) e.addEventListener(k, function (this: Element, x) { const g = HS.get(e)?.[k]; if (g) g.call(this, x); }); m[k] = f; }
 /** 옛 화면에서 달라진 곳만 새 화면에 맞춘다. 그대로인 요소는 건드리지 않아 깜빡이지 않는다 */
 export function patch(a: Element, b: Element) {
-  for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value); for (const { name } of [...a.attributes]) if (!b.hasAttribute(name)) a.removeAttribute(name);
+  const keep = b.hasAttribute('data-keep'); for (const { name, value } of [...b.attributes]) if (a.getAttribute(name) !== value) a.setAttribute(name, value); for (const { name } of [...a.attributes]) if (!b.hasAttribute(name) && !(keep && (name === 'style' || name === 'class'))) a.removeAttribute(name);
   const x = HS.get(a), y = HS.get(b); if (x) for (const k in x) x[k] = undefined; if (y) for (const k in y) bind(a as HTMLElement, k, y[k]!);
   const A = [...a.childNodes], B = [...b.childNodes]; B.forEach((n, i) => { const o = A[i]; if (!o) return a.append(n); if (n.nodeType !== o.nodeType || n.nodeName !== o.nodeName || n.nodeName === 'CANVAS' || n.nodeName === 'INPUT') return a.replaceChild(n, o); if (n.nodeType === 3) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; } else patch(o as Element, n as Element); }); for (const o of A.slice(B.length)) o.remove();
 }
