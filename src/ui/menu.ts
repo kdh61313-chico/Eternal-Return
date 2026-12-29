@@ -102,7 +102,7 @@ export class Menu {
           h('button.hc.nk', { onclick: click(() => this.records()) }, h('h3', {}, '봇전 등급'), h('div.rkb', { style: `--p:${r.p}` }, h('b', {}, r.n), h('i')), P.recs.length ? h('div.lastr', {}, ...P.recs.slice(0, 5).map(q => h('i' + (q.place === 1 ? '.w' : q.place <= Math.max(1, q.of / 3) ? '.g' : ''), { title: `${RULES[q.rule].name} ${recName(q)}` }, q.of > 2 ? String(q.place) : q.place === 1 ? '승' : '패'))) : h('p', {}, '첫 판을 마치면 기록이 쌓입니다')),
           h('button.hc.nr', { onclick: click(() => this.routes()) }, map, h('div', {}, h('h3', {}, `루트: ${this.planName()}`), h('ol', {}, ...route.map(d => h('li', {}, DISTRICTS[d].name)))))),
         h('button.go1', { onclick: click(() => this.play()) }, h('b', {}, '플레이'), h('span', {}, this.label(this)))),
-      h('span.ver', {}, '4.9')));
+      h('span.ver', {}, '5.0')));
     drawMap(map, { route, sel: lo.start }); if (this.led !== S.char) { const l = $('.lead'); if (l && this.led >= 0) { l.classList.remove('swap'); void l.offsetWidth; l.classList.add('swap'); } this.led = S.char; }
   }
   private led = -1;
