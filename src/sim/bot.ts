@@ -52,7 +52,7 @@ export function think(s: Sim, a: Actor) {
   if (s.rule !== 'std') {
     const m = modeGoal(s, a), sharp = !((b.dull ?? 0) & 4) && b.skill > 0, hurt = a.hp / a.maxHp; let f = m.foe; if (f?.kind === 'actor' && sharp) { const c = f, l = near.filter(x => !x.down && dist(x, a) < dist(c, a) + 4); if (l.length) f = l.sort((x, y) => worth(s, a, mates, x) - worth(s, a, mates, y))[0]; } if (hurt < 0.55 && a.cons[0] && !s.has(a, 'heal')) s.command(a, { c: 'eat', i: 0 });
     if (s.ring && Math.hypot(a.x - s.ring.x, a.z - s.ring.z) > s.ring.r - 1.5) { use(s, a, f); return go(s.ring, '링'); }
-    if (f && hurt < 0.22 && (s.rule === 'bells' || s.rule === 'brawl') && f.hp / f.maxHp > 0.3 && s.t > b.fleeUntil + 5) { b.fleeUntil = s.t + 2.5; use(s, a, f, true); return flee(s, a, f, go); }
+    if (f && hurt < 0.22 && (s.rule === 'bells' || s.rule === 'brawl' || s.rule === 'ember') && f.hp / f.maxHp > 0.3 && s.t > b.fleeUntil + 5) { b.fleeUntil = s.t + 2.5; use(s, a, f, true); return flee(s, a, f, go); }
     if (f && dist(f, a) < 26) { b.goal = '교전'; use(s, a, f); if (dist(f, a) < room(s, a, f) && s.t < a.atkAt - 0.15) return s.command(a, { c: 'move', ...kite(s, a, f, near) }); if (s.vis[a.team].has(f.uid)) { if (a.order.t !== 'atk' || a.order.uid !== f.uid) s.command(a, { c: 'atk', uid: f.uid }); return; } return go(f, '추격'); }
     if (dist(a, m.go) > m.r) go(m.go, '목표', true); return;
   }

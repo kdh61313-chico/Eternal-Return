@@ -15,7 +15,7 @@ export const CARDS: Card[] = [
   { name: '두둑한 주머니', desc: '회복 음식 두 개를 받고, 모든 회복이 15% 늘어납니다', kind: 2 },
 ];
 export const CARD_KIND = ['공격', '생존', '움직임'];
-export const CARD_AT: Record<D.Rule, number[]> = { std: [300, 780, 1200], brawl: [6, 150, 330], bells: [], arena: [], night: [], lab: [] };
+export const CARD_AT: Record<D.Rule, number[]> = { std: [300, 780, 1200], brawl: [6, 150, 330], ember: [5, 170], bells: [], arena: [], night: [], lab: [] };
 export const hasCard = (a: Actor, i: number) => !!a.cards?.includes(i);
 
 /** 하루 의뢰. 팀이 함께 채우고, 끝내면 보상 하나를 고른다. n 은 한 사람 몫 */
