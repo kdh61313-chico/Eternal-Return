@@ -58,6 +58,31 @@ function serpent(s: Sim, a: Actor, ang: number, bite: (u: Unit) => void) {
 function daub(s: Sim, a: Actor, u: Unit) { if (!u.alive) return; const had = marksOf(s, a, u); mark(s, a, u, 1, 6); s.add(u, 'slow', 0.15, 1); if (!had) fx(s, 'daub', u, { uid: u.uid, r: 1.2 }); }
 /** 마이테: 흙이 묻은 적을 구워 굳힌다. 굽고 나면 흙은 사라진다 */
 function bake(s: Sim, a: Actor, u: Unit, stun = 0): boolean { if (!u.alive || !marksOf(s, a, u)) return false; a.marks!.delete(u.uid); fx(s, 'bisque', u, { uid: u.uid, r: 1.5 }); s.hit(a, u, 24 + a.level * 6 + a.stats.atk * 0.28, true, 'heavy'); if (stun) s.add(u, 'stun', 1, stun); else s.add(u, 'root', 1, 0.8); s.giveShield(a, (30 + a.level * 8 + a.maxHp * 0.035) * (u.kind === 'actor' ? 1 : 0.5), 4); return true; }
+/** 일로나: 지금 묻은 초크의 수 */
+const chalk = (s: Sim, a: Actor) => (a.beatAt ?? 0) > s.t ? a.scrap ?? 0 : 0;
+/** 일로나의 공: 벽과 쿠션에 튕기면 세지고 가까운 적에게 꺾인다. 맞은 적에게서 다른 적으로 한 번 더 튕긴다 */
+function roll(s: Sim, a: Actor, from: Vec, ang: number, v: number, o: { range: number; hue: number; skip?: Set<number>; carom?: number; onHit?: (u: Unit) => void }) {
+  const z = zone(s, a, 'cueball', from, 0.65, 3.2), hit = o.skip ?? new Set<number>(), wall = (x: number, y: number) => !s.world.clear(x - 0.5, y, x + 0.5, y, 'shot'), carom = o.carom ?? 1; z.face = o.hue; let g = ang, left = o.range, banks = 0, hits = 0, last = -1;
+  const aim = (r: number) => near(s, a, z, r).find(u => !hit.has(u.uid) && s.world.clear(z.x, z.z, u.x, u.z, 'shot'));
+  const bank = () => { banks++; const u = aim(7.5); if (u) g = to(z, u); left = Math.max(left, 7.5); fx(s, 'bank', z, { r: 0.9, f: o.hue }); };
+  const go = () => {
+    if (z.until <= s.t) return;
+    for (let i = 0; i < 2; i++) {
+      const nx = z.x + Math.sin(g) * 0.58, nz = z.z + Math.cos(g) * 0.58;
+      if (wall(nx, nz)) { if (banks > 2) { z.until = 0; return; } const X = wall(nx, z.z), Z = wall(z.x, nz), both = X === Z; g = Math.atan2(Math.sin(g) * (X || both ? -1 : 1), Math.cos(g) * (Z || both ? -1 : 1)); bank(); continue; }
+      z.x = nx; z.z = nz; left -= 0.58;
+      const c = banks < 3 && mine(s, a, 'cushion').find(q => q.id !== last && dist(q, z) < q.r + 0.3); if (c) { last = c.id; fx(s, 'cushionhit', c, { r: c.r }); bank(); }
+      for (const u of [...s.foes(a.team)]) if (!hit.has(u.uid) && dist(u, z) < 0.75 + u.radius) {
+        hit.add(u.uid); hits++; fx(s, 'clack', u, { r: 1.2, f: o.hue }); s.hit(a, u, v * (1 + banks * 0.2) * (1 + chalk(s, a) * 0.04), true, 'light'); if (u.alive) o.onHit?.(u); if (hits === 1) s.onSkillHit(a, u);
+        if (banks) { a.scrap = Math.min(5, chalk(s, a) + 1); a.beatAt = s.t + 6; }
+        const n = hits <= carom ? aim(6.5) : undefined; if (!n) { z.until = 0; return; } g = to(z, n); left = Math.max(left, 6.5); break;
+      }
+      if (left <= 0) { z.until = 0; return; }
+    }
+    s.later(0.05, go);
+  };
+  s.later(0.05, go);
+}
 /** 솔베이그: 지금까지 쌓인 규모 */
 const magnitude = (s: Sim, a: Actor) => (a.beatAt ?? 0) > s.t ? a.scrap ?? 0 : 0;
 /** 솔베이그의 여진. 스킬이 닿은 땅이 1.3초 뒤 한 번 더 흔들린다. 여진은 다시 여진을 부르지 않는다 */
@@ -181,6 +206,13 @@ export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): O
     for (let i = 1; i < 5; i++) s.later(i * 0.28, () => { if (a.alive) for (const u of [...s.foes(a.team)]) if (dist(u, p) < 4.6 + u.radius) { pull(s, u, p, 0.8, 0.9); s.hit(a, u, v * 0.06, true, 'light'); } });
     s.later(1.3, () => { if (!a.alive) return; fx(s, 'ascend', p, { r: 4.6 }); s.area(a, u => dist(u, p) < 4.6 + u.radius, v, u => s.add(u, 'stun', 1, 0.75), 'heavy'); }); return {};
   }
+  if (ch === 57) {
+    if (k === 'Q') { fx(s, 'cueshot', a, { ang, r: 2 }); roll(s, a, step(a, ang, 0.8), ang, n(62, 90, 118, 146, 174) + A * 0.5, { range: 10, hue: 1 }); return {}; }
+    if (k === 'W') { cap(mine(s, a, 'cushion'), 2); const z = zone(s, a, 'cushion', s.world.nearestOpen(at(7)), 1.7, 9); fx(s, 'cushionset', z, { r: 2.2 }); s.area(a, u => dist(u, z) < 2.2 + u.radius, n(34, 50, 66, 82, 98) + A * 0.24, u => s.add(u, 'slow', 0.35, 1.3), 'heavy'); return {}; }
+    if (k === 'E') { if (rooted) return false; const v = n(44, 64, 84, 104, 124) + A * 0.36; dash(4.8, 20); fx(s, 'cueslide', a, { ang, r: 4.8 }); s.later(0.2, () => { if (!a.alive) return; const u = near(s, a, a, 9)[0], g = u ? to(a, u) : ang + Math.PI; fx(s, 'cueshot', a, { ang: g, r: 2 }); roll(s, a, step(a, g, 0.8), g, v, { range: 9, hue: 3, onHit: q => s.add(q, 'slow', 0.4, 1.4) }); }); return {}; }
+    const p = at(9), v = n(120, 190, 260) + A * 0.6; s.noise(p, '공 무더기가 깨지는 소리', a.team); s.tele(a, 'circle', p, 0, 0, 3, 0.65); fx(s, 'rackset', p, { r: 1.6 });
+    s.later(0.65, () => { if (!a.alive) return; fx(s, 'breakshot', p, { r: 3 }); s.area(a, u => dist(u, p) < 3 + u.radius, v, u => s.add(u, 'stun', 1, 0.8), 'heavy'); const got = new Map<number, number>(); for (let i = 0; i < 8; i++) roll(s, a, p, ang + i * Math.PI / 4 + 0.2, v * 0.24, { range: 8, hue: i, carom: 0, skip: new Set(near(s, a, p, 3).filter(u => (got.set(u.uid, (got.get(u.uid) ?? 0) + 1), got.get(u.uid)! > 2)).map(u => u.uid)) }); }); return {};
+  }
   if (ch === 56) {
     if (k === 'Q') { const v = n(42, 62, 82, 102, 122) + A * 0.38; for (const i of [0, 1]) s.later(0.08 + i * 0.36, () => { if (!a.alive) return; fx(s, 'wheelclay', a, { r: 3.5, f: i }); s.area(a, u => dist(u, a) < 3.5 + u.radius, v, u => daub(s, a, u), 'heavy'); }); return { turn: false }; }
     if (k === 'W') { const v = n(68, 100, 132, 164, 196) + A * 0.54; s.later(0.22, () => { if (!a.alive) return; fx(s, 'kilnfire', a, { ang, r: 5.6 }); s.area(a, u => s.inArc(a, ang, 5.6, 0.55, u), v, u => { bake(s, a, u); }, 'burn'); }); return {}; }
@@ -249,6 +281,8 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
   if (w === 113) { const v = dm(46, 0.44); s.shoot(a, ang, { sp: 28, range: 8, r: 0.65, look: 'mask1', onHit: u => { s.hit(a, u, v, true, 'light'); pull(s, u, a, 4, 1.8); s.add(u, 'slow', 0.3, 1); s.onSkillHit(a, u); } }); }
   if (w === 114) for (const i of [0, 1]) s.later(0.12 + i * 0.32, () => { if (!a.alive) return; fx(s, 'bagspin', a, { r: 3.6, uid: a.uid }); s.area(a, u => dist(u, a) < 3.6 + u.radius, dm(27, 0.26), u => { if (i) s.add(u, 'slow', 0.35, 1.4); }, 'heavy'); });
   if (w === 115) arc('burner', 5.4, 0.42, dm(52, 0.52), u => s.add(u, 'slow', 0.25, 1), 'burn');
+  if (w === 122) { fx(s, 'cuethrust', a, { ang, r: 5.5 }); s.area(a, u => s.inLine(here, ang, 5.5, 1.3, u), dm(58, 0.54), u => away(s, u, here, 2.4), 'cut'); return {}; }
+  if (w === 123) { fx(s, 'netspill', a, { ang, r: 2.4 }); for (const i of [-1, 0, 1]) roll(s, a, step(a, ang + i * 0.3, 0.8), ang + i * 0.3, dm(34, 0.3), { range: 8.4, hue: i + 5, carom: 0 }); return {}; }
   if (w === 120) { round('claymallet', 3.7, dm(50, 0.48), u => { away(s, u, here, 2.2); if (!bake(s, a, u)) s.add(u, 'slow', 0.3, 1.2); }); return { turn: false }; }
   if (w === 121) { const v = dm(48, 0.46); let m = 0; fx(s, 'trimcut', a, { ang, r: 4.4 }); for (const u of [...s.foes(a.team)]) if (s.inArc(a, ang, 4.4, 0.8, u)) { m++; s.hit(a, u, v * (marksOf(s, a, u) ? 1.3 : 1), true, 'cut'); s.onSkillHit(a, u); } if (m) s.heal(a, (14 + a.level * 4 + a.maxHp * 0.02) * Math.min(3, m)); return {}; }
   if (w === 118) { const v = dm(46, 0.44); round('pendulum', 3.8, v, u => { away(s, u, here, 2.4); s.add(u, 'slow', 0.3, 1.2); }); aftershock(s, a, here, 3.8, v * 0.45); return { turn: false }; }
@@ -292,6 +326,7 @@ export function botFifty(s: Sim, a: Actor, u: Unit, q: number, foe: boolean, ult
   if (ch === 51) return (ult && q < 9.5 && c('R', 0.55 + q / 22)) || (q < 4.5 && !mine(s, a, 'banner').length && aim('W', { x: a.x + (u.x - a.x) * 0.6, z: a.z + (u.z - a.z) * 0.6 })) || (foe && q > 2.2 && q < 8 && c('E')) || (q < 4.4 && c('Q', 0.15));
   if (ch === 52) return (ult && q < 9.4 && c('R', 0.9)) || (q < 7.8 && !mine(s, a, 'audience').length && c('W', 0.6)) || (q < 9.2 && c('Q', q / 25)) || (foe && q < 3.2 && aim('E', back));
   if (ch === 53) return (ult && q < 9.6 && c('R', 1.05)) || (q < 7.6 && c('W', q / 26)) || (q < 6.8 && c('Q', 0.36)) || (foe && q > 3 && q < 7.5 && c('E', 0.45));
+  if (ch === 57) return (ult && q < 9 && c('R', 0.5)) || (foe && q < 8 && !mine(s, a, 'cushion').some(z => dist(z, u) < 4) && c('W', 0.3)) || (q < 9.6 && c('Q', 0.3)) || (foe && q > 8.5 && q < 12 && c('E'));
   if (ch === 56) return (ult && q < 8.6 && c('R', 0.8)) || (q < 5.4 && marksOf(s, a, u) > 0 && c('W', 0.2)) || (q < 3.4 && c('Q')) || (foe && q > 2.6 && q < 6.4 && c('E', 0.3)) || (q < 5 && (a.cd.Q ?? 0) > s.t + 2 && c('W', 0.2));
   if (ch === 55) return (ult && q < 10 && c('R', 0.7)) || (foe && q < 3.4 && aim('E', back)) || (q < 8.4 && c('W', 0.6)) || (q < 8 && c('Q', 0.3));
   if (ch === 54) return (ult && q < 8.8 && c('R', 1.1)) || (foe && q < 3.2 && c('W')) || (q < 6 + joints(s, a) * 0.4 && c('Q', 0.2)) || (foe && q > 2.4 && q < 7 && c('E', 0.3));
@@ -306,13 +341,14 @@ export function fleeFifty(s: Sim, a: Actor, u: Unit, q: number, c: C, away2: (k:
   if (ch === 45) return (q < 7 && c('W', 0.35));
   if (ch === 46) return (q < 6 && c('W')) || away2('E');
   if (ch === 47) return (q < 3.6 && c('W')) || away2('E');
+  if (ch === 57) return away2('E') || (q < 6 && c('W', 0.2)) || (q < 8 && c('Q', 0.2));
   if (ch === 56) return away2('E') || (q < 5 && c('W', 0.2));
   if (ch === 55) return away2('E') || (q < 7 && c('W', 0.6));
   if (ch === 54) return away2('E') || (q < 3.6 && c('W'));
   if (ch === 51) return c('E') || (q < 4 && c('Q', 0.1));
   return away2('E') || (q < 6 && c('W', 0.3));
 }
-const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4, 7.8, 9.3, 7.2, 3.7, 3.4, 7.6, 3.4, 5, 4, 8.6, 3.6, 8.4, 3.5, 4.2];
+const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4, 7.8, 9.3, 7.2, 3.7, 3.4, 7.6, 3.4, 5, 4, 8.6, 3.6, 8.4, 3.5, 4.2, 5.3, 8];
 export const reachFifty = (w: number) => REACH[w - 80], leadFifty = (w: number) => w === 88 || w === 95 || w === 106 || w === 109 ? 0.48 : w === 80 || w === 99 || w === 110 || w === 113 ? 0.25 : w === 84 || w === 89 || w === 93 || w === 101 ? 0.25 : 0.1;
 /** 회복이나 보호막이 큰 무기는 다쳤을 때만 */
 export const saveFifty = (w: number) => w === 91 || w === 94 || w === 87;
