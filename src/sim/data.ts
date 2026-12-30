@@ -874,17 +874,18 @@ export const SUBS = [
 /** route: 직접 짠 동선(비어 있으면 추천 동선). cos: 염색, 칭호, 명패 */
 export interface Loadout { char: number; weapon: number; core: number; sub: number; gadget: number; lines: number[]; start: number; tunes: number[]; br: number; route?: number[]; cos?: [number, number, number] }
 /** 놀이 규칙: 생존, 종 쟁탈전, 결투장, 밤샘 경비, 연습장 */
-export type Rule = 'std' | 'brawl' | 'ember' | 'bells' | 'arena' | 'night' | 'lab';
+export type Rule = 'std' | 'brawl' | 'ember' | 'cart' | 'bells' | 'arena' | 'night' | 'lab';
 export const RULES: Record<Rule, { name: string; desc: string; time: string; sizes: Mode[] }> = {
   std: { name: '생존', desc: '재료를 모아 장비를 만들고 마지막까지 남습니다.', time: '20~34분', sizes: ['solo', 'duo', 'squad'] },
   brawl: { name: '떠돌이 종 난투', desc: '4대4로 바로 싸웁니다. 무작위로 나온 캐릭터 가운데 골라, 옮겨 다니는 종을 지켜 300점을 먼저 모으면 이깁니다. 종이 옮길 때마다 음색이 바뀌고 모두에게 새 효과가 걸립니다.', time: '약 7분', sizes: ['quad'] },
   ember: { name: '불씨 나르기', desc: '3대3으로 가운데의 불씨를 집어 우리 등불까지 나릅니다. 오래 들면 뜨거워지니 가까운 동료에게 넘기세요. 등불에 다섯 번 먼저 불을 붙이면 이깁니다.', time: '약 4분', sizes: ['squad'] },
+  cart: { name: '태엽 수레', desc: '3대3으로 가운데의 수레 하나를 서로 상대 쪽 끝까지 밉니다. 끊기지 않고 밀수록 태엽이 감겨 빨라집니다. 끝까지 밀거나, 시간이 다 됐을 때 더 멀리 민 팀이 이깁니다.', time: '약 5분', sizes: ['squad'] },
   bells: { name: '종 쟁탈전', desc: '두 팀이 종 세 개를 두고 싸웁니다. 금빛으로 울리는 종은 점수가 3배이고, 셋을 모두 지키면 합주로 크게 얻습니다. 100점을 먼저 모으면 이깁니다.', time: '약 5분', sizes: ['squad'] },
   arena: { name: '결투장', desc: '완성된 장비로 바로 겨룹니다. 두 번째 판부터 무대 장치가 움직입니다. 세 판을 먼저 이기면 끝납니다.', time: '2~5분', sizes: ['solo', 'duo', 'squad'] },
   night: { name: '밤샘 경비', desc: '함께 등불을 지킵니다. 짐승 떼를 열두 번 막으면 아침이 옵니다. 네 번째마다 밤의 변덕이 찾아옵니다.', time: '약 5분', sizes: ['solo', 'duo', 'squad'] },
   lab: { name: '연습장', desc: '인형을 상대로 스킬과 장비를 마음껏 시험합니다.', time: '제한 없음', sizes: ['solo'] },
 };
-export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' || rule === 'brawl' || rule === 'ember' ? 2 : 1;
+export const teamsOf = (rule: Rule, mode: Mode) => rule === 'std' ? 24 / TEAM_SIZE[mode] : rule === 'bells' || rule === 'arena' || rule === 'brawl' || rule === 'ember' || rule === 'cart' ? 2 : 1;
 /** 등불 야간 경비의 파도: 짐승 종류와 수 (한 사람 기준) */
 export const WAVES: [number, number][][] = [[[0, 4]], [[0, 4], [1, 2]], [[11, 5]], [[1, 4], [0, 2]], [[6, 1], [0, 3]], [[9, 3], [0, 3]], [[2, 2], [12, 1], [1, 2]], [[10, 1], [11, 4]], [[13, 1], [0, 3]], [[12, 1], [2, 1], [1, 2], [0, 2]], [[11, 8], [9, 3]], [[7, 1], [9, 3], [12, 1]]];
 /** 밤샘 경비: 파도마다 짐승이 오는 길의 수. 카드를 받는 파도 */

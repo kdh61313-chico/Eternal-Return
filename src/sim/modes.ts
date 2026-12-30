@@ -21,6 +21,8 @@ export const GOLD = { first: 60, every: 75, warn: 12, len: 30, mul: 3 }, CHOIR =
 export const BEHIND = 60, CATCH = 1.3;
 /** 불씨 나르기: 첫 불씨, 다시 피어나는 시간, 뜨거워지는 시간, 넘겨주는 거리, 떨어진 불씨가 돌아가는 시간, 이기는 점수, 제한 시간 */
 export const EMBER = { first: 15, again: 12, hot: 9, pass: 7, back: 11, grip: 0.12, throw: 10, win: 5, slow: 0.2, time: 480, over: 90 };
+/** 태엽 수레: 움직이기 시작하는 때, 미는 거리, 빠르기, 사람이 더할 때, 태엽이 다 감기는 시간과 배수, 끝까지의 비율, 중간 표지, 제한 시간, 연장 */
+export const CART = { first: 12, near: 4.2, speed: 1.6, more: 0.22, wind: 12, mul: 1, mark: 0.5, time: 330, over: 60 };
 export const POINT = 300, HOP = 60, SCORE = 100, ROUNDS = 3, ROUND_TIME = 100, NIGHT = D.WAVES.length;
 const spot = (s: Sim, d: number) => s.world.nearestOpen(s.world.objectives.find(o => o.d === d)!);
 /** 장비를 정해진 등급까지 한 번에 맞춘다 */
@@ -32,11 +34,12 @@ const fresh = (s: Sim, a: Actor) => { a.hp = a.maxHp; a.st = []; a.threads.clear
 export function setupMode(s: Sim) {
   const g = s.gm, r = s.rule, c = spot(s, CENTER); g.spot = c;
   const near = [...Array(13).keys()].filter(d => d !== CENTER).sort((x, y) => dist(districtCenter(x), c) - dist(districtCenter(y), c)), ways = near.map(d => ({ d, L: length(s, c, spot(s, d)) })).sort((x, y) => x.L - y.L);
-  if (r === 'bells' || r === 'ember') { // 가운데와 양옆, 서로 멀리 떨어진 두 구역
+  if (r === 'bells' || r === 'ember' || r === 'cart') { // 가운데와 양옆, 서로 멀리 떨어진 두 구역
     // 어느 팀도 가깝지 않게, 가운데까지의 길이가 비슷한 두 곳을 고른다
     const pool = ways.slice(0, 6); let A = pool[0].d, B = pool[1].d, best = 1e9; for (const x of pool) for (const y of pool) { if (x === y) continue; const v = Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)); if (v < best) { best = v; [A, B] = s.cfg.seed % 2 ? [x.d, y.d] : [y.d, x.d]; } }
     for (const d of [A, CENTER, B]) { const p = spot(s, d); g.bells.push({ x: p.x, z: p.z, d, team: -1, prog: 0, by: -1 }); } s.frozen = s.frozen.map((_, d) => !g.bells.some(b => b.d === d)); g.until = 720;
     if (r === 'ember') { g.until = EMBER.time; g.bells[0].team = 0; g.bells[2].team = 1; const c1 = g.bells[1]; g.ember = { x: c1.x, z: c1.z, by: -1, heat: 0, at: EMBER.first, lost: -1, hold: 0, side: -1 }; }
+    if (r === 'cart') layCart(s);
   } else if (r === 'brawl') { // 가운데와 이어진 세 구역. 종은 한 번에 한 곳에만 있고 60초마다 옮겨 간다
     // 가운데까지의 길이가 비슷한 짝 셋 가운데 하나. 어느 팀이 어느 쪽에서 나올지도 판마다 바뀐다
     const pool = ways.slice(0, 7), pairs = pool.flatMap((x, i) => pool.slice(i + 1).map(y => ({ x, y, v: Math.abs(x.L - y.L) * 3 + (x.L + y.L) * 0.4 - dist(spot(s, x.d), spot(s, y.d)) }))).sort((p, q) => p.v - q.v), P = pairs[(s.cfg.seed >>> 1) % 3], [A, B] = s.cfg.seed % 2 ? [P.x.d, P.y.d] : [P.y.d, P.x.d];
@@ -45,14 +48,14 @@ export function setupMode(s: Sim) {
   s.boxes.forEach(b => { b.items = []; b.opened = true; });
   if (r === 'night') { g.coreMax = g.core = 2600 + 500 * s.actors.length + (s.size === 1 ? 600 : 0); g.until = 12; }
   if (r === 'night') gates(s);
-  const lv = { std: 1, brawl: 9, ember: 8, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, brawl: 1, ember: 1, bells: 1, arena: 2, night: 1, lab: 2 }[r];
+  const lv = { std: 1, brawl: 9, ember: 8, cart: 8, bells: 8, arena: 12, night: 6, lab: 12 }[r]; g.tier = { std: 0, brawl: 1, ember: 1, cart: 1, bells: 1, arena: 2, night: 1, lab: 2 }[r];
   for (const a of s.actors) { levelTo(s, a, lv); gearUp(s, a, g.tier); a.cons[0] = 2; a.cons[9] = 1; if (a.bot) a.fork = s.rng.int(6); home(s, a); fresh(s, a); }
   if (r === 'arena') { g.stages = s.xr.shuffle([0, 1, 2, 3]); round(s); } if (r === 'lab') for (const k of [-1, 0, 1]) s.spawnBeast(8, s.world.nearestOpen({ x: c.x + k * 5, z: c.z - 9 }));
 }
 /** 다음 파도가 올 길을 미리 정한다. 숨을 고르는 동안 화면과 지도에 표시된다 */
 function gates(s: Sim) { const g = s.gm, n = D.WAVE_GATES[g.wave] ?? 1, a0 = s.rng.range(0, 6.28); g.gates = Array.from({ length: n }, (_, i) => a0 + i * 6.283 / n + s.rng.range(-0.35, 0.35)); }
 const length = (s: Sim, a: Vec, b: Vec) => { let L = 0, q = a; for (const p of s.world.path(a, b)) { L += dist(q, p); q = p; } return L || 999; };
-function home(s: Sim, a: Actor) { const g = s.gm; if (s.rule === 'bells' || s.rule === 'brawl' || s.rule === 'ember') return put(s, a, g.bells[a.team ? 2 : 0], 5); if (s.rule === 'arena') return put(s, a, { x: g.spot.x + (a.team ? 13 : -13), z: g.spot.z + (a.team ? 3 : -3) }, 2); put(s, a, { x: g.spot.x, z: g.spot.z + 5 }, 3); }
+function home(s: Sim, a: Actor) { const g = s.gm; if (s.rule === 'bells' || s.rule === 'brawl' || s.rule === 'ember' || s.rule === 'cart') return put(s, a, g.bells[a.team ? 2 : 0], 5); if (s.rule === 'arena') return put(s, a, { x: g.spot.x + (a.team ? 13 : -13), z: g.spot.z + (a.team ? 3 : -3) }, 2); put(s, a, { x: g.spot.x, z: g.spot.z + 5 }, 3); }
 function round(s: Sim) { const g = s.gm; g.until = s.t + ROUND_TIME; s.projs = []; s.zones = []; for (const a of s.actors) { if (!a.alive) { a.alive = true; a.reviveAt = 0; } home(s, a); fresh(s, a); s.add(a, 'stun', 1, 3); a.st = [{ k: 'stun', v: 1, until: s.t + 3 }]; } s.ring = { ...g.spot, r: 24 }; g.stage = g.round < 2 ? -1 : g.stages[(g.round - 2) % 4]; g.cue = s.t + 7; g.hold = 0; if (g.stage === 0) prop(s, 'turntable', g.spot, 9.5, ROUND_TIME); if (g.stage === 3) prop(s, 'limelight', { x: g.spot.x, z: g.spot.z + 5 }, 3, ROUND_TIME); s.ev('round', g.spot, { all: 1, st: g.stage, n: g.round, w: g.wins.slice() }); }
 const prop = (s: Sim, look: 'turntable' | 'chandelier' | 'encore' | 'limelight', p: Vec, r: number, len: number) => s.zones.push({ id: s.uid++, look, x: p.x, z: p.z, r, until: s.t + len, team: -1, src: 0 });
 /** 무대 장치는 두 편에게 똑같이 작용한다 */
@@ -67,7 +70,7 @@ function stageStep(s: Sim) {
 /** 혼자 지킬 때 캐릭터마다 짐승의 세기를 달리해 누구로도 비슷하게 어렵게 한다 */
 export const NIGHT_ONE = [0.98, 1.09, 1.45, 1.31, 0.98, 0.92, 0.73, 1.09, 1.24, 1.6, 0.86, 1.41, 1.17, 1.07, 1.02, 0.81, 0.91, 1.12, 0.98, 1.27, 0.89, 1.07, 1.24, 1.14, 1.32, 0.76, 1.18, 1.12, 1.5, 0.74, 1.15, 1.61, 1.19, 0.89, 1.11, 1.3, 1.32, 0.89, 1.3, 0.76, 1.33, 1.25, 0.78, 0.86, 1.29, 1.37, 1.07, 0.82, 0.95, 1.17, 1.1, 0.95, 1.1, 1, 1.05, 1];
 export const NIGHT_K = [[1.07, 1.38, 1.5, 1.58], [1, 1.32, 1.49, 1.57], [1.12, 1.47, 1.65, 1.73]];
-export function onKill(s: Sim, a: Actor) { if (s.rule === 'bells') { a.reviveAt = s.t + 6 + Math.min(8, s.t / 60); s.gm.score[1 - a.team] += 1; } else if (s.rule === 'brawl') { a.reviveAt = s.t + 5 + Math.min(7, s.t / 60); s.gm.score[1 - a.team] += 2; } else if (s.rule === 'ember') a.reviveAt = s.t + 6 + Math.min(6, s.t / 70); else if (s.rule === 'night') a.reviveAt = s.t + 12; else if (s.rule === 'lab') a.reviveAt = s.t + 2; }
+export function onKill(s: Sim, a: Actor) { if (s.rule === 'bells') { a.reviveAt = s.t + 6 + Math.min(8, s.t / 60); s.gm.score[1 - a.team] += 1; } else if (s.rule === 'brawl') { a.reviveAt = s.t + 5 + Math.min(7, s.t / 60); s.gm.score[1 - a.team] += 2; } else if (s.rule === 'cart') a.reviveAt = s.t + 6 + Math.min(7, s.t / 50); else if (s.rule === 'ember') a.reviveAt = s.t + 6 + Math.min(6, s.t / 70); else if (s.rule === 'night') a.reviveAt = s.t + 12; else if (s.rule === 'lab') a.reviveAt = s.t + 2; }
 function finish(s: Sim, win: number) { if (s.over) return; s.winner = win; s.over = true; for (const tm of s.teams) { tm.place = tm.id === win ? 1 : 2; tm.alive = tm.id === win; } for (const a of s.actors) a.place = a.team === win ? 1 : 2; s.ev('win', { x: 0, z: 0 }, { all: 1, team: win }); }
 const upgrade = (s: Sim, tier: number) => { if (s.gm.tier >= tier) return; s.gm.tier = tier; for (const a of s.actors) gearUp(s, a, tier); s.ev('gearup', s.gm.spot, { all: 1, tier }); };
 
@@ -92,6 +95,31 @@ function emberStep(s: Sim) {
   if (e.lost >= 0 && t - e.lost > EMBER.back) { e.x = mid.x; e.z = mid.z; e.lost = -1; e.hold = 0; s.ev('emberback', e, { all: 1 }); }
   const l = s.actors.filter(a => ok(a) && dist(a, e) < 2.4), side = l.length ? l[0].team : -1; if (side < 0 || l.some(a => a.team !== side)) e.hold = Math.max(0, e.hold - DT); else { if (e.side !== side) { e.side = side; e.hold = 0; } if ((e.hold += DT) >= 0.8) { const a = l.sort((x, y) => dist(x, e) - dist(y, e))[0]; e.by = a.uid; e.heat = 0; e.hold = 0; e.lost = -1; s.ev('embertake', e, { all: 1, team: a.team, uid: a.uid }); } }
 }
+/** 수레가 다닐 길. 첫 팀 자리에서 가운데를 지나 상대 자리까지, 실제로 걸을 수 있는 길을 잇는다 */
+function layCart(s: Sim) {
+  const g = s.gm, c = g.cart, [A, C, B] = g.bells; g.until = CART.time; A.team = 0; B.team = 1; const left = s.world.path(C, A), right = s.world.path(C, B);
+  // 부활하는 자리에서 조금 떨어진 곳을 길 끝으로 삼는다
+  const cut = (l: Vec[], e: Vec) => { const o: Vec[] = [{ x: C.x, z: C.z }]; for (const p of l) { const q = o[o.length - 1], L = dist(q, p); let stop = false; for (let d = 1; d <= L; d++) { const m = { x: q.x + (p.x - q.x) * d / L, z: q.z + (p.z - q.z) * d / L }; if (dist(m, e) < 9) { o.push(m); stop = true; break; } } if (stop) return o; o.push({ x: p.x, z: p.z }); } return o; };
+  const a = cut(left, A).reverse(), b = cut(right, B); c.way = [...a, ...b.slice(1)]; c.cum = [0]; for (let i = 1; i < c.way.length; i++) c.cum.push(c.cum[i - 1] + dist(c.way[i - 1], c.way[i])); c.len = c.cum[c.cum.length - 1]; c.mid = c.cum[a.length - 1];
+  const open = new Set(g.bells.map(q => q.d)); for (let d = 0; d <= c.len; d += 2) { const p = along(c, d); open.add(districtAt(p.x, p.z)); } s.frozen = s.frozen.map((_, d) => !open.has(d)); Object.assign(c, cartAt(s, 0));
+}
+const along = (c: Sim['gm']['cart'], d: number) => { let i = 1; while (i < c.way.length - 1 && c.cum[i] < d) i++; const a = c.way[i - 1], b = c.way[i], k = Math.max(0, Math.min(1, (d - c.cum[i - 1]) / Math.max(0.01, c.cum[i] - c.cum[i - 1]))); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, ang: Math.atan2(b.x - a.x, b.z - a.z) }; };
+/** p는 -1(첫 팀 끝)에서 1(둘째 팀 끝). 두 쪽 길이가 달라도 같은 시간이 걸린다 */
+export const cartAt = (s: Sim, p: number) => { const c = s.gm.cart, q = Math.max(-1, Math.min(1, p)); return along(c, q < 0 ? c.mid * (1 + q) : c.mid + (c.len - c.mid) * q); };
+function cartStep(s: Sim) {
+  const g = s.gm, c = g.cart, t = s.t; if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 7); if (t > 130) upgrade(s, 2); if (t > 280) upgrade(s, 3);
+  if (t < CART.first) return; if (!c.on) { c.on = true; s.ev('cartup', c, { all: 1 }); }
+  const n = [0, 0]; for (const a of s.actors) if (a.alive && !a.down && dist(a, c) < CART.near) n[a.team]++;
+  c.both = n[0] > 0 && n[1] > 0; const w = c.both ? -1 : n[0] ? 0 : n[1] ? 1 : -1;
+  if (w < 0) c.spring = Math.max(0, c.spring - DT * (c.both ? 0.1 : 0.2)); else { if (c.side !== w) { c.side = w; c.spring = 0; s.ev('cartturn', c, { all: 1, team: w }); } c.spring = Math.min(1, c.spring + DT / CART.wind); }
+  if (w >= 0) { const v = CART.speed * (1 + CART.mul * c.spring) * (1 + CART.more * (n[w] - 1)) * (1 + Math.max(0, t - 100) / 130), half = c.len / 2; c.p += (w ? -1 : 1) * v * DT / half; Object.assign(c, cartAt(s, c.p));
+    if (s.tick % 20 === 0) for (const a of s.actors) if (a.alive && a.team === w && dist(a, c) < CART.near) s.heal(a, a.maxHp * 0.012);
+    const far = w ? -c.p : c.p; if (!c.mark[w] && far >= CART.mark) { c.mark[w] = true; s.stat.objs++; for (const a of s.actors) if (a.team === w) { s.xp(a, 150); if (a.alive) s.giveShield(a, 60 + a.maxHp * 0.08, 6); } s.ev('cartmark', c, { all: 1, team: w }); }
+    if (far >= 1) { g.score[w] = 100; return finish(s, w); } }
+  g.score[0] = Math.max(0, c.p * 100); g.score[1] = Math.max(0, -c.p * 100);
+  // 시간이 다 되면 더 멀리 민 쪽이 이긴다. 다투는 동안과 거의 가운데일 때는 연장한다
+  if (t >= g.until && (!c.both && Math.abs(c.p) > 0.03 || t >= g.until + CART.over)) finish(s, c.p === 0 ? s.xr.int(2) : c.p > 0 ? 0 : 1);
+}
 /** 종이 있을 자리: 가운데, 한쪽, 가운데, 반대쪽 */
 const roam = (s: Sim, i: number) => [1, 0, 1, 2][(i + (s.cfg.seed % 2 ? 1 : 3)) % 4];
 export function modeStep(s: Sim) {
@@ -111,6 +139,7 @@ export function modeStep(s: Sim) {
   } else if (r === 'ember') {
     emberStep(s); // 시간이 다 되면 앞선 쪽이 이기고, 같으면 다음 불을 먼저 붙이는 쪽이 이긴다
     if (!s.over && t >= g.until && (g.score[0] !== g.score[1] || t >= g.until + EMBER.over)) { const k = [0, 1].map(q => s.actors.reduce((n, a) => n + (a.team === q ? a.kills : 0), 0)); finish(s, g.score[0] === g.score[1] ? (k[0] === k[1] ? s.xr.int(2) : k[0] > k[1] ? 0 : 1) : g.score[0] > g.score[1] ? 0 : 1); }
+  } else if (r === 'cart') { cartStep(s);
   } else if (r === 'brawl') {
     if (s.tick % 20 === 0) for (const a of s.actors) s.xp(a, 9); if (t > 130) upgrade(s, 2); if (t > 320) upgrade(s, 3);
     const i = 1 + Math.floor(Math.max(0, t - 25) / HOP), at = roam(s, i); if (i !== g.round) { g.round = i; g.wave = at; const b = g.bells[at]; for (const q of g.bells) { q.team = -1; q.prog = 0; } }
@@ -162,6 +191,10 @@ export function modeGoal(s: Sim, a: Actor): { foe?: Unit; go: Vec; r: number } {
     if (c === a) return { foe: undefined, go: mine, r: 0.6 };
     if (c && c.team === a.team) { const f = foes.find(x => dist(x, c) < 10); return { foe: f && dist(f, a) < 14 ? f : undefined, go: c, r: 3 }; }
     if (c) return { foe: c, go: c, r: 1 }; const m = s.actors.filter(x => x.team === a.team && x.alive).sort((x, y) => dist(x, e) - dist(y, e))[0]; if (m === a && s.t >= e.at && !foes.some(x => dist(x, e) < 3)) return { foe: undefined, go: e, r: 0.8 }; return { foe: near && dist(near, e) < 16 ? near : undefined, go: e, r: m === a ? 0.8 : 3 }; }
+  if (s.rule === 'cart') { // 수레 곁을 지키며 가까운 적과 싸운다. 다치고 혼자면 동료를 기다린다
+    const c = g.cart, k = a.team ? -1 : 1, near = foes.filter(x => dist(x, c) < 11 && dist(x, a) < 14), pals = s.actors.filter(x => x !== a && x.alive && x.team === a.team && dist(x, c) < 10).length, foe = near[0] ?? foes.find(x => dist(x, a) < 7);
+    if (!pals && near.length > 1 && dist(a, c) > 9) { const q = cartAt(s, c.p - k * 0.2); return { foe: undefined, go: q, r: 2 }; }
+    return { foe, go: c, r: 2.4 }; }
   if (s.rule === 'brawl') { const b = g.bells[g.wave], in2 = dist(a, b) < 9; return { foe: foes.find(x => dist(x, a) < (in2 ? 12 : 9)) , go: b, r: 4 }; }
   const mates = s.actors.filter(x => x !== a && x.team === a.team && x.alive), want = g.bells.map(b => ({ b, v: dist(b, a) * 0.6 + (b.team === a.team ? (b.prog > 0 ? 6 : 55) : 0) + mates.filter(m => dist(m, b) < 9).length * 16 - (g.gold >= 0 && g.bells[g.gold] === b ? (b.team === a.team ? 34 : 14) : 0) })).sort((x, y) => x.v - y.v)[0].b;
   const f = foes.find(x => dist(x, a) < 13 && (dist(x, want) < 16 || dist(x, a) < 8)); return { foe: f, go: want, r: 3.5 };
