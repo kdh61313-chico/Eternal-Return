@@ -38,17 +38,35 @@ export function taskHit(s: Sim, a: Actor | null, k: TaskKind, d = -1) {
 function payTasks(s: Sim) { for (const a of s.actors) if (a.wait?.length && !a.reward && a.alive && !a.down) { a.wait.shift(); a.reward = { opts: TASK_OPTS, kind: 'task', until: s.t + 20 }; if (a.bot) s.later(0.6, () => s.pick(a, s.need(a).size > 2 ? 0 : s.t - a.combatAt < 8 ? 2 : 1)); } }
 
 /** 구역 사건. 45초 전에 알리고 90초 동안 이어진다 */
-export type EvKind = 'spill' | 'dark' | 'market' | 'parade' | 'spring';
-export interface Happen { k: EvKind; d: number; at: number; end: number; on: boolean; ids: number[]; way?: Vec[]; drop?: number }
-export const HAPPEN: Record<EvKind, { name: string; desc: string }> = { spill: { name: '짐차 전복', desc: '부품이 든 짐 꾸러미가 길에 흩어집니다' }, dark: { name: '정전', desc: '그 구역에서는 시야가 크게 줄고, 보관함이 부품과 함께 다시 찹니다' }, market: { name: '덤 장날', desc: '그 구역의 가게가 40% 싸게 팝니다' }, parade: { name: '태엽 행렬', desc: '장난감 수레가 구역을 돌며 12초마다 짐 꾸러미를 떨어뜨립니다' }, spring: { name: '되감는 샘', desc: '샘 곁에서는 스킬 대기시간이 두 배로 빨리 줄고 체력이 조금씩 찹니다' } };
-const KINDS: EvKind[] = ['spill', 'dark', 'market', 'parade', 'spring'], PARADE = 2.6;
+export type EvKind = 'spill' | 'dark' | 'market' | 'parade' | 'spring' | 'auction';
+export interface Happen { k: EvKind; d: number; at: number; end: number; on: boolean; ids: number[]; way?: Vec[]; drop?: number; /** 경매: 지금 앞선 팀과 채운 정도 */ who?: number; bid?: number }
+export const HAPPEN: Record<EvKind, { name: string; desc: string }> = { spill: { name: '짐차 전복', desc: '부품이 든 짐 꾸러미가 길에 흩어집니다' }, dark: { name: '정전', desc: '그 구역에서는 시야가 크게 줄고, 보관함이 부품과 함께 다시 찹니다' }, market: { name: '덤 장날', desc: '그 구역의 가게가 40% 싸게 팝니다' }, parade: { name: '태엽 행렬', desc: '장난감 수레가 구역을 돌며 12초마다 짐 꾸러미를 떨어뜨립니다' }, spring: { name: '되감는 샘', desc: '샘 곁에서는 스킬 대기시간이 두 배로 빨리 줄고 체력이 조금씩 찹니다' }, auction: { name: '공개 경매', desc: '단상을 우리 팀만 15초 지키면 귀한 상자를 얻습니다. 상대가 들어오면 멈춥니다' } };
+const KINDS: EvKind[] = ['spill', 'dark', 'market', 'parade', 'spring', 'auction', 'auction'], PARADE = 2.6;
 const bag = (s: Sim, h: Happen, p: Vec, items: number[]) => { const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items }); };
 /** 행렬은 길을 따라 구역을 돌고, 샘은 곁에 선 모두에게 똑같이 듣는다 */
 function happenTick(s: Sim) {
-  const h = s.happen; if (!h?.on) return;
+  tagStep(s); const h = s.happen; if (!h?.on) return; if (h.k === 'auction') bidTick(s, h);
   if (h.k === 'parade') { const z = s.zones.find(q => q.look === 'parade'); if (!z) return; if (!h.way?.length) { const c = d2(s, h.d), a = s.xr.range(0, 6.28), p = s.world.nearestOpen({ x: c.x + Math.sin(a) * 13, z: c.z + Math.cos(a) * 13 }); h.way = s.world.path(z, p, d => d !== h.d); if (!h.way.length) h.way = [c]; } const p = h.way[0], L = dist(p, z), v = PARADE / 20; if (L <= v) { z.x = p.x; z.z = p.z; h.way.shift(); } else { z.x += (p.x - z.x) / L * v; z.z += (p.z - z.z) / L * v; z.face = Math.atan2(p.x - z.x, p.z - z.z); } if (s.t >= h.drop!) { h.drop = s.t + 12; bag(s, h, { x: z.x, z: z.z }, [D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8)]); s.ev('drop', z, {}); } }
   if (h.k === 'spring' && s.tick % 10 === 0) { const z = s.zones.find(q => q.look === 'spring'); if (z) for (const a of s.actors) if (a.alive && !a.down && dist(a, z) < z.r) { for (const k in a.cd) if (a.cd[k as 'Q'] > s.t) a.cd[k as 'Q'] -= 0.5; if (s.t - a.hurtAt > 3) s.heal(a, a.maxHp * 0.01); } }
 }
+/** 경매: 한 팀만 서 있으면 차오르고, 다른 팀이 서면 먼저 남의 몫이 깎인다. 다 채우면 상자가 열린다 */
+export const BID = 15;
+function bidTick(s: Sim, h: Happen) {
+  const z = s.zones.find(q => q.look === 'auction'); if (!z || (h.bid ?? 0) >= 1) return; const on = s.actors.filter(a => a.alive && !a.down && dist(a, z) < z.r), t = on[0]?.team;
+  if (!on.length) { h.bid = Math.max(0, (h.bid ?? 0) - DT / 40); return; } for (const a of on) s.add(a, 'reveal', 1, 0.5); if (on.some(a => a.team !== t)) return;
+  if (h.who !== t && (h.bid ?? 0) > 0) { h.bid = Math.max(0, h.bid! - DT / 5); return; } if (h.who !== t) { h.who = t; s.ev('bidup', z, { all: 1, team: t, d: h.d }); }
+  h.bid = (h.bid ?? 0) + DT / BID; if (h.bid < 1) return; h.bid = 1; h.end = Math.min(h.end, s.t + 25); z.until = h.end; s.ev('bidwon', z, { all: 1, team: t, d: h.d, name: on[0].name }); for (const a of s.actors) if (a.alive && a.team === t) a.sec += 35;
+  for (let i = 0; i < 1 + s.size; i++) { const g = i * 6.28 / (1 + s.size); bag(s, h, s.world.nearestOpen({ x: z.x + Math.sin(g) * 1.8, z: z.z + Math.cos(g) * 1.8 }), [D.COMP + s.xr.int(D.COMPS.length), D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8), 12 + s.xr.int(8), D.CONS_AT + s.xr.int(3)]); }
+}
+/** 붉은 이름표: 가장 앞선 사람이 2분 동안 10초마다 지도에 드러난다. 쓰러뜨린 팀이 보상을 얻고, 버티면 스스로 얻는다 */
+export const TAG_AT = [420, 780, 1140, 1440], TAG_LEN = 120, TAG_EVERY = 10;
+const standing = (a: Actor) => a.kills * 3 + a.assists + a.level * 0.5 + a.equip.reduce((n, e) => n + (e ? D.ITEMS[e.id].tier : 0), 0);
+const tagPay = (s: Sim, team: number, v: number, comps: number, first?: Actor) => { const l = s.actors.filter(a => a.alive && a.team === team); for (const a of l) a.sec += v; const a = first?.alive ? first : l[0]; if (a) for (let i = 0; i < comps; i++) s.give(a, i ? D.COMP + s.xr.int(D.COMPS.length) : 12 + s.xr.int(8), true); };
+function tagStep(s: Sim) {
+  const g = s.tag; if (g) { const a = s.actors.find(q => q.uid === g.uid)!; if (!a.alive) { s.tag = null; return; } if (s.t >= g.end || s.final >= 0) { s.tag = null; tagPay(s, a.team, 40, 2, a); s.ev('tagkept', a, { all: 1, uid: a.uid, team: a.team, name: a.name }); return; } if (s.t >= g.at) { g.at = s.t + TAG_EVERY; g.x = a.x; g.z = a.z; s.ev('tagping', a, { all: 1, team: a.team }); } return; }
+  if (s.final >= 0 || s.tagN >= TAG_AT.length || s.t < TAG_AT[s.tagN] * s.T.k) return; s.tagN++; const l = s.actors.filter(a => a.alive && !a.down && a.kills + a.assists > 0).sort((x, y) => standing(y) - standing(x) || x.uid - y.uid), a = l[0]; if (!a) return; s.tag = { uid: a.uid, end: s.t + TAG_LEN * s.T.k, x: a.x, z: a.z, at: s.t + TAG_EVERY }; s.ev('tagup', a, { all: 1, uid: a.uid, team: a.team, name: a.name, d: districtAt(a.x, a.z) });
+}
+export function tagKill(s: Sim, a: Actor, by: Actor) { if (s.tag?.uid !== a.uid) return; s.tag = null; tagPay(s, by.team, 60, 3, by); s.ev('tagdown', a, { all: 1, uid: by.uid, team: by.team, name: by.name, was: a.name }); }
 export const HAPPEN_AT = [180, 450, 700, 960, 1200, 1430], HAPPEN_LEN = 90;
 export const inHappen = (s: Sim, k: EvKind, d: number) => !!s.happen?.on && s.happen.k === k && s.happen.d === d;
 function happenStep(s: Sim) {
@@ -58,6 +76,7 @@ function happenStep(s: Sim) {
   if (h.k === 'spill') for (let i = 0; i < 4 + s.size; i++) { let p = c; for (let n = 0; n < 12; n++) { const an = s.xr.range(0, 6.28), r = s.xr.range(4, 15), q = s.world.nearestOpen({ x: c.x + Math.sin(an) * r, z: c.z + Math.cos(an) * r }); if (districtAt(q.x, q.z) === h.d && s.world.hallAt(q.x, q.z, 0.5) < 0) { p = q; break; } } const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items: [D.COMP + s.xr.int(D.COMPS.length), D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8), D.CONS_AT + s.xr.int(3)] }); }
   if (h.k === 'parade') { const id = s.uid++; h.ids.push(id); h.drop = s.t + 5; s.zones.push({ id, look: 'parade', x: c.x, z: c.z, r: 1.3, until: h.end, team: -1, src: 0, face: 0 }); }
   if (h.k === 'spring') { const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'spring', x: c.x, z: c.z, r: 5.5, until: h.end, team: -1, src: 0 }); }
+  if (h.k === 'auction') { const id = s.uid++; h.ids.push(id); h.who = -1; h.bid = 0; s.zones.push({ id, look: 'auction', x: c.x, z: c.z, r: 4.5, until: h.end, team: -1, src: 0 }); }
   if (h.k === 'dark') s.boxes.forEach((b, i) => { if (s.world.boxes[i].d === h.d) { b.items = s.fresh(i); if (b.items.length >= D.LOOT_MAX) b.items.pop(); b.items.push(D.COMP + s.xr.int(D.COMPS.length)); b.opened = false; b.at = 0; } });
 }
 const d2 = (s: Sim, d: number) => s.world.nearestOpen(d === CENTER ? { x: 0, z: 13 } : districtCenter(d));

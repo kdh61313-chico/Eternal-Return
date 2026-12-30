@@ -7,7 +7,7 @@ export const priceOf = (c: number) => c < 12 ? 250 : c < 30 ? 320 : c < 40 ? 400
 const week = (now = new Date()) => { const d = new Date(now.getFullYear(), now.getMonth(), now.getDate()); return Math.floor((Math.round(d.getTime() / 864e5 - d.getTimezoneOffset() / 1440) + 3) / 7); };
 export const daysLeft = (now = new Date()) => 7 - (now.getDay() + 6) % 7;
 /** 이번 주에 무료로 쓰는 여섯 명. 여덟 주면 나머지 마흔여섯 명이 한 번씩 돌아온다 */
-export function trials(w = week()): number[] { const rest = CHARS.map(c => c.id).filter(c => !STARTERS.includes(c)), n = rest.length, step = 13; return [0, 1, 2, 3, 4, 5].map(i => rest[(((w * 6 + i) * step) % n + n) % n]); }
+export function trials(w = week()): number[] { const rest = CHARS.map(c => c.id).filter(c => !STARTERS.includes(c)), n = rest.length, gcd = (a: number, b: number): number => b ? gcd(b, a % b) : a, step = [13, 17, 19, 23].find(k => gcd(n, k) === 1) ?? 1; return [0, 1, 2, 3, 4, 5].map(i => rest[(((w * 6 + i) * step) % n + n) % n]); }
 export const has = (c: number) => P.has.includes(c);
 export const canUse = (c: number) => has(c) || trials().includes(c);
 export const usable = () => CHARS.map(c => c.id).filter(canUse);
