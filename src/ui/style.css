@@ -555,7 +555,7 @@ button.lc{border-color:#ffffff30;cursor:pointer}button.lc:hover{border-color:#ff
 #heat.mask::before{background:linear-gradient(90deg,#e0a030,#5a90e8 50%,#e04050)}#heat.mask{height:13px}#heat.mask::after{content:attr(data-n);left:0;width:100%;text-align:center;background:none;color:#fff;font:800 11px/11px Pretendard,sans-serif;text-shadow:0 1px 2px #000,0 0 3px #000;top:0;height:auto}
 
 .top .emb{display:flex;gap:10px;justify-content:center;align-items:center}.top .emb i{width:20px;height:20px;border-radius:50% 50% 50% 50%/62% 62% 40% 40%;background:#1a232d;border:2px solid #5a6872}.top .emb .us.on{background:#4db8f0;border-color:#c8ecff;box-shadow:0 0 12px #4db8f0}.top .emb .em.on{background:#ff5c4d;border-color:#ffd0c8;box-shadow:0 0 12px #ff5c4d}.top .emb b{min-width:86px;text-align:center;font-size:20px}.top .ebar{position:relative;height:9px;margin:5px auto 0;width:230px;background:#141c25e8;border:1px solid #ffffff22}.top .ebar u{position:absolute;inset:0;transform-origin:left;background:linear-gradient(90deg,#ffcf5a,#ff5a2c)}.mob .top .emb i{width:14px;height:14px}.mob .top .ebar{width:150px;height:6px}
-#eway{top:168px;bottom:auto}.mob #eway{top:84px}.top .emb{margin-top:7px}.top .emb i{border-color:#8fa1ad}
+#eway{top:168px;bottom:auto}.mob #eway{top:84px}#eway2{top:212px;bottom:auto;border-color:#ffe08a;color:#ffe08a}.mob #eway2{top:112px}.top .emb{margin-top:7px}.top .emb i{border-color:#8fa1ad}
 
 /* ── 4.9: 움직임과 마감 ── */
 :root{--ease:cubic-bezier(.16,.84,.3,1);--spring:cubic-bezier(.2,1.5,.4,1)}
