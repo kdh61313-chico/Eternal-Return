@@ -83,6 +83,14 @@ function roll(s: Sim, a: Actor, from: Vec, ang: number, v: number, o: { range: n
   };
   s.later(0.05, go);
 }
+/** 사비나: 자리에 남아 도는 팽이. 0.5초마다 닿은 적을 다치게 한다 */
+function spin(s: Sim, a: Actor, p: Vec) {
+  cap(mine(s, a, 'spintop'), 4); const z = zone(s, a, 'spintop', s.world.nearestOpen(p), 1.5, 6, 7 + a.level * 2.4 + a.stats.atk * 0.09);
+  const go = () => { if (z.until <= s.t || !a.alive) { z.until = Math.min(z.until, s.t); return; } for (const u of [...s.foes(a.team)]) if (dist(u, z) < 1.5 + u.radius) s.hit(a, u, z.dmg!, true, 'light'); s.later(0.5, go); }; s.later(0.5, go); return z;
+}
+/** 팽이가 적에게 튀어 든다 */
+function leap(s: Sim, a: Actor, z: Zone, u: Unit, v: number) { fx(s, 'topleap', z, { tx: +u.x.toFixed(2), tz: +u.z.toFixed(2) }); const p = s.world.nearestOpen(step(u, to(u, z), 0.9)); z.x = p.x; z.z = p.z; z.until = Math.min(z.until + 1, s.t + 7); s.hit(a, u, v, true, 'light'); }
+const clearTo = (s: Sim, a: Actor, ang: number, len: number) => { let r = 0.8; while (r < len && !s.world.blocked(a.x + Math.sin(ang) * (r + 0.4), a.z + Math.cos(ang) * (r + 0.4))) r += 0.4; return step(a, ang, r); };
 /** 이졸데: 스킬에 맞은 적에게 핀이 꽂힌다 */
 const pinned = (s: Sim, a: Actor, u: Unit) => marksOf(s, a, u) > 0;
 function pin(s: Sim, a: Actor, u: Unit) { if (!u.alive) return; if (!pinned(s, a, u)) fx(s, 'pinned', u, { r: 0.9 }); mark(s, a, u, 1, 5); }
@@ -151,6 +159,7 @@ export function basicFifty(s: Sim, a: Actor, u: Unit) {
   if (c === 53 && (a.scrap ?? 0) >= 3) { a.scrap = 0; fx(s, 'dropstomp', u, { r: 2.7 }); for (const o of [...s.foes(a.team)]) if (dist(o, u) < 2.7 + o.radius) { s.hit(a, o, 16 + a.level * 5 + A * 0.3, true, 'heavy'); s.add(o, 'slow', 0.3, 1); } s.heal(a, 12 + a.level * 4 + a.maxHp * 0.025); }
   if (c === 54 && joints(s, a) >= 5) { a.scrap = 0; fx(s, 'drakering', a, { r: 3.6, uid: a.uid }); for (const o of [...s.foes(a.team)]) if (dist(o, a) < 3.6 + o.radius) s.hit(a, o, 16 + a.level * 5 + A * 0.3, true, 'heavy'); s.heal(a, 12 + a.level * 4 + a.maxHp * 0.025); }
   if (c === 51 && (a.scrap ?? 0) >= 100) { a.scrap = 0; const g = to(a, u), v = 12 + a.level * 4 + A * 0.26; fx(s, 'lunge', a, { ang: g, r: 5.4 }); for (const o of [...s.foes(a.team)]) if (s.inLine({ x: a.x, z: a.z } as Actor, g, 5.4, 1.5, o)) s.hit(a, o, v, true, 'heavy'); s.giveShield(a, 16 + a.level * 5 + a.maxHp * 0.02, 3); }
+  if (c === 63) { const z = mine(s, a, 'spintop').filter(z => dist(z, u) < 7).sort((x, y) => dist(x, u) - dist(y, u))[0]; if (z) leap(s, a, z, u, 10 + a.level * 3 + A * 0.2); }
   if (c === 62 && pinned(s, a, u)) { a.marks!.delete(u.uid); fx(s, 'unpin', u, { r: 1.2 }); s.hit(a, u, 20 + a.level * 6 + A * 0.42, true, 'cut'); s.add(a, 'haste', 0.2, 1.5); }
   if (c === 61) { if ((a.scrap ?? 0) >= 3 && (a.beatAt ?? 0) > s.t) { a.scrap = 0; fx(s, 'deepthrust', a, { ang: to(a, u), r: 3.6 }); s.hit(a, u, 26 + a.level * 8 + A * 0.42, true, 'cut'); s.heal(a, (14 + a.level * 5 + a.maxHp * 0.03) * (s.alone ? 1.5 : 1)); } else if (tip(a, u, 1.5)) point(s, a, u); }
   if (c === 49 && (a.scrap ?? 0) >= 3) { a.scrap = 0; fx(s, 'word', u, { r: 1.5 }); s.hit(a, u, 26 + a.level * 8 + A * 0.4, true, 'heavy'); s.add(u, 'root', 1, 0.45); }
@@ -224,7 +233,7 @@ export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): O
   if (ch === 51) {
     if (k === 'Q') { fx(s, 'flagsweep', a, { ang, r: 4 }); s.area(a, u => s.inArc(a, ang, 4, 1.15, u), n(27, 41, 55, 69, 83) + A * 0.22, undefined, 'heavy'); s.later(0.32, () => { if (!a.alive) return; const p = { x: a.x, z: a.z } as Actor; fx(s, 'lunge', p, { ang, r: 6.2 }); s.area(a, u => s.inLine(p, ang, 6.2, 1.8, u), n(32, 48, 64, 80, 96) + A * 0.27, u => s.add(u, 'slow', 0.35, 1.4), 'heavy'); }); return {}; }
     if (k === 'W') { const p = s.world.nearestOpen(at(6)); s.tele(a, 'circle', p, 0, 0, 2.6, 0.3); s.later(0.3, () => { if (!a.alive) return; for (const z of mine(s, a, 'banner')) z.until = 0; const z = zone(s, a, 'banner', p, 4.5, 8, n(0.07, 0.085, 0.1, 0.115, 0.13)); z.st = lv; fx(s, 'plantflag', p, { r: 2.6 }); s.area(a, u => dist(u, p) < 2.6 + u.radius, n(34, 52, 70, 88, 106) + A * 0.26, u => s.add(u, 'slow', 0.3, 1.2), 'heavy'); }); return {}; }
-    if (k === 'E') { if (rooted) return false; s.add(a, 'haste', n(0.32, 0.35, 0.38, 0.41, 0.44), 2); s.giveShield(a, (n(36, 52, 68, 84, 100) + a.maxHp * 0.035) * (s.alone ? 0.55 : 1), 2.5); fx(s, 'doubletime', a, { uid: a.uid, r: 1.6 }); const v = n(36, 54, 72, 90, 108) + A * 0.28, end = s.t + 2; const run = () => { if (!a.alive || s.t > end || s.has(a, 'stun')) return; const u = near(s, a, a, 1.1)[0]; if (u) { const g = to(a, u); a.dir = g; fx(s, 'bump', u, { ang: g, r: 1.8 }); s.hit(a, u, v, true, 'heavy'); s.shove(u, Math.sin(g), Math.cos(g), 2.2); s.add(u, 'stun', 1, s.alone ? 0.45 : 0.65); s.onSkillHit(a, u); return; } s.later(0.1, run); }; s.later(0.1, run); return { turn: false }; }
+    if (k === 'E') { if (rooted) return false; s.add(a, 'haste', n(0.32, 0.35, 0.38, 0.41, 0.44), 2); s.giveShield(a, (n(36, 52, 68, 84, 100) + a.maxHp * 0.035) * (s.alone ? 0.55 : s.pair ? 0.7 : 1), 2.5); fx(s, 'doubletime', a, { uid: a.uid, r: 1.6 }); const v = n(36, 54, 72, 90, 108) + A * 0.28, end = s.t + 2; const run = () => { if (!a.alive || s.t > end || s.has(a, 'stun')) return; const u = near(s, a, a, 1.1)[0]; if (u) { const g = to(a, u); a.dir = g; fx(s, 'bump', u, { ang: g, r: 1.8 }); s.hit(a, u, v, true, 'heavy'); s.shove(u, Math.sin(g), Math.cos(g), 2.2); s.add(u, 'stun', 1, s.alone ? 0.45 : s.pair ? 0.55 : 0.65); s.onSkillHit(a, u); return; } s.later(0.1, run); }; s.later(0.1, run); return { turn: false }; }
     const o = step(here, ang, -2.4), z = zone(s, a, 'honorguard', o, 3, 1.6), hit = new Set<number>(), kept = new Set<number>(), v = n(125, 190, 255) + A * 0.5; z.face = ang; s.tele(a, 'line', here, ang, 13, 6, 0.4); s.noise(a, '행진곡', a.team); fx(s, 'fanfare', a, { ang, r: 3 });
     const go = (i: number) => { if (z.until <= s.t || i > 26) { z.until = 0; return; } if (i > 5) { z.x += sin * 0.72; z.z += cos * 0.72; } const box = (u: Vec) => { const x = u.x - z.x, y = u.z - z.z; return Math.abs(x * sin + y * cos) < 1.3 && Math.abs(x * cos - y * sin) < 3.2; };
       if (i > 5) { for (const u of [...s.foes(a.team)]) if (!hit.has(u.uid) && box(u)) { hit.add(u.uid); s.hit(a, u, v, true, 'heavy'); if (u.alive) { s.shove(u, sin, cos, 3); s.add(u, 'slow', 0.4, 1.6); } s.onSkillHit(a, u); } for (const m of s.mates(a)) if (!kept.has(m.uid) && box(m)) { kept.add(m.uid); s.giveShield(m, n(80, 130, 180) + A * 0.3, 3.5); } } s.later(0.05, () => go(i + 1)); }; go(0); return {};
@@ -251,6 +260,15 @@ export function castFifty(s: Sim, a: Actor, k: 'Q' | 'W' | 'E' | 'R', c: Ctx): O
     const p = at(9), v = (n(160, 250, 340) + A * 0.7) * (1 + m * 0.05); a.scrap = 0; s.noise(p, '용이 하늘로 오르는 소리', a.team); s.tele(a, 'circle', p, 0, 0, 4.6, 1.3); fx(s, 'drakecircle', p, { r: 4.6 });
     for (let i = 1; i < 5; i++) s.later(i * 0.28, () => { if (a.alive) for (const u of [...s.foes(a.team)]) if (dist(u, p) < 4.6 + u.radius) { pull(s, u, p, 0.8, 0.9); s.hit(a, u, v * 0.06, true, 'light'); } });
     s.later(1.3, () => { if (!a.alive) return; fx(s, 'ascend', p, { r: 4.6 }); s.area(a, u => dist(u, p) < 4.6 + u.radius, v, u => s.add(u, 'stun', 1, 0.75), 'heavy'); }); return {};
+  }
+  if (ch === 63) {
+    if (k === 'Q') { fx(s, 'topthrow', a, { ang, r: 1.4 }); const v = n(70, 100, 130, 160, 190) + A * 0.58, end = clearTo(s, a, ang, 9); let got = false; s.shoot(a, ang, { sp: 26, range: 9, r: 0.6, look: 'topshot', onHit: u => { got = true; s.hit(a, u, v, true, 'heavy'); s.add(u, 'slow', 0.25, 1); spin(s, a, u); s.onSkillHit(a, u); } }); s.later(dist(end, a) / 26 + 0.06, () => { if (!got && a.alive) spin(s, a, end); }); return {}; }
+    if (k === 'W') { const p = s.world.nearestOpen(at(9)); if (!mine(s, a, 'spintop').length) spin(s, a, { x: a.x, z: a.z }); const L = mine(s, a, 'spintop'), v = n(24, 35, 46, 57, 68) + A * 0.2, cut = new Map<number, number>(), from = L.map(z => ({ x: z.x, z: z.z })); s.tele(a, 'circle', p, 0, 0, 2.6, 0.5); fx(s, 'toprally', p, { r: 2.6 });
+      for (let i = 1; i <= 10; i++) s.later(i * 0.05, () => { if (!a.alive) return; L.forEach((z, j) => { if (z.until <= s.t) return; const g = j * Math.PI / 2, q = { x: p.x + Math.sin(g) * 0.9, z: p.z + Math.cos(g) * 0.9 }; z.x = from[j].x + (q.x - from[j].x) * i / 10; z.z = from[j].z + (q.z - from[j].z) * i / 10; for (const u of [...s.foes(a.team)]) { const id = u.uid * 8 + j; if (!cut.has(id) && dist(u, z) < 1.2 + u.radius) { cut.set(id, 1); s.hit(a, u, v, true, 'light'); } } }); });
+      const w = n(56, 82, 108, 134, 160) + A * 0.42; s.later(0.52, () => { if (!a.alive) return; const m = mine(s, a, 'spintop').length; fx(s, 'topclash', p, { r: 2.6 }); s.area(a, u => dist(u, p) < 2.6 + u.radius, w * (0.8 + m * 0.1), u => s.add(u, 'slow', 0.4, 1.5), 'heavy'); }); return {}; }
+    if (k === 'E') { if (rooted) return false; fx(s, 'topwhirl', a, { ang, r: 5 }); spin(s, a, { x: a.x, z: a.z }); dash(5, 21); s.add(a, 'haste', 0.25, 1.5); return {}; }
+    const z = zone(s, a, 'bigtop', step(a, ang, 1.2), 3, 3.1), v = n(26, 40, 54) + A * 0.13, w = n(110, 170, 230) + A * 0.55; z.face = ang; s.noise(a, '커다란 팽이 도는 소리', a.team); s.tele(a, 'line', here, ang, 10, 3, 0.4); let i = 0;
+    const go = () => { if (!a.alive) { z.until = s.t; return; } const q = step(z, ang, 0.17); if (!s.world.blocked(q.x, q.z)) { z.x = q.x; z.z = q.z; } if (i % 8 === 0) for (const u of [...s.foes(a.team)]) if (dist(u, z) < 3.2 + u.radius) { s.hit(a, u, v, true, 'light'); if (u.alive) { pull(s, u, z, 1.2, 1); s.add(u, 'slow', 0.3, 0.6); } } if (++i < 58) { s.later(0.05, go); return; } z.until = s.t; fx(s, 'topfall', z, { r: 3.4, ang }); s.area(a, u => dist(u, z) < 3.4 + u.radius, w, u => s.add(u, 'stun', 1, 0.9), 'heavy'); }; s.later(0.1, go); return {};
   }
   if (ch === 62) {
     if (k === 'Q') { fx(s, 'pinthrow', a, { ang, r: 1.4 }); const v = n(64, 92, 120, 148, 176) + A * 0.58; s.shoot(a, ang, { sp: 30, range: 8, r: 0.55, look: 'pinshot', onHit: u => { s.hit(a, u, v, true, 'cut'); if (u.alive) { s.add(u, 'slow', 0.3, 1.2); pin(s, a, u); } s.onSkillHit(a, u); } }); return {}; }
@@ -363,6 +381,8 @@ export function weaponFifty(s: Sim, a: Actor, w: number, c: Ctx): Out {
   if (w === 113) { const v = dm(46, 0.44); s.shoot(a, ang, { sp: 28, range: 8, r: 0.65, look: 'mask1', onHit: u => { s.hit(a, u, v, true, 'light'); pull(s, u, a, 4, 1.8); s.add(u, 'slow', 0.3, 1); s.onSkillHit(a, u); } }); }
   if (w === 114) for (const i of [0, 1]) s.later(0.12 + i * 0.32, () => { if (!a.alive) return; fx(s, 'bagspin', a, { r: 3.6, uid: a.uid }); s.area(a, u => dist(u, a) < 3.6 + u.radius, dm(27, 0.26), u => { if (i) s.add(u, 'slow', 0.35, 1.4); }, 'heavy'); });
   if (w === 115) arc('burner', 5.4, 0.42, dm(52, 0.52), u => s.add(u, 'slow', 0.25, 1), 'burn');
+  if (w === 134) { fx(s, 'whipcrack', a, { ang, r: 6.5 }); let t: Unit | null = null; s.area(a, u => s.inLine(here, ang, 6.5, 1.4, u), dm(48, 0.46), u => { t ??= u; s.add(u, 'slow', 0.4, 1.4); }, 'cut'); if (t) for (const z of mine(s, a, 'spintop').filter(z => dist(z, t!) < 9)) leap(s, a, z, t, 14 + a.level * 2 + a.stats.atk * 0.14); return {}; }
+  if (w === 135) { for (const i of [-1, 0, 1]) s.shoot(a, ang + i * 0.2, { sp: 27, range: 7, r: 0.5, look: 'topshot', onHit: u => { s.hit(a, u, dm(26, 0.28), true, 'heavy'); away(s, u, here, 1); if (i === 0) s.onSkillHit(a, u); } }); fx(s, 'topthrow', a, { ang, r: 2 }); return {}; }
   if (w === 132) { for (let i = -2; i <= 2; i++) s.shoot(a, ang + i * 0.17, { sp: 28, range: 6, r: 0.45, look: 'pinshot', onHit: u => { s.hit(a, u, dm(16, 0.2), true, 'cut'); pin(s, a, u); if (i === 0) s.onSkillHit(a, u); } }); fx(s, 'pinthrow', a, { ang, r: 1.8 }); return {}; }
   if (w === 133) { arc('netswing', 5, 0.7, dm(44, 0.4), u => { pull(s, u, a, 2.6, 1.7); s.add(u, 'slow', 0.3, 1); pin(s, a, u); }, 'cut'); return {}; }
   if (w === 130) { for (let i = 0; i < 3; i++) s.later(i * 0.13, () => { if (!a.alive) return; fx(s, 'flurry', a, { ang: a.dir, r: 4.4, f: i }); s.area(a, u => s.inLine({ x: a.x, z: a.z }, a.dir, 4.4, 1.2, u), dm(18, 0.22), u => { if (i === 2) s.add(u, 'slow', 0.4, 1.3); }, 'cut'); }); return {}; }
@@ -418,6 +438,7 @@ export function botFifty(s: Sim, a: Actor, u: Unit, q: number, foe: boolean, ult
   if (ch === 51) return (ult && q < 9.5 && c('R', 0.55 + q / 22)) || (q < 4.5 && !mine(s, a, 'banner').length && aim('W', { x: a.x + (u.x - a.x) * 0.6, z: a.z + (u.z - a.z) * 0.6 })) || (foe && q > 2.2 && q < 8 && c('E')) || (q < 4.4 && c('Q', 0.15));
   if (ch === 52) return (ult && q < 9.4 && c('R', 0.9)) || (q < 7.8 && !mine(s, a, 'audience').length && c('W', 0.6)) || (q < 9.2 && c('Q', q / 25)) || (foe && q < 3.2 && aim('E', back));
   if (ch === 53) return (ult && q < 9.6 && c('R', 1.05)) || (q < 7.6 && c('W', q / 26)) || (q < 6.8 && c('Q', 0.36)) || (foe && q > 3 && q < 7.5 && c('E', 0.45));
+  if (ch === 63) return (ult && q < 9 && c('R', 0.6)) || (q < 8.6 && c('Q', q / 28)) || (q < 9 && mine(s, a, 'spintop').length > 1 && c('W', 0.5)) || (foe && q < 3.4 && aim('E', back));
   if (ch === 62) return (ult && q < 8.4 && (pinned(s, a, u) || weak < 0.45) && c('R', 0.5)) || (q < 8 && !pinned(s, a, u) && c('Q', q / 30)) || (foe && q > 2.6 && q < 6.4 && (pinned(s, a, u) || weak < 0.5) && hurt > 0.3 && c('E')) || (foe && q < 3 && (hurt < 0.6 || !pinned(s, a, u)) && c('W')) || (foe && q < 2.6 && hurt < 0.3 && aim('E', back));
   if (ch === 61) return (ult && q < 9 && weak < 0.55 && c('R', 0.35)) || (foe && q < 4.4 && s.t - a.hurtAt < 0.7 && c('W')) || (q < 5.4 && c('Q', 0.1)) || (foe && q > 3 && q < 7.5 && hurt > 0.35 && c('E')) || (foe && q < 1.7 && hurt < 0.6 && aim('E', back));
   if (ch === 60) { const r = mine(s, a, 'rail'); return (ult && q < 12 && (s.has(u, 'slow') || s.has(u, 'root') || weak < 0.5) && c('R', 0.5)) || (q < 8.5 && !r.some(z => onRail(z, u, 1.8)) && c('W', 0.1)) || (q < 8 && c('Q', q / 17)) || (foe && q > 3 && q < 8 && weak < 0.4 && hurt > 0.4 && c('E')) || (foe && q < 2.6 && aim('E', back)); }
@@ -438,6 +459,7 @@ export function fleeFifty(s: Sim, a: Actor, u: Unit, q: number, c: C, away2: (k:
   if (ch === 45) return (q < 7 && c('W', 0.35));
   if (ch === 46) return (q < 6 && c('W')) || away2('E');
   if (ch === 47) return (q < 3.6 && c('W')) || away2('E');
+  if (ch === 63) return away2('E') || (q < 7 && c('W', 0.4)) || (q < 7 && c('Q', q / 28));
   if (ch === 62) return (q < 6 && c('W')) || away2('E') || (q < 7 && c('Q', q / 30));
   if (ch === 61) return away2('E') || (q < 4 && c('W')) || (q < 5 && c('Q', 0.1));
   if (ch === 60) return away2('E') || (q < 7 && c('Q', 0.2)) || (q < 6 && c('W', 0.1));
@@ -450,7 +472,7 @@ export function fleeFifty(s: Sim, a: Actor, u: Unit, q: number, c: C, away2: (k:
   if (ch === 51) return c('E') || (q < 4 && c('Q', 0.1));
   return away2('E') || (q < 6 && c('W', 0.3));
 }
-const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4, 7.8, 9.3, 7.2, 3.7, 3.4, 7.6, 3.4, 5, 4, 8.6, 3.6, 8.4, 3.5, 4.2, 5.3, 8, 4.2, 6.6, 4.8, 6.8, 6.2, 6.6, 4.2, 2.8, 5.6, 4.6];
+const REACH = [6.3, 3, 4, 4, 8.6, 4.8, 4.2, 3.7, 9.8, 11.5, 7.2, 3.6, 4.3, 8.6, 3.6, 8.8, 3.7, 3.5, 3.9, 6.2, 4.5, 14.5, 4.1, 4.5, 8.6, 4.5, 9.8, 8.4, 7.8, 9.3, 7.2, 3.7, 3.4, 7.6, 3.4, 5, 4, 8.6, 3.6, 8.4, 3.5, 4.2, 5.3, 8, 4.2, 6.6, 4.8, 6.8, 6.2, 6.6, 4.2, 2.8, 5.6, 4.6, 6, 6.4];
 export const reachFifty = (w: number) => REACH[w - 80], leadFifty = (w: number) => w === 88 || w === 95 || w === 106 || w === 109 ? 0.48 : w === 80 || w === 99 || w === 110 || w === 113 ? 0.25 : w === 84 || w === 89 || w === 93 || w === 101 ? 0.25 : 0.1;
 /** 회복이나 보호막이 큰 무기는 다쳤을 때만 */
 export const saveFifty = (w: number) => w === 91 || w === 94 || w === 87;
