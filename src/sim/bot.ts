@@ -6,7 +6,7 @@ import type { Actor, Beast, Sim, Unit } from './sim.ts';
 import { modeGoal } from './modes.ts';
 import { surfOf, dist, districtAt, districtCenter, type Rng, type Vec } from './world.ts';
 
-export interface Brain { /** 시험에서 옛 판단과 견줄 때만 쓴다. 끌 것의 합: 1 피하기, 2 거리, 4 표적과 회복, 8 후퇴, 16 막판 판단 */ dull?: number; chase?: { uid: number; since: number; q: number }; giveUp?: { uid: number; until: number }; lampAt?: number; pickAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
+export interface Brain { /** 겨루고 있는 상대 */ spar?: number; /** 마지막으로 물러난 때 */ ran?: number; /** 시험에서 옛 판단과 견줄 때만 쓴다. 끌 것의 합: 1 피하기, 2 거리, 4 표적과 회복, 8 후퇴, 16 막판 판단 */ dull?: number; chase?: { uid: number; since: number; q: number }; giveUp?: { uid: number; until: number }; lampAt?: number; pickAt?: number; style: 0 | 1 | 2; skill: number; next: number; empty: Map<number, number>; ping: { p: number; x: number; z: number; until: number; by: number } | null; route: number[]; pos: Vec; stuck: number; roam: Vec | null; roamAt: number; fleeUntil: number; castAt: number; goal: string }
 /** style 0 사냥꾼, 1 장인, 2 전략가 */
 export const newBrain = (r: Rng, skill: number): Brain => ({ style: r.int(3) as 0, skill, next: r.next(), empty: new Map(), ping: null, route: [], pos: { x: 0, z: 0 }, stuck: 0, roam: null, roamAt: 0, fleeUntil: 0, castAt: 0, goal: '' });
 /** 난이도별 솜씨: 0 쉬움, 1 보통, 2 어려움, 3 매우 어려움 */
@@ -14,6 +14,8 @@ const REACT = [0.75, 0.34, 0.2, 0.13], ERR = [2.9, 1.1, 0.45, 0.2], CASTGAP = [2
 const power = (a: Actor) => (0.25 + a.hp / a.maxHp) * (1 + a.level * 0.09 + a.equip.reduce((s, e) => s + (e ? 0.1 + ITEMS[e.id].tier * 0.11 : 0), 0));
 
 /** 지금 살아 있는 팀이 시간대에 비해 적으면 신중해진다. 장비를 갖추기 전에는 싸움을 아끼고, 마지막 구역에서는 물러서지 않는다 */
+/** 탈락이 계획보다 앞서면 양수. 봇끼리는 이만큼 살살 싸운다 */
+export function ahead(s: Sim) { const m = s.t / s.T.k / 60, want = m < 5 ? 1 : m < 10 ? 1 - (m - 5) * 0.03 : m < 18 ? 0.85 - (m - 10) * 0.03 : m < 26 ? 0.61 - (m - 18) * 0.03 : m < 30 ? 0.37 - (m - 26) * 0.05 : 0, n = s.actors.filter(a => a.alive).length / s.actors.length; return want - Math.min(n, s.teams.filter(q => q.alive).length / s.teams.length); }
 export function caution(s: Sim) { const m = s.t / s.T.k / 60, want = m < 6 ? 1 : m < 18 ? 1 - (m - 6) * 0.03 : m < 26 ? 0.64 - (m - 18) * 0.03 : m < 30 ? 0.4 - (m - 26) * 0.04 : 0, have = s.teams.filter(q => q.alive).length / s.teams.length; return (m < 30 && s.size === 3 ? 1.25 : 1) * Math.max(1, 1.7 - m * 0.03) * (1 + Math.max(0, Math.min(1, (want - have) * 4 + 0.4)) * (m < 30 ? 4 : 0)); }
 const NOTICE = [0.7, 0.3, 0.2, 0.13], NERVE = [0.1, 0.55, 0.85, 0.96];
 /** 같은 공격을 같은 봇이 볼 때 늘 같은 값. 0~1 */
@@ -71,16 +73,20 @@ export function think(s: Sim, a: Actor) {
     const t = near.find(f => !f.down) ?? near[0], q = dist(a, t); let mine = power(a), his = 0; for (const m of mates) if (dist(m, a) < 16 && !m.down) mine += power(m); for (const f of near) if (dist(f, t) < 14 && !f.down) his += power(f);
     const third = s.t > s.T.shrink ? 0 : 1, will = [0.95, 1.25, 1.1][b.style] * third * caution(s), hurt = a.hp / a.maxHp;
     if (b.ping && b.ping.until > s.t && b.ping.p === 1) return flee(s, a, t, go);
-    const fight = mine / his > will || (q < 4 && mine / his > Math.min(will * 0.75, s.t < s.T.shrink ? 2.4 : 1)) || (s.t - a.hurtAt < 2 && CHARS[a.lo.char].ms < t.stats.ms && hurt > 0.3 && will < 1.8);
-    const ignore = (b.giveUp?.uid === t.uid && b.giveUp.until > s.t && q > s.range(a) + 2 && s.t - a.hurtAt > 1.5) || !fight && q > (will > 2 ? 12 : 9) && s.t - a.hurtAt > 3 && !!third;
+    // 겨루기: 확실히 이길 만하지 않아도 몸이 성하면 먼저 붙어 본다. 체력이 줄면 그때 물러난다
+    const spar = !((b.dull ?? 0) & 32) && !!third && s.t > 270 * s.T.k && s.t > b.fleeUntil && t.hp / t.maxHp > 0.3 && hurt > (b.spar === t.uid ? (s.t < 540 * s.T.k ? 0.66 : 0.52) : 0.85) && mine / his > (s.size === 1 ? 0.62 : 0.72) && near.filter(f => !f.down).length <= mates.filter(m => !m.down && dist(m, a) < 16).length + 1; b.spar = spar ? t.uid : undefined;
+    const fight = spar || mine / his > will || (q < 4 && mine / his > Math.min(will * 0.75, s.t < s.T.shrink ? 2.4 : 1)) || (s.t - a.hurtAt < 2 && CHARS[a.lo.char].ms < t.stats.ms && hurt > 0.3 && will < 1.8);
+    // 놓아주기: 탈락이 앞서가면 봇끼리는 크게 다친 상대를 쫓지 않는다. 사람은 봐주지 않는다
+    if (third && t.bot && !t.down && t.hp / t.maxHp < 0.48 && ahead(s) > -0.04 && !near.some(f => !f.down && f !== t && f.order.t === 'atk' && f.order.uid === a.uid)) { b.giveUp = { uid: t.uid, until: s.t + 14 }; b.spar = undefined; const g = Math.atan2(a.x - t.x, a.z - t.z); return go(s.world.nearestOpen({ x: a.x + Math.sin(g) * 12, z: a.z + Math.cos(g) * 12 }), '숨 고르기'); }
+    const eyed = (t.kind === 'actor' && t.order.t === 'atk' && t.order.uid === a.uid) || s.t - a.hurtAt < 2; const ignore = (!fight && !eyed && q > 5 && !!third) || (b.giveUp?.uid === t.uid && b.giveUp.until > s.t && q > s.range(a) + 2 && s.t - a.hurtAt > 1.5) || !fight && q > (will > 2 ? 12 : 9) && s.t - a.hurtAt > 3 && !!third;
     // 암살자는 여럿이 맞붙은 자리에 먼저 뛰어들지 않고, 누군가 약해지기를 기다린다
     const wise = !((b.dull ?? 0) & 16) && b.skill > 0, crowd = new Set(near.filter(f => !f.down).map(f => f.team)).size > 1 && (!R || R.r > 9);
     if (!third && (wise ? crowd : a.lo.char === 2 && s.size === 1 && near.length > 1) && q > 4 && s.t - a.hurtAt > 2 && !near.some(f => f.hp / f.maxHp < 0.5 && dist(f, a) < 14)) { b.goal = '기회 엿보기'; const an = Math.atan2(a.x - t.x, a.z - t.z), p = [0.9, -0.9, 1.8, -1.8].map(o => s.world.nearestOpen({ x: a.x + Math.sin(an + o) * 5, z: a.z + Math.cos(an + o) * 5 })).find(p => s.safe(p.x, p.z) && !(s.ring && Math.hypot(p.x - s.ring.x, p.z - s.ring.z) > s.ring.r - 2)); if (p) { if (q < 15 && s.world.clear(a.x, a.z, t.x, t.z, 'shot') && s.range(a) > 5) use(s, a, t); return go(p, b.goal); } }
-    if (ignore) { /* 서로 지나친다 */ } else if ((!fight || (hurt < 0.24 && t.hp / t.maxHp > 0.3)) && third) { if (hurt < 0.5 && s.t > b.castAt) { if (a.cons[9]) s.command(a, { c: 'eat', i: 9 }); else if (a.cons[14] && (s.has(a, 'slow') || s.has(a, 'root'))) s.command(a, { c: 'eat', i: 14 }); else if (q < 4 && a.cons[13]) s.command(a, { c: 'eat', i: 13 }); else if (q < 6 && (a.cons[7] || a.cons[6])) s.command(a, { c: 'eat', i: a.cons[7] ? 7 : 6 }); } b.fleeUntil = s.t + 3; use(s, a, t, true); return flee(s, a, t, go); }
+    if (ignore) { /* 서로 지나친다 */ } else if ((!fight || (hurt < 0.24 && t.hp / t.maxHp > 0.3)) && third) { if (hurt < 0.5 && s.t > b.castAt) { if (a.cons[9]) s.command(a, { c: 'eat', i: 9 }); else if (a.cons[14] && (s.has(a, 'slow') || s.has(a, 'root'))) s.command(a, { c: 'eat', i: 14 }); else if (q < 4 && a.cons[13]) s.command(a, { c: 'eat', i: 13 }); else if (q < 6 && (a.cons[7] || a.cons[6])) s.command(a, { c: 'eat', i: a.cons[7] ? 7 : 6 }); } b.fleeUntil = s.t + 4; b.ran = s.t; use(s, a, t, true); return flee(s, a, t, go); }
     else if (s.t > b.fleeUntil || q < 4) { if (busy && a.channel!.what !== 'craft') s.command(a, { c: 'stop' }); b.goal = '교전'; if (q < 7 && a.cons[12] && !s.has(a, 'tick')) s.command(a, { c: 'eat', i: 12 }); if (q < 7 && a.cons[15] && a.cd.Q - s.t > 2.5 && a.cd.E - s.t > 2.5) s.command(a, { c: 'eat', i: 15 }); const R0 = s.range(a), sharp = !((b.dull ?? 0) & 4) && b.skill > 0, tg = near.filter(f => dist(f, a) < q + 4).sort((x, y) => (+!!x.down - +!!y.down) || (sharp ? worth(s, a, mates, x) - worth(s, a, mates, y) : x.hp - y.hp))[0];
       if (sharp && hurt < 0.6 && !s.has(a, 'heal')) { const f = [11, 2, 0, 1, 10].find(i => a.cons[i]); if (f !== undefined) s.command(a, { c: 'eat', i: f }); }
       // 거리가 5초 넘게 줄지 않으면 쫓지 않는다
-      const gap = dist(tg, a); if (sharp && third && gap > R0 + 3) { if (b.chase?.uid !== tg.uid) b.chase = { uid: tg.uid, since: s.t, q: gap }; else if (gap < b.chase.q - 2) b.chase = { uid: tg.uid, since: s.t, q: gap }; else if (s.t - b.chase.since > 5) { b.giveUp = { uid: tg.uid, until: s.t + 9 }; b.chase = undefined; } } else b.chase = undefined;
+      const gap = dist(tg, a); if (sharp && third && gap > R0 + 3) { if (b.chase?.uid !== tg.uid) b.chase = { uid: tg.uid, since: s.t, q: gap }; else if (gap < b.chase.q - 2) b.chase = { uid: tg.uid, since: s.t, q: gap }; else if (s.t - b.chase.since > (s.t < 540 * s.T.k ? 1.5 : caution(s) > 1.5 ? 2.5 : 5)) { b.giveUp = { uid: tg.uid, until: s.t + 9 }; b.chase = undefined; } } else b.chase = undefined;
       use(s, a, tg);
       if (dist(tg, a) < room(s, a, tg) && s.t < a.atkAt - 0.15) return s.command(a, { c: 'move', ...kite(s, a, tg, near) });
       if (a.order.t !== 'atk' || a.order.uid !== tg.uid) s.command(a, { c: 'atk', uid: tg.uid }); return; }
@@ -121,6 +127,8 @@ export function think(s: Sim, a: Actor) {
   // 구역 사건: 짐 꾸러미가 흩어지거나 보관함이 다시 찬 곳이 가까우면 들른다
   if (s.rule === 'std' && calm && s.t - a.hurtAt > 4 && a.hp < a.maxHp * 0.6 && !((b.dull ?? 0) & 16)) { let c: { x: number; z: number } | null = null, cl = 26; s.world.halls.forEach((q, i) => { const l = dist(q, a); if (l < cl && s.perkAt[i] <= s.t && PERKS[q.type].k === 'heal' && !doomed(q.d) && !s.frozen[q.d] && q.furn[0]) { cl = l; c = { x: q.furn[0].x, z: q.furn[0].z + q.furn[0].h / 2 + 0.9 }; } }); if (c) { if (dist(c, a) < 1) return; return go(c, '건물에서 쉬기'); } }
   if (s.happen?.on && s.happen.k === 'spring' && a.hp < a.maxHp * 0.65 && s.t - a.hurtAt > 4) { const z = s.zones.find(q => q.look === 'spring'); if (z && dist(z, a) < 34 && dist(z, a) > 3) return go(z, '샘'); }
+  // 빛모래 자국: 다친 적이 흘린 자국이 보이면 따라간다
+  if (!leader && b.style !== 1 && a.hp > a.maxHp * 0.6 && s.t > 150) { const z = s.zones.filter(z => z.look === 'sandtrail' && dist(z, a) < 26 && s.actors.find(q => q.uid === z.src)!.team !== a.team && !doomed(districtAt(z.x, z.z))).sort((x, y) => y.until - x.until)[0]; if (z && dist(z, a) > 2) return go(z, '자국 쫓기', true); }
   // 붉은 이름표: 몸이 성하고 장비가 비슷하면 마지막으로 드러난 자리로 쫓아간다. 싸움을 좋아하는 봇일수록 멀리서 온다
   if (s.tag && !leader && a.hp > a.maxHp * 0.7 && a.level >= 6 && (b.style !== 1 || dist(s.tag, a) < 25)) { const g = s.tag, q = s.actors.find(x => x.uid === g.uid)!; if (q.team !== a.team && q.level <= a.level + 2 && !doomed(districtAt(g.x, g.z)) && dist(g, a) < (b.style === 2 ? 105 : 64)) { if (dist(g, a) > 5) return go(g, '붉은 이름표', true); } }
   // 공개 경매: 단상에 올라 자리를 지킨다

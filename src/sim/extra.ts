@@ -45,7 +45,7 @@ const KINDS: EvKind[] = ['spill', 'dark', 'market', 'parade', 'spring', 'auction
 const bag = (s: Sim, h: Happen, p: Vec, items: number[]) => { const id = s.uid++; h.ids.push(id); s.zones.push({ id, look: 'bag', x: p.x, z: p.z, r: 1, until: h.end, team: -1, src: 0, items }); };
 /** 행렬은 길을 따라 구역을 돌고, 샘은 곁에 선 모두에게 똑같이 듣는다 */
 function happenTick(s: Sim) {
-  tagStep(s); const h = s.happen; if (!h?.on) return; if (h.k === 'auction') bidTick(s, h);
+  tagStep(s); traces(s); const h = s.happen; if (!h?.on) return; if (h.k === 'auction') bidTick(s, h);
   if (h.k === 'parade') { const z = s.zones.find(q => q.look === 'parade'); if (!z) return; if (!h.way?.length) { const c = d2(s, h.d), a = s.xr.range(0, 6.28), p = s.world.nearestOpen({ x: c.x + Math.sin(a) * 13, z: c.z + Math.cos(a) * 13 }); h.way = s.world.path(z, p, d => d !== h.d); if (!h.way.length) h.way = [c]; } const p = h.way[0], L = dist(p, z), v = PARADE / 20; if (L <= v) { z.x = p.x; z.z = p.z; h.way.shift(); } else { z.x += (p.x - z.x) / L * v; z.z += (p.z - z.z) / L * v; z.face = Math.atan2(p.x - z.x, p.z - z.z); } if (s.t >= h.drop!) { h.drop = s.t + 12; bag(s, h, { x: z.x, z: z.z }, [D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8)]); s.ev('drop', z, {}); } }
   if (h.k === 'spring' && s.tick % 10 === 0) { const z = s.zones.find(q => q.look === 'spring'); if (z) for (const a of s.actors) if (a.alive && !a.down && dist(a, z) < z.r) { for (const k in a.cd) if (a.cd[k as 'Q'] > s.t) a.cd[k as 'Q'] -= 0.5; if (s.t - a.hurtAt > 3) s.heal(a, a.maxHp * 0.01); } }
 }
@@ -58,6 +58,11 @@ function bidTick(s: Sim, h: Happen) {
   h.bid = (h.bid ?? 0) + DT / BID; if (h.bid < 1) return; h.bid = 1; h.end = Math.min(h.end, s.t + 25); z.until = h.end; s.ev('bidwon', z, { all: 1, team: t, d: h.d, name: on[0].name }); for (const a of s.actors) if (a.alive && a.team === t) a.sec += 35;
   for (let i = 0; i < 1 + s.size; i++) { const g = i * 6.28 / (1 + s.size); bag(s, h, s.world.nearestOpen({ x: z.x + Math.sin(g) * 1.8, z: z.z + Math.cos(g) * 1.8 }), [D.COMP + s.xr.int(D.COMPS.length), D.COMP + s.xr.int(D.COMPS.length), 12 + s.xr.int(8), 12 + s.xr.int(8), 12 + s.xr.int(8), D.CONS_AT + s.xr.int(3)]); }
 }
+/** 겨루기: 25초 안에 한 적에게 그 적 체력의 40%만큼 피해를 주면, 쓰러뜨리지 못해도 보상을 얻는다. 같은 적에게는 60초에 한 번 */
+export const BOUT = { need: 0.4, sec: 25, rest: 60 };
+export function boutHit(s: Sim, by: Actor, a: Actor, v: number) { if (s.rule !== 'std' || by.team === a.team || a.down) return; const m = by.bouts ??= new Map(); let q = m.get(a.uid); if (!q) m.set(a.uid, q = { at: s.t, v: 0, free: 0 }); if (s.t < q.free) return; if (s.t - q.at > BOUT.sec) { q.at = s.t; q.v = 0; } q.v += v; if (q.v < a.maxHp * BOUT.need) return; q.v = 0; q.at = s.t; q.free = s.t + BOUT.rest; by.sec += 8; s.xp(by, 40 + a.level * 6); s.ev('bout', by, { uid: by.uid, to: by.team }); }
+/** 빛모래 자국: 싸우다 체력이 40% 아래로 떨어진 사람은 움직인 자리에 7초 동안 자국을 남긴다 */
+export function traces(s: Sim) { if (s.rule !== 'std' || s.tick % 10) return; for (const a of s.actors) if (a.alive && !a.down && a.hp < a.maxHp * 0.4 && s.t - a.hurtAt < 14 && a.path.length && !s.has(a, 'smoke')) s.zones.push({ id: s.uid++, look: 'sandtrail', x: a.x, z: a.z, r: 0.4, until: s.t + 7, team: -1, src: a.uid }); }
 /** 붉은 이름표: 가장 앞선 사람이 2분 동안 10초마다 지도에 드러난다. 쓰러뜨린 팀이 보상을 얻고, 버티면 스스로 얻는다 */
 export const TAG_AT = [420, 780, 1140, 1440], TAG_LEN = 120, TAG_EVERY = 10;
 const standing = (a: Actor) => a.kills * 3 + a.assists + a.level * 0.5 + a.equip.reduce((n, e) => n + (e ? D.ITEMS[e.id].tier : 0), 0);
