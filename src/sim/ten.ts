@@ -136,7 +136,7 @@ export function weaponTen(s: Sim, a: Actor, w: number, c: Ctx): Out {
 /** 바닥에 남는 스킬. 0.25초마다 부른다 */
 export function zoneTen(s: Sim, z: Zone) {
   const a = s.actors.find(x => x.uid === z.src); if (!a || z.until <= s.t) return; const v = z.dmg ?? 0, foes = (r = z.r) => [...s.foes(z.team)].filter(u => dist(u, z) < r + u.radius * 0.6), half = s.tick % 10 === 0, sec = s.tick % 20 === 0, tick = (look: string) => { for (const u of foes()) { s.hit(a, u, v, true, look); if (s.tick % 40 === 0) s.onSkillHit(a, u); } };
-  if (z.look === 'drum' && s.tick % 40 === 0) { const l = s.mates(a).filter(m => dist(m, z) < z.r && !m.down); if (l.length) fx(s, 'boom', z, { r: 2.4 }); for (const m of l) s.heal(m, v); }
+  if (z.look === 'drum' && s.tick % 40 === 0) { const l = s.mates(a).filter(m => dist(m, z) < z.r && !m.down); if (l.length) fx(s, 'boom', z, { r: 2.4 }); for (const m of l) s.heal(m, v * (s.alone ? 0.5 : 1)); }
   if (z.look === 'saltbed') { for (const u of foes()) s.add(u, 'slow', 0.25, 0.4); if (sec) for (const u of foes()) { s.hit(a, u, v, true, 'light'); s.onSkillHit(a, u); } }
   if (z.look === 'stream') { for (const m of s.mates(a)) if (dist(m, z) < z.r) { s.add(m, 'haste', 0.2, 0.4); if (sec && m === a) s.heal(m, 4 + m.maxHp * 0.006); } for (const u of foes()) s.add(u, 'slow', 0.2, 0.4); }
   if (z.look === 'orbit' && half) tick('cut');
